@@ -36,7 +36,15 @@ from app.services.exit_ladder import Bar, evaluate_bar, weight_delta_for
 #       overnight gap, instead of at the price that triggered the tier
 #     * transaction cost and slippage default to 5 bps each instead of 0
 #
-# 2026.11.25 — four changes, found by testing a 3-month period by hand:
+# 2026.11.28 — no change to the engine; the prices it reads are corrected.
+#   Stored adjusted closes were never rewritten, so rows loaded before a
+#   dividend or split stayed on the old basis and each missed ex-dividend
+#   drop was tested as a loss (about 0.08% per AAPL dividend, 0.25% per SPY
+#   one), with a seam wherever two fetches met. A test's symbols are now put
+#   on today's basis before it runs (`price_basis_service`). Results move
+#   for every strategy holding a dividend payer, generally upward.
+#
+# 2026.11.30 — four changes, found by testing a 3-month period by hand:
 #     * indicators are worked out on the warm-up history BEFORE the test is
 #       cut to its start date. The history was loaded and then cut first, so
 #       every test began with its indicators empty: a 200-day-average
@@ -52,7 +60,7 @@ from app.services.exit_ladder import Bar, evaluate_bar, weight_delta_for
 #       SESSION of the period. They rebalanced only when the period opened
 #       on a trading day, so a "monthly" strategy skipped about five months
 #       a year and the first quarter always.
-BACKTEST_ENGINE_VERSION = "2026.11.25"
+BACKTEST_ENGINE_VERSION = "2026.11.30"
 from app.schemas.backtest import (
     AnnualReturnItem,
     BacktestMetrics,
@@ -74,6 +82,8 @@ def compute_rsi(series: pd.Series, window: int = 14) -> pd.Series:
     rs = gains / losses.replace(0, np.nan)
     return 100 - (100 / (1 + rs))
 
+# Symbols a single test will bring up to the last close before it runs.
+_TOP_UP_AT_MOST = 30
 # Calendar days from a rebalance to the next, with room for a holiday.
 _REBALANCE_REACH_DAYS = {"weekly": 10, "monthly": 35, "quarterly": 95}
 
@@ -182,6 +192,15 @@ class BacktestEngine:
         # rebalance, up to a period earlier, and the indicator needs its
         # history as of THAT day.
         lookback = self._compute_lookback(strategy) + _REBALANCE_REACH_DAYS.get(strategy.rebalance_frequency, 0)
+        # A test someone runs today ends on the last completed close, not on
+        # whichever day the cache last happened to be filled (up to four days
+        # back). Each symbol behind costs one short provider request, so a
+        # universe of hundreds is left on what is cached: at the provider's
+        # 75 requests a minute it would hold the test up for minutes.
+        symbols = list(dict.fromkeys([*strategy.universe, strategy.benchmark]))
+        if len(symbols) <= _TOP_UP_AT_MOST:
+            for symbol in symbols:
+                await self.market_data.ensure_last_close(db, symbol)
         universe_frames: dict[str, pd.DataFrame] = {}
         for symbol in strategy.universe:
             universe_frames[symbol] = await self.market_data.get_price_frame(

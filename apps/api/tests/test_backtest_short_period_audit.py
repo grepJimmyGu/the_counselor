@@ -136,7 +136,7 @@ async def test_regression_a_three_month_test_of_a_200_day_average_is_invested_fr
     assert result.metrics.time_in_market == pytest.approx(hand["time_in_market"])
     assert result.metrics.total_return == pytest.approx(hand["total_return"], abs=1e-12)
     assert result.current_weights == {"AAA": 1.0}
-    assert result.engine_version == BACKTEST_ENGINE_VERSION == "2026.11.25"
+    assert result.engine_version == BACKTEST_ENGINE_VERSION == "2026.11.30"
 
 
 @pytest.mark.parametrize("months", [3, 4, 5, 7, 12, 18])
