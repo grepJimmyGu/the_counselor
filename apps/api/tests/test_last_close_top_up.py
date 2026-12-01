@@ -198,13 +198,16 @@ async def test_a_symbol_months_behind_gets_the_whole_history(service, provider, 
 
 # ── Where it is used ─────────────────────────────────────────────────────────
 
-async def test_the_daily_prices_a_chart_reads_end_on_the_last_close(provider, db: Session) -> None:
+async def test_the_daily_prices_a_chart_reads_end_on_the_last_close(provider, db: Session, monkeypatch) -> None:
     market = MarketDataService()
     market._price_data.cache_svc.client = provider  # type: ignore[assignment]
-    # Five years of history, so the older rule sees nothing to do.
+    # Five years of history, and a newest bar the older rule calls fresh: it
+    # compares with the real calendar, which a test must not depend on. (This
+    # test did, and failed five days after it was written.)
     db.add(_bar("NVDA", date(2020, 1, 2)))
     db.add(_bar("NVDA", MONDAY, 165.05))
     db.commit()
+    monkeypatch.setattr(market._price_data.cache_svc, "is_stale", lambda latest, reference: False)
 
     bars = await market.get_cached_bars(db, "NVDA", WEDNESDAY, start_date=date(2026, 11, 1))
 
