@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Livermore: browse, plan, act, review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F6F9FB; color: #10161A; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums">
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 18px 16px 10px 16px">
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ back }}" aria-label="Back" style="min-width: 44px; height: 44px; border: 0; background: transparent; color: #0063D7; font-size: 15px; padding: 0; text-align: left">Back</button>
+</sc-if>
+<h1 style="margin: 0; font-size: 22px; font-weight: 700; flex: 1">{{title}}</h1>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5A4300; background: #FBEFC9; border-radius: 6px; padding: 4px 8px">Sample data</span>
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ goAccount }}" aria-label="Account" style="width: 44px; height: 44px; border: 1px solid #D6DBE0; border-radius: 50%; background: #FFFFFF; color: #10161A; padding: 0; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="3.2"></circle><path d="M3.5 17c1-3.2 3.6-4.6 6.5-4.6s5.500 1.400 6.500 4.600"></path></svg>
+</button>
+</sc-if>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 4px 16px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{ isMarket }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ scopeTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Ready to plan · closest to an entry</div>
+<div style="display: flex; gap: 10px; overflow-x: auto; margin-top: 8px; padding-bottom: 4px">
+<sc-for list="{{ ready }}" as="r" hint-placeholder-count="4">
+<button onClick="{{ r.open }}" style="flex: 0 0 148px; text-align: left; background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 12px; color: #10161A">
+<span style="display: block; font-size: 17px; font-weight: 700">{{r.sym}}</span>
+<span style="display: block; font-size: 12px; color: #636A71">{{r.setup}} · {{r.src}}</span>
+<span style="display: block; font-size: 24px; font-weight: 700; margin-top: 8px">{{r.dist}}</span>
+<span style="display: block; font-size: 12px; color: #636A71">{{r.side}} its entry trigger</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 12px 14px 4px 14px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Where money moved · last 5 weeks</div>
+<div style="display: flex; align-items: center; gap: 4px; margin: 8px 0; font-size: 11px; color: #636A71">
+<span>Money out</span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #C2630A"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #F0B47A"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #E3E8EC"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #6FA3E0"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #0B4FA8"></span>
+<span style="flex: 1">Money in</span>
+<span>5-day return</span>
+</div>
+<sc-for list="{{ lanes }}" as="l" hint-placeholder-count="6">
+<div style="border-top: 1px solid #EFF2F4">
+<button onClick="{{ l.pick }}" style="display: flex; width: 100%; min-height: 52px; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; text-align: left; color: #10161A">
+<span style="width: 96px"><span style="font-weight: 600">{{l.name}}</span><br><span style="font-size: 11px; font-weight: 600; color: #0063D7">{{l.tag}}</span></span>
+<span style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{ l.cells }}" as="c" hint-placeholder-count="5">
+<span style="height: 24px; border-radius: 4px; background: {{c.bg}}"></span>
+</sc-for>
+</span>
+<span style="width: 50px; text-align: right; font-weight: 600; color: {{l.c5}}">{{l.d5}}</span>
+</button>
+<sc-if value="{{ l.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 0 12px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px">{{l.read}}</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ l.stocks }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" style="text-align: left; border: 1px solid #D6DBE0; border-radius: 10px; background: #F6F9FB; padding: 10px; min-height: 64px; color: #10161A">
+<span style="display: block; font-weight: 700">{{k.sym}}</span>
+<span style="display: block; font-weight: 600; color: {{k.c}}">{{k.chg}}</span>
+<span style="display: block; font-size: 11px; color: #636A71">{{k.tag}}</span>
+</button>
+</sc-for>
+</div>
+<button onClick="{{ l.toggleFollow }}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #0063D7; background: #FFFFFF; color: #0063D7; font-weight: 600">{{l.followLabel}}</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="padding: 10px 0 2px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">{{moversTitle}}</div>
+<sc-for list="{{ movers }}" as="m" hint-placeholder-count="6">
+<button onClick="{{ m.open }}" style="display: flex; width: 100%; min-height: 44px; align-items: center; gap: 8px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A">
+<span style="width: 46px; font-weight: 700">{{m.sym}}</span>
+<span style="flex: 1; position: relative; height: 14px">
+<span style="position: absolute; left: 50%; top: -3px; width: 1px; height: 20px; background: #D6DBE0"></span>
+<span style="position: absolute; left: {{m.left}}; top: 0; width: {{m.w}}; height: 14px; border-radius: 3px; background: {{m.c}}"></span>
+</span>
+<span style="width: 52px; text-align: right; font-weight: 600; color: {{m.c}}">{{m.chg}}</span>
+</button>
+</sc-for>
+</div>
+<button onClick="{{ toggleHelp }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; text-align: left; padding: 0">How do I read this?</button>
+<sc-if value="{{ help }}" hint-placeholder-val="{{ false }}">
+<div style="background: #EFF2F4; border-radius: 12px; padding: 12px 14px">Each row is a sector and each block is one week, oldest on the left. Blue means money in: more volume traded near the day's highs than its lows. Orange means money out. A row that changes colour is money moving between sectors. It describes what happened, not what happens next.</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCompany }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 0 4px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">NYSE · {{coSector}}</div>
+<div style="font-size: 22px; font-weight: 700">{{coName}}</div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="font-size: 38px; font-weight: 700">$49.10</span><span><span style="display: inline-block; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 2px 8px; background: {{coPillBg}}; color: {{coC}}">{{coChg}}</span><br><span style="font-size: 12px; color: {{coC}}">{{coMove}} today</span></span></div>
+<div style="font-size: 12px; color: #636A71">Prices checked 9:18:17 PM</div>
+<div style="position: relative; height: 4px; margin: 6px 0 2px 0; border-radius: 2px; background: #D6DBE0"><span style="position: absolute; left: 72%; top: -4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #10161A"></span></div>
+<div style="display: flex; font-size: 11px; color: #636A71"><span style="flex: 1">Low $47.20</span><span>High $49.85</span></div>
+</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ coTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ isFin }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="padding: 10px 0 6px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Latest 10-Q · what changed</div>
+<sc-for list="{{ finRows }}" as="f" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px; padding: 11px 0; border-top: 1px solid #EFF2F4"><span style="flex: 1">{{f.k}}</span><span style="font-weight: 700">{{f.v}}</span><span style="width: 62px; text-align: right; font-size: 12px; font-weight: 600; color: #5A4300">{{f.flag}}</span></div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<sc-for list="{{ finSections }}" as="x" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px; padding: 13px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1; font-weight: 600">{{x.t}}</span><span style="font-size: 12px; color: #636A71">as today</span></div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 17px; font-weight: 700">More on {{sym}}</div>
+<div style="padding: 12px 0; margin-top: 8px; border-top: 1px solid #EFF2F4"><span style="font-weight: 600">News &amp; sentiment</span><br><span style="font-size: 13px; color: #636A71">What is being written and how it reads</span></div>
+<div style="padding: 12px 0 0 0; border-top: 1px solid #EFF2F4"><span style="font-weight: 600">Supply chain</span><br><span style="font-size: 13px; color: #636A71">Where it sits and what could choke it</span></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isPrice }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Past year</div>
+<svg aria-hidden="true" viewBox="0 0 330 90" width="100%" height="90" fill="none"><polyline points="0,70 30,66 60,72 90,58 120,61 150,48 180,52 210,40 240,44 270,30 300,34 330,18" stroke="#0063D7" stroke-width="2"></polyline></svg>
+<div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #636A71; margin-top: 4px"><span>1D</span><span>1W</span><span>1M</span><span>3M</span><span>6M</span><span>YTD</span><span style="color: #0063D7">1Y</span><span>5Y</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<sc-for list="{{ priceSections }}" as="x" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px; padding: 13px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1; font-weight: 600">{{x.t}}</span><span style="font-size: 12px; color: #636A71">as today</span></div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 17px; font-weight: 700">Entry and exit test</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Buy at</div><div style="font-weight: 700">$48.60</div></div>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Give up at</div><div style="font-weight: 700">$47.50</div></div>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Take gain at</div><div style="font-weight: 700">$52.00</div></div>
+</div>
+<button onClick="{{ planFromTest }}" style="min-height: 48px; border: 1px solid #0063D7; border-radius: 12px; background: #FFFFFF; color: #0063D7; font-weight: 600">Plan a trade with these levels</button>
+</div>
+</div>
+</sc-if>
+<div style="font-size: 11px; color: #636A71">Signals describe the past year of prices. They are not a recommendation. Research tool, not advice.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlan }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 0 4px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">{{sym}} · $49.10 now</div>
+<div style="font-size: 22px; font-weight: 700">{{setupName}}</div>
+</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ dirTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ horizonTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="padding: 10px 0 4px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Setup · checked against {{sym}} today</div>
+<sc-for list="{{ setupCards }}" as="c" hint-placeholder-count="3">
+<div style="border-top: 1px solid #EFF2F4">
+<sc-if value="{{ c.ready }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ c.pick }}" style="display: block; width: 100%; min-height: 52px; border: 0; background: transparent; padding: 10px 0; text-align: left; color: #10161A">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: {{c.dot}}"></span><span style="flex: 1; font-weight: 700">{{c.name}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: #E3F3E8; color: #00401A">Available</span></span>
+<span style="display: block; font-size: 13px; color: #636A71; margin: 2px 0 0 26px">{{c.status}}</span>
+</button>
+</sc-if>
+<sc-if value="{{ c.notReady }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 10px 0">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px"></span><span style="flex: 1; font-weight: 700; color: #636A71">{{c.name}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: #EFF2F4; color: #4A5158">Not set up</span></span>
+<span style="display: block; font-size: 13px; color: #636A71; margin: 2px 0 0 26px">{{c.status}}</span>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 17px; font-weight: 700">How it works</div>
+<div style="margin-top: 6px">{{rule}}</div>
+<sc-if value="{{ hasWatch }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top: 10px">
+<div style="font-size: 12px; font-weight: 600; color: #636A71">What Livermore watches</div>
+<sc-for list="{{ watchRows }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; padding: 9px 0; border-top: 1px solid #EFF2F4; margin-top: 4px"><span style="flex: 1">{{w.k}}</span><span style="font-weight: 700">{{w.v}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 17px; font-weight: 700">The trade</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Entry trigger</div><div style="font-weight: 700; font-size: 18px">{{entry}}</div></div>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Wrong at</div><div style="font-weight: 700; font-size: 18px; color: #C90019">{{stop}}</div></div>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">Risk (1R)</div><div style="font-weight: 700; font-size: 18px">{{r}}</div></div>
+</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ instTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ isOption }}" hint-placeholder-val="{{ false }}">
+<div style="font-weight: 600">{{optTitle}}</div>
+</sc-if>
+<sc-if value="{{ linked }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ sizeTiles }}" as="z" hint-placeholder-count="3">
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">{{z.k}}</div><div style="font-weight: 700; font-size: 18px">{{z.v}}</div></div>
+</sc-for>
+</div>
+</sc-if>
+<div style="font-size: 13px; color: #636A71">{{sizeLine}}</div>
+<div>
+<sc-for list="{{ exits }}" as="e" hint-placeholder-count="4">
+<div style="display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid #EFF2F4">
+<span style="width: 74px; font-weight: 700; color: {{e.c}}">{{e.price}}</span>
+<span style="flex: 1">{{e.what}}<br><span style="font-size: 12px; color: #636A71">{{e.why}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 17px; font-weight: 700">Set it up</div>
+<div style="font-size: 12px; font-weight: 600; color: #636A71">Test period</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ periodTabs }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<button onClick="{{ goSettings }}" style="display: flex; align-items: center; min-height: 52px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 8px 0 0 0; text-align: left; color: #10161A">
+<span style="flex: 1"><span style="font-weight: 600">Settings</span><br><span style="font-size: 13px; color: #636A71">The rule's numbers, risk, stop and targets</span></span>
+<span style="color: #0063D7; font-weight: 600">Change</span>
+</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #636A71; padding: 6px 4px 0 4px">Money</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 0 14px">
+<div style="display: flex; padding: 13px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Account value</span><span style="color: #636A71">{{accountLine}}</span></div>
+<div style="display: flex; padding: 13px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Commission and fees</span><span style="color: #636A71">as today</span></div>
+<div style="display: flex; padding: 13px 0"><span style="flex: 1">Slippage</span><span style="color: #636A71">as today</span></div>
+</div>
+
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #636A71; padding: 10px 4px 0 4px">The rule</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 0 14px">
+<sc-for list="{{ ruleRows }}" as="o" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EFF2F4">
+<span style="flex: 1">{{o.k}}</span>
+<button onClick="{{ o.dec }}" aria-label="Lower {{o.k}}" style="width: 44px; height: 44px; border: 1px solid #D6DBE0; border-radius: 10px; background: #FFFFFF; color: #10161A; font-size: 20px; font-weight: 600">−</button>
+<span style="width: 78px; text-align: center; font-weight: 700">{{o.v}}</span>
+<button onClick="{{ o.inc }}" aria-label="Raise {{o.k}}" style="width: 44px; height: 44px; border: 1px solid #D6DBE0; border-radius: 10px; background: #FFFFFF; color: #10161A; font-size: 20px; font-weight: 600">+</button>
+</div>
+</sc-for>
+<div style="display: flex; padding: 13px 0"><span style="flex: 1">Gives an entry at</span><span style="font-weight: 700">{{entry}}</span><span style="margin-left: 12px">wrong at</span><span style="font-weight: 700; margin-left: 6px; color: #C90019">{{stop}}</span></div>
+</div>
+<div style="font-size: 12px; color: #636A71; padding: 0 4px">{{ruleFoot}}</div>
+
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #636A71; padding: 10px 4px 0 4px">Risk level</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ riskTabs }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; font-size: 13px; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #636A71; padding: 0 4px">The share of the account one trade may lose if the stop is hit. It sets the size.</div>
+
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #636A71; padding: 10px 4px 0 4px">Exit plan</div>
+<sc-if value="{{ isOwn }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ exitTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 0 14px">
+<sc-for list="{{ exits }}" as="e" hint-placeholder-count="4">
+<div style="display: flex; gap: 10px; padding: 11px 0; border-bottom: 1px solid #EFF2F4">
+<span style="width: 74px; font-weight: 700; color: {{e.c}}">{{e.price}}</span>
+<span style="flex: 1">{{e.what}}<br><span style="font-size: 12px; color: #636A71">{{e.why}}</span></span>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #636A71; padding: 0 4px">Levels are measured from the entry price, and the backtest sells at them. A saved plan with a monitor on reminds you at each one.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isResult }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 0 4px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">{{periodLine}}</div>
+<div style="font-size: 22px; font-weight: 700">{{setupName}} on {{sym}}</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 17px; font-weight: 700">The numbers</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+<sc-for list="{{ resultTiles }}" as="z" hint-placeholder-count="6">
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px"><div style="font-size: 12px; color: #636A71">{{z.k}}</div><div style="font-weight: 700; font-size: 20px; color: {{z.c}}">{{z.v}}</div><div style="font-size: 11px; color: #636A71">{{z.note}}</div></div>
+</sc-for>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 17px; font-weight: 700">At your size</div>
+<sc-for list="{{ impactRows }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; padding: 10px 0; border-top: 1px solid #EFF2F4; margin-top: 6px"><span style="flex: 1">{{w.k}}<br><span style="font-size: 12px; color: #636A71">{{w.note}}</span></span><span style="font-weight: 700; color: {{w.c}}">{{w.v}}</span></div>
+</sc-for>
+</div>
+<div style="background: #FBEFC9; border-radius: 12px; padding: 12px 14px; color: #3D2E00"><span style="font-weight: 700">Few trades.</span> {{tN}} trades is too small a sample to lean on. The past-result lines are a record, not a forecast.</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<sc-for list="{{ resultSections }}" as="x" hint-placeholder-count="3">
+<div style="display: flex; gap: 8px; padding: 13px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1; font-weight: 600">{{x.t}}</span><span style="font-size: 12px; color: #636A71">as today</span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAct }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #E3F3E8; border-radius: 12px; padding: 12px 14px; color: #00401A; font-weight: 600">Plan saved. It is in Plans as a draft.</div>
+<button onClick="{{ goNow }}" style="text-align: left; background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 16px; color: #10161A">
+<div style="font-size: 17px; font-weight: 700">Trade now</div>
+<div style="color: #636A71; margin-top: 4px">Recalculate from the price now, $49.10, and take the numbers to your broker app.</div>
+</button>
+<button onClick="{{ goLater }}" style="text-align: left; background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 16px; color: #10161A">
+<div style="font-size: 17px; font-weight: 700">Trade later</div>
+<div style="color: #636A71; margin-top: 4px">Turn on a monitor. Livermore reminds you when {{sym}} reaches {{entry}}.</div>
+</button>
+<div style="font-size: 13px; color: #636A71">Livermore never places an order. The trade happens in your broker's app.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isNow }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="color: #636A71">{{nowLead}}</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<sc-for list="{{ ticket }}" as="row" hint-placeholder-count="5">
+<div style="display: flex; padding: 12px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1; color: #636A71">{{row.k}}</span><span style="font-weight: 700">{{row.v}}</span></div>
+</sc-for>
+</div>
+<button onClick="{{ openBroker }}" style="min-height: 48px; border: 1px solid #0063D7; border-radius: 12px; background: #FFFFFF; color: #0063D7; font-weight: 600">Open Schwab</button>
+<sc-if value="{{ opened }}" hint-placeholder-val="{{ false }}">
+<div style="background: #EFF2F4; border-radius: 12px; padding: 12px 14px">This is where the app hands you to Schwab. Nothing is sent from Livermore. Come back and record what you did.</div>
+</sc-if>
+<button onClick="{{ skip }}" style="min-height: 44px; border: 0; background: transparent; color: #636A71">Skip this trade, keep the plan</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLater }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 12px; color: #636A71">Remind me when</div>
+<div style="font-weight: 700; font-size: 17px; margin-top: 2px">{{sym}} reaches {{entry}}</div>
+<div style="font-size: 13px; color: #636A71; margin-top: 2px">{{setupName}} · {{entryWhy}}</div>
+</div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Watch during</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ hourTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #636A71">{{hourLine}}</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="display: flex; padding: 12px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Reminder carries</span><span style="color: #636A71">entry, size, wrong-at level</span></div>
+<div style="display: flex; padding: 12px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">After you record the entry</span><span style="color: #636A71">each exit too</span></div>
+<div style="display: flex; padding: 12px 0"><span style="flex: 1">Sent by</span><span style="color: #636A71">notification and email</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlans }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ hasAlert }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Needs you</div>
+<button onClick="{{ openAlert }}" style="text-align: left; background: #DCEBFB; border: 1px solid #0063D7; border-radius: 14px; padding: 14px; color: #10161A">
+<div style="font-weight: 700; font-size: 17px">{{sym}} reached {{entry}}</div>
+<div style="color: #00357A; margin-top: 2px">Entry trigger on your {{setupName}} plan, just now. Tap for the numbers.</div>
+</button>
+</div>
+</sc-if>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Your plans</div>
+<sc-if value="{{ hasPlan }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ openPlan }}" style="text-align: left; background: #FFFFFF; border: 1px solid #0063D7; border-radius: 14px; padding: 14px; color: #10161A">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 17px; flex: 1">{{sym}} · {{setupName}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: {{planBg}}; color: {{planFg}}">{{planState}}</span></div>
+<div style="font-size: 13px; color: #636A71; margin-top: 4px">{{planLine}}</div>
+</button>
+</sc-if>
+<sc-if value="{{ noPlan }}" hint-placeholder-val="{{ true }}">
+<div style="background: #EFF2F4; border-radius: 12px; padding: 12px 14px">Your own plan appears here once you save one. Start from Market, open a stock, and tap Plan a trade. In this prototype a reminder fires as soon as a monitor is on.</div>
+</sc-if>
+<sc-for list="{{ otherPlans }}" as="p" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 17px; flex: 1">{{p.title}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: {{p.bg}}; color: {{p.fg}}">{{p.state}}</span></div>
+<div style="font-size: 13px; color: #636A71; margin-top: 4px">{{p.line}}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAccount }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="display: flex; padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Brokerage</span><span style="color: #636A71">{{brokerLine}}</span></div>
+<div style="display: flex; padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Sectors you follow</span><span style="color: #636A71">{{followCount}}</span></div>
+<div style="display: flex; padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Reminders</span><span style="color: #636A71">notification and email</span></div>
+<div style="display: flex; padding: 14px 0"><span style="flex: 1">Password and sign-in</span><span style="color: #636A71">unchanged</span></div>
+</div>
+</sc-if>
+
+</div>
+
+<sc-if value="{{ hasCta }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 10px 16px 14px 16px; background: #FFFFFF; border-top: 1px solid #D6DBE0">
+<button onClick="{{ cta }}" style="width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: #0063D7; color: #FFFFFF; font-size: 17px; font-weight: 600">{{ctaLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #D6DBE0; padding: 6px 8px 14px 8px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.go }}" style="min-height: 48px; border: 0; background: transparent; font-size: 14px; font-weight: 600; color: {{t.c}}">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brokerLinked":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var D = { screen: 'market', scope: 'you', sel: null, follow: { Technology: true, Industrials: true }, coTab: 'fin', sym: 'NWT', dir: 'up', horizon: 'short', setup: null, params: {}, own: null, ownExit: 'target', risk: 1, inst: 'shares', period: 5, anyHour: false, help: false, plan: null, opened: false, fromAlert: false };
+var s = Object.assign({}, D, this.state || {});
+var linked = this.props.brokerLinked !== false;
+var set = function (o) { self.setState(o); };
+var go = function (screen, extra) { return function () { set(Object.assign({ screen: screen, help: false, opened: false }, extra || {})); }; };
+var cents = function (n) { return Math.round(n * 100) / 100; };
+var usd = function (n) { return '$' + n.toFixed(2); };
+var whole = function (n) { return (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US'); };
+var signed = function (n) { return (n < 0 ? '−$' : '+$') + Math.round(Math.abs(n)).toLocaleString('en-US'); };
+var GAIN = '#007D33', LOSS = '#C90019', INK = '#10161A', MUTE = '#636A71', BRAND = '#0063D7';
+var sign = function (v) { return v >= 0 ? GAIN : LOSS; };
+var pct = function (v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + '%'; };
+var seg = function (on) { return { bg: on ? '#FFFFFF' : 'transparent', fg: on ? INK : MUTE }; };
+var segs = function (pairs, cur, key, extra) { return pairs.map(function (t) { var o = seg(cur === t[0]); o.label = t[1]; o.pick = function () { var u = Object.assign({}, extra || {}); u[key] = t[0]; set(u); }; return o; }); };
+
+var SECT = [['Technology', 3.2, 0.21], ['Industrials', 2.1, 0.14], ['Financials', 1.6, -0.05], ['Health care', -0.6, 0.09], ['Energy', -1.9, -0.11], ['Utilities', -2.4, -0.17]];
+var cos = { NWT: ['Northwind Tools', 'Industrials', 4.2], HLX: ['Helix Systems', 'Technology', 3.6], BRK9: ['Birchline Bank', 'Financials', 2.9], QRY: ['Quarry Devices', 'Technology', 2.4], GRD: ['Girder Freight', 'Industrials', 1.1], SLT: ['Saltmarsh Software', 'Technology', -1.2], DRF: ['Driftwood Oil', 'Energy', -2.2], PNE: ['Pinegate Health', 'Health care', -2.7], VLT: ['Voltway Power', 'Utilities', -3.1], EMB: ['Ember Energy', 'Energy', -3.8] };
+var watchSyms = ['HLX', 'NWT', 'GRD', 'PNE'];
+var openCo = function (k) { return go('company', { sym: k, setup: null, params: {}, own: null, dir: cos[k][2] < 0 ? 'down' : 'up', inst: 'shares' }); };
+var movers = Object.keys(cos).filter(function (k) {
+if (s.sel) return cos[k][1] === s.sel;
+if (s.scope === 'you') return !!s.follow[cos[k][1]] || watchSyms.indexOf(k) >= 0;
+return true;
+}).map(function (k) { var v = cos[k][2], w = Math.min(Math.abs(v) / 5 * 50, 50); return { sym: k, chg: pct(v), c: sign(v), w: w + '%', left: (v >= 0 ? 50 : 50 - w) + '%', open: openCo(k) }; });
+var moversTitle = s.sel ? s.sel + ' · today' : (s.scope === 'you' ? 'Your sectors and watchlist · today' : 'Whole market · today');
+var FLOW = { Technology: [-0.08, 0.02, 0.10, 0.17, 0.21], Industrials: [0.03, 0.06, 0.09, 0.12, 0.14], Financials: [0.16, 0.12, 0.06, 0.00, -0.05], 'Health care': [-0.14, -0.10, -0.04, 0.03, 0.09], Energy: [0.12, 0.05, -0.02, -0.08, -0.11], Utilities: [-0.02, -0.07, -0.12, -0.15, -0.17] };
+var READ = { Technology: 'Money has been arriving for four weeks, and the price is rising with it.', Industrials: 'Money in every week, a little more each time.', Financials: 'Still rising, but money has been leaving for four weeks.', 'Health care': 'Price is still falling, but money turned from out to in two weeks ago.', Energy: 'Money turned from in to out three weeks ago, and the price followed.', Utilities: 'Money out every week, more each time.' };
+var cellBg = function (v) { return v > 0.15 ? '#0B4FA8' : v > 0.05 ? '#6FA3E0' : v >= -0.05 ? '#E3E8EC' : v >= -0.15 ? '#F0B47A' : '#C2630A'; };
+var lanes = SECT.slice().sort(function (a, b) {
+var fa = s.scope === 'you' && s.follow[a[0]] ? 1 : 0, fb = s.scope === 'you' && s.follow[b[0]] ? 1 : 0;
+return fb - fa || b[2] - a[2];
+}).map(function (x) {
+var name = x[0], mine = !!s.follow[name], on = s.sel === name;
+return {
+name: name, tag: mine ? 'Following' : '', d5: pct(x[1]), c5: sign(x[1]), open: on, read: READ[name],
+cells: FLOW[name].map(function (v) { return { bg: cellBg(v) }; }),
+pick: function () { set({ sel: on ? null : name }); },
+stocks: Object.keys(cos).filter(function (k) { return cos[k][1] === name; }).map(function (k) { return { sym: k, chg: pct(cos[k][2]), c: sign(cos[k][2]), tag: watchSyms.indexOf(k) >= 0 ? 'Watchlist' : '', open: openCo(k) }; }),
+followLabel: mine ? 'Stop following ' + name : 'Follow ' + name,
+toggleFollow: function () { var f = Object.assign({}, s.follow); f[name] = !f[name]; set({ follow: f }); }
+};
+});
+var ready = [['HLX', 'Breakout', 'Watchlist', '0.6%', 'below'], ['NWT', 'Breakout', 'Watchlist', '1.8%', 'below'], ['PNE', 'Breakdown', 'Watchlist', '1.8%', 'above'], ['QRY', 'Trend', 'Technology', '2.3%', 'below']].map(function (r) { return { sym: r[0], setup: r[1], src: r[2], dist: r[3], side: r[4], open: openCo(r[0]) }; });
+
+var co = cos[s.sym], bear = co[2] < 0, up = s.dir === 'up', d = up ? 1 : -1, price = 49.1;
+var days = function (k, label, def, min, max, step, ek, sk) { return { k: k, label: label, def: def, min: min, max: max, step: step, unit: 'days', ek: ek || 0, sk: sk || 0 }; };
+var DEFS = {
+breakout: { dir: 'up', h: 'short', name: 'Breakout', rule: 'Buy the first daily close above the highest high of the last N days. The idea is wrong if the price falls to the lowest low of the last M days.', ready: !bear, missing: 'Missing: the close is well below its 20-day high.', e: 50, st: 47.5, entryWhy: 'highest high', stopWhy: 'lowest low', trail: '10-day average', params: [days('hi', 'Entry: highest high of', 20, 10, 60, 5, 0.04), days('lo', 'Stop: lowest low of', 10, 5, 30, 5, 0, -0.05)], win: 0.43, aw: 2.3, n: 14 },
+rebound: { dir: 'up', h: 'short', name: 'Rebound', rule: 'After a close below the lower band, buy the first close back above it. The idea is wrong below the low of the dip. Everything is sold at the average.', ready: bear, missing: 'Missing: the price has not closed below its lower band.', e: 49.4, st: 47.2, target: 52.3, entryWhy: 'lower band', stopWhy: 'low of the dip', params: [days('avg', 'Average and bands over', 20, 10, 50, 5), { k: 'sd', label: 'Band width', def: 2, min: 1, max: 3, step: 0.5, unit: 'deviations', ek: -0.9, sk: 0 }], win: 0.64, aw: 1.3, n: 11 },
+trend: { dir: 'up', h: 'long', name: 'Trend', rule: 'When the 12-month return is positive, buy the first close above the highest high of the last N days. The idea is wrong a set multiple of the daily range below the entry.', ready: !bear, missing: 'Missing: the 12-month return is negative.', e: 50, st: 46.25, entryWhy: 'highest high', stopWhy: 'ATR multiple below entry', trail: '50-day average', params: [days('hi', 'Entry: highest high of', 50, 20, 100, 10, 0.02), { k: 'atr', label: 'Stop: daily ranges below', def: 3, min: 1.5, max: 5, step: 0.5, unit: '× ATR', ek: 0, sk: -1.25 }], win: 0.5, aw: 2.6, n: 6 },
+pullback: { dir: 'up', h: 'long', name: 'Pullback in an uptrend', rule: 'Above the 200-day average, buy a touch of the 50-day average that closes back above it.', ready: false, missing: 'Missing: the price is not near its 50-day average.' },
+breakdown: { dir: 'down', h: 'short', name: 'Breakdown', rule: 'Buy a put on the first daily close below the lowest low of the last N days. The idea is wrong if the price rises to the highest high of the last M days.', ready: bear, missing: 'Missing: the close is well above its 20-day low.', e: 48.2, st: 50.6, entryWhy: 'lowest low', stopWhy: 'highest high', params: [days('lo', 'Entry: lowest low of', 20, 10, 60, 5, -0.04), days('hi', 'Stop: highest high of', 10, 5, 30, 5, 0, 0.05)], win: 0.44, aw: 2.1, n: 9 },
+fade: { dir: 'down', h: 'short', name: 'Fade', rule: 'After a close above the upper band, buy a put on the first close back below it.', ready: false, missing: 'Missing: the price has not closed above its upper band.' },
+downtrend: { dir: 'down', h: 'long', name: 'Downtrend', rule: 'When the 12-month return is negative, buy a put on the first close below the lowest low of the last N days. The idea is wrong a set multiple of the daily range above the entry.', ready: bear, missing: 'Missing: the 12-month return is positive.', e: 48.2, st: 51.95, entryWhy: 'lowest low', stopWhy: 'ATR multiple above entry', params: [days('lo', 'Entry: lowest low of', 50, 20, 100, 10, -0.02), { k: 'atr', label: 'Stop: daily ranges above', def: 3, min: 1.5, max: 5, step: 0.5, unit: '× ATR', ek: 0, sk: 1.25 }], win: 0.4, aw: 2.4, n: 5 },
+rally: { dir: 'down', h: 'long', name: 'Rally in a downtrend', rule: 'Below the 200-day average, buy a put on a touch of the 50-day average that closes back below it.', ready: false, missing: 'Missing: the price is not near its 50-day average.' }
+};
+var OWN0 = up ? { e: 48.6, s: 47.5, t: 52 } : { e: 48.2, s: 50.6, t: 44 };
+var own = s.own || OWN0;
+DEFS.own = { dir: s.dir, h: s.horizon, name: 'Your own levels', rule: 'You choose the entry, the price where the idea is wrong, and the exit. Livermore sizes the trade, tests it and watches the levels.', ready: true, e: own.e, st: own.s, target: s.ownExit === 'target' ? own.t : null, entryWhy: 'your entry', stopWhy: 'your give-up price', trail: s.horizon === 'long' ? '50-day average' : '10-day average', params: [], win: 0.56, aw: 1.8, n: 9 };
+var keys = Object.keys(DEFS).filter(function (k) { return DEFS[k].dir === s.dir && DEFS[k].h === s.horizon; });
+var cur = s.setup && keys.indexOf(s.setup) >= 0 && DEFS[s.setup].ready ? s.setup : keys.filter(function (k) { return DEFS[k].ready; })[0];
+var P = DEFS[cur], isOwn = cur === 'own';
+var pv = function (p) { var v = s.params[cur + '.' + p.k]; return v === undefined ? p.def : v; };
+var planEntry = P.e, stop = P.st;
+P.params.forEach(function (p) { planEntry += p.ek * (pv(p) - p.def); stop += p.sk * (pv(p) - p.def); });
+planEntry = cents(planEntry); stop = cents(stop);
+var useNow = s.screen === 'now' && !s.fromAlert;
+var entry = useNow ? price : planEntry;
+var R = Math.abs(entry - stop);
+var isOpt = !up || s.inst === 'option';
+var OPT = up ? { name: 'call', strike: 50, prem: 2.4, be: 52.4 } : { name: 'put', strike: 48, prem: 2.1, be: 45.9 };
+var budget = 40000 * s.risk / 100;
+var shares = Math.floor(budget / R), q1 = Math.floor(shares * 0.3), q3 = shares - 2 * q1;
+var contracts = Math.floor(budget / (OPT.prem * 100));
+var n = function (q) { return linked ? ' (' + q + ' shares)' : ''; };
+var t2 = entry + d * 2 * R, t3 = entry + d * 3 * R;
+var firstTarget = P.target || t2;
+var exits = isOpt ? [
+{ price: usd(stop), c: LOSS, what: 'Close the option', why: 'The idea is wrong: ' + P.stopWhy },
+{ price: usd(firstTarget), c: GAIN, what: 'Close the option', why: P.target ? 'Your target on the stock' : 'The stock has moved 2R your way' }
+] : P.target ? [
+{ price: usd(stop), c: LOSS, what: 'Sell everything' + n(shares), why: 'Stop: ' + P.stopWhy },
+{ price: usd(P.target), c: GAIN, what: 'Sell everything' + n(shares), why: (isOwn ? 'Your target, ' : 'The 20-day average, ') + (Math.abs(P.target - entry) / R).toFixed(1) + 'R' }
+] : [
+{ price: usd(stop), c: LOSS, what: 'Sell everything' + n(shares), why: 'Stop: ' + P.stopWhy },
+{ price: usd(t2), c: GAIN, what: 'Sell 30%' + n(q1), why: 'Target at 2R' },
+{ price: usd(t3), c: GAIN, what: 'Sell 30%' + n(q1), why: 'Target at 3R' },
+{ price: 'Trail', c: INK, what: 'Sell the rest' + n(q3), why: 'On a close below the ' + P.trail }
+];
+var W = {
+breakout: function () { return [[pv(P.params[0]) + '-day high', usd(planEntry)], ['Close now', usd(price)], [pv(P.params[1]) + '-day low', usd(stop)]]; },
+rebound: function () { return [[pv(P.params[0]) + '-day average', '$52.30'], ['Lower band, ' + pv(P.params[1]) + ' deviations', usd(planEntry)], ['Low of the dip', usd(stop)], ['Close now', usd(price)]]; },
+trend: function () { return [['12-month return', '+18%'], [pv(P.params[0]) + '-day high', usd(planEntry)], ['ATR, 14 days', '$1.25'], ['Close now', usd(price)]]; },
+breakdown: function () { return [[pv(P.params[0]) + '-day low', usd(planEntry)], ['Close now', usd(price)], [pv(P.params[1]) + '-day high', usd(stop)]]; },
+downtrend: function () { return [['12-month return', '−14%'], [pv(P.params[0]) + '-day low', usd(planEntry)], ['ATR, 14 days', '$1.25'], ['Close now', usd(price)]]; }
+};
+var watchRows = (W[cur] ? W[cur]() : []).map(function (w) { return { k: w[0], v: w[1] }; });
+var setupCards = keys.map(function (k) { var c = DEFS[k], on = k === cur; return { name: c.name, ready: c.ready, notReady: !c.ready, status: c.ready ? (k === 'own' ? 'Type your own entry, give-up price and exit.' : 'Conditions are met. Entry trigger ' + usd(k === cur ? planEntry : c.e) + '.') : c.missing, dot: on ? '6px solid ' + BRAND : '2px solid #8A929A', pick: function () { set({ setup: k }); } }; });
+
+var stepParam = function (p, dlt) { return function () { var v = cents(pv(p) + dlt); if (v < p.min || v > p.max) return; var m = Object.assign({}, s.params); m[cur + '.' + p.k] = v; set({ params: m }); }; };
+var nudge = function (key, dlt) { return function () {
+var v = { e: own.e, s: own.s, t: own.t }; v[key] = cents(v[key] + dlt);
+if (d * (v.e - v.s) < 0.1 - 1e-9 || d * (v.t - v.e) < 0.1 - 1e-9) return;
+set({ own: v });
+}; };
+var ruleRows = isOwn
+? [['Enter at', 'e'], ['Wrong at', 's'], ['Take the gain at', 't']].slice(0, s.ownExit === 'target' ? 3 : 2).map(function (o) { return { k: o[0], v: usd(own[o[1]]), dec: nudge(o[1], -0.1), inc: nudge(o[1], 0.1) }; })
+: P.params.map(function (p) { return { k: p.label, v: pv(p) + ' ' + p.unit, dec: stepParam(p, -p.step), inc: stepParam(p, p.step) }; });
+
+var aw = P.target ? Math.abs(P.target - planEntry) / Math.abs(planEntry - stop) : P.aw;
+var exp = P.win * aw - (1 - P.win);
+var trades = Math.max(1, Math.round(P.n * s.period / 5));
+var riskUsd = isOpt ? contracts * OPT.prem * 100 : shares * R;
+var rr = function (v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + 'R'; };
+var resultTiles = [
+{ k: 'Trades', v: String(trades), c: INK, note: 'in ' + s.period + (s.period === 1 ? ' year' : ' years') },
+{ k: 'Winning trades', v: Math.round(P.win * 100) + '%', c: INK, note: 'needs ' + Math.round(100 / (1 + aw)) + '% to break even' },
+{ k: 'Average win', v: rr(aw), c: GAIN, note: 'in units of risk' },
+{ k: 'Average loss', v: rr(-1), c: LOSS, note: 'the stop, before gaps' },
+{ k: 'Per trade', v: rr(exp), c: sign(exp), note: 'wins and losses together' },
+{ k: 'Worst run', v: '4 losses', c: INK, note: 'in a row' }
+];
+var impactRows = !linked ? [{ k: 'No broker linked', note: 'Link one in Account to see these in dollars.', v: '', c: INK }] : isOpt ? [
+{ k: 'Most you can lose', note: contracts + ' × ' + usd(OPT.prem) + ' × 100. Known in advance.', v: signed(-riskUsd), c: LOSS },
+{ k: 'Breakeven on the stock', note: 'At expiry, 45 days out.', v: usd(OPT.be), c: INK },
+{ k: 'Gain', note: 'Depends on the option price when you close. Not estimated.', v: '', c: INK }
+] : [
+{ k: 'If the stop is hit', note: shares + ' shares × ' + usd(R) + '. Known in advance; a gap can make it larger.', v: signed(-riskUsd), c: LOSS },
+{ k: 'Average past winner', note: rr(aw) + ' on these rules. A record, not a forecast.', v: signed(riskUsd * aw), c: GAIN },
+{ k: 'Per trade on past results', note: Math.round(P.win * 100) + '% winners and ' + Math.round(100 - P.win * 100) + '% losers together.', v: signed(riskUsd * exp), c: sign(exp) }
+];
+var sizeTiles = isOpt
+? [{ k: 'Contracts', v: String(contracts) }, { k: 'Most you lose', v: whole(riskUsd) }, { k: 'Breakeven', v: usd(OPT.be) }]
+: [{ k: 'Shares', v: String(shares) }, { k: 'At risk', v: whole(riskUsd) }, { k: 'Position', v: Math.round(shares * entry / 400) + '%' }];
+var sizeLine = !linked ? 'No broker is linked, so there is no size. The prices still apply.'
+: isOpt ? (contracts > 0 ? whole(budget) + ' risk budget ÷ ' + whole(OPT.prem * 100) + ' a contract = ' + contracts + '. The premium is the whole risk.' : 'One contract costs ' + whole(OPT.prem * 100) + ', more than your ' + whole(budget) + ' budget. Raise the risk level in Settings.')
+: whole(budget) + ' risk budget ÷ ' + usd(R) + ' a share = ' + shares + ' shares, worth ' + whole(shares * entry) + '.';
+var optTitle = 'Buy a ' + OPT.name + ' · $' + OPT.strike + ' strike · 45 days · about ' + usd(OPT.prem) + ' a share';
+var ticket = isOpt
+? [{ k: 'Buy', v: (linked ? contracts + ' × ' : '') + s.sym + ' $' + OPT.strike + ' ' + OPT.name }, { k: 'Expires', v: 'in 45 days' }, { k: 'Limit, about', v: usd(OPT.prem) }, { k: 'Most you lose', v: linked ? whole(riskUsd) : whole(OPT.prem * 100) + ' a contract' }, { k: 'Wrong if the stock reaches', v: usd(stop) }]
+: [{ k: 'Buy', v: (linked ? shares + ' ' : '') + s.sym }, { k: 'Limit, about', v: usd(entry) }, { k: 'Then set a stop at', v: usd(stop) }, { k: 'First target', v: usd(firstTarget) }, { k: 'At risk', v: linked ? whole(riskUsd) : usd(R) + ' a share' }];
+
+var states = { Draft: ['#EFF2F4', '#4A5158'], Watching: ['#DCEBFB', '#00357A'], 'In a trade': ['#E3F3E8', '#00401A'], Closed: ['#EFF2F4', '#4A5158'] };
+var planLines = { Draft: 'Saved. No monitor is on.', Watching: 'Reminder when ' + s.sym + ' reaches ' + usd(planEntry) + (s.anyHour ? ', any hour.' : ', regular hours.'), 'In a trade': 'Entry recorded. Wrong at ' + usd(stop) + ', next target ' + usd(P.target || planEntry + d * 2 * Math.abs(planEntry - stop)) + '.' };
+var otherPlans = [['HLX · Trend', 'In a trade', 'Stop $118.40, next target $131.60. Exits are being watched.'], ['QRY · Breakout', 'Watching', 'Reminder at $72.00, any hour.'], ['SLT · Breakdown, put', 'Closed', 'Option closed when the stock reached 2R.']].map(function (p) { return { title: p[0], state: p[1], line: p[2], bg: states[p[1]][0], fg: states[p[1]][1] }; });
+
+var titles = { market: 'Market', company: s.sym, plan: 'Plan a trade', settings: 'Settings', result: 'Backtest', act: 'What next?', now: 'Take it to your broker', later: 'Set a monitor', plans: 'Plans', account: 'Account' };
+var backTo = { company: 'market', plan: 'company', settings: 'plan', result: 'plan', act: 'result', now: s.fromAlert ? 'plans' : 'act', later: 'act', account: 'market' };
+var ctas = {
+company: ['Plan a trade', go('plan')],
+plan: ['Run backtest', go('result')],
+result: ['Save plan', go('act', { plan: s.plan || 'Draft' })],
+now: ['I placed it', go('plans', { plan: 'In a trade', fromAlert: false })],
+later: ['Turn on monitor', go('plans', { plan: 'Watching' })]
+};
+var c = ctas[s.screen];
+var alertOn = s.plan === 'Watching';
+var tabs = [['market', 'Market'], ['plans', alertOn ? 'Plans · 1 needs you' : 'Plans']].map(function (t) { return { label: t[1], c: s.screen === t[0] ? BRAND : MUTE, go: go(t[0], { fromAlert: false }) }; });
+var followN = Object.keys(s.follow).filter(function (k) { return s.follow[k]; }).length;
+
+return {
+title: titles[s.screen], canBack: !!backTo[s.screen], back: go(backTo[s.screen] || 'market'), goAccount: go('account'),
+isMarket: s.screen === 'market', isCompany: s.screen === 'company', isPlan: s.screen === 'plan', isSettings: s.screen === 'settings', isResult: s.screen === 'result', isAct: s.screen === 'act', isNow: s.screen === 'now', isLater: s.screen === 'later', isPlans: s.screen === 'plans', isAccount: s.screen === 'account',
+help: s.help, toggleHelp: function () { set({ help: !s.help }); },
+scopeTabs: segs([['you', 'For you'], ['all', 'Whole market']], s.scope, 'scope'),
+movers: movers, moversTitle: moversTitle, lanes: lanes, ready: ready,
+sym: s.sym, coName: co[0], coSector: co[1], coChg: pct(co[2]), coC: sign(co[2]),
+coPillBg: co[2] >= 0 ? '#E3F3E8' : '#FBE3E6', coMove: (co[2] >= 0 ? '+$' : '−$') + Math.abs(price - price / (1 + co[2] / 100)).toFixed(2),
+coTabs: segs([['fin', 'Financials'], ['price', 'Price']], s.coTab, 'coTab'), isFin: s.coTab === 'fin', isPrice: s.coTab === 'price',
+finRows: [{ k: 'Revenue', v: '+12%', flag: '' }, { k: 'Gross margin', v: '−1.1 pts', flag: 'Check' }, { k: 'Inventory', v: '+19%', flag: 'Check' }, { k: 'Free cash flow', v: '+8%', flag: '' }],
+finSections: [{ t: 'Every metric, quarter by quarter' }, { t: 'Key stats' }, { t: 'Valuation: stress-test the cash flows' }, { t: 'Where sales came from' }],
+priceSections: [{ t: 'The setup' }, { t: 'Signals' }, { t: 'Trend model' }, { t: 'Key levels' }],
+planFromTest: go('plan', { setup: 'own', dir: 'up', own: null, inst: 'shares' }),
+dirTabs: segs([['up', 'I think it goes up'], ['down', 'I think it goes down']], s.dir, 'dir', { setup: isOwn ? 'own' : null, own: null }),
+horizonTabs: segs([['short', 'Short-term'], ['long', 'Long-term']], s.horizon, 'horizon', { setup: isOwn ? 'own' : null }),
+setupCards: setupCards, setupName: P.name, rule: P.rule, hasWatch: watchRows.length > 0, watchRows: watchRows,
+entry: usd(entry), stop: usd(stop), r: usd(R), entryWhy: P.entryWhy, stopWhy: P.stopWhy,
+instTabs: up ? segs([['shares', 'Shares'], ['option', 'Call option']], s.inst, 'inst') : [Object.assign(seg(true), { label: 'Put option · the only way to trade a fall here', pick: function () {} })],
+isOption: isOpt, optTitle: optTitle, linked: linked, sizeTiles: sizeTiles, sizeLine: sizeLine, exits: exits,
+periodTabs: segs([[1, '1 year'], [3, '3 years'], [5, '5 years']], s.period, 'period'), goSettings: go('settings'),
+accountLine: linked ? '$40,000 · from Schwab' : 'No broker linked',
+ruleRows: ruleRows, isOwn: isOwn,
+ruleFoot: isOwn ? 'The wrong-at price must stay on the losing side of the entry, and the target on the winning side. A step that would break that is refused.' : 'Days are trading days: 21 is about a month, 63 a quarter, 252 a year. Changing a number changes the entry and wrong-at prices above, and what the backtest runs.',
+riskTabs: segs([[0.5, 'Lower · 0.5%'], [1, 'Medium · 1%'], [2, 'Higher · 2%']], s.risk, 'risk'),
+exitTabs: segs([['target', 'My target'], ['ladder', '30 / 30 / 40']], s.ownExit, 'ownExit'),
+periodLine: 'Last ' + s.period + (s.period === 1 ? ' year' : ' years') + ' · ' + (s.period * 252) + ' sessions',
+resultTiles: resultTiles, impactRows: impactRows, tN: String(trades),
+resultSections: [{ t: 'Year by year' }, { t: 'Trades' }, { t: 'Settings used' }],
+goNow: go('now', { fromAlert: false }), goLater: go('later'),
+nowLead: s.fromAlert ? s.sym + ' reached your trigger. These are the numbers from your plan.' : 'Recalculated from the price now. Enter this in your broker app.',
+ticket: ticket, opened: s.opened, openBroker: function () { set({ opened: true }); }, skip: go('plans', { fromAlert: false }),
+hourTabs: segs([[false, 'Regular hours'], [true, 'Any hour']], s.anyHour, 'anyHour'),
+hourLine: s.anyHour ? 'Includes pre-market, after-hours and overnight sessions. Prices there move on thinner volume.' : '9:30 a.m. to 4:00 p.m. Eastern, on trading days.',
+hasPlan: !!s.plan, noPlan: !s.plan, planState: s.plan || '', planBg: s.plan ? states[s.plan][0] : '#EFF2F4', planFg: s.plan ? states[s.plan][1] : INK, planLine: s.plan ? planLines[s.plan] : '', openPlan: go('plan'), otherPlans: otherPlans,
+hasAlert: alertOn, openAlert: go('now', { fromAlert: true }),
+brokerLine: linked ? 'Schwab · linked, read-only' : 'Not linked', followCount: followN + ' of 6',
+hasCta: !!c, ctaLabel: c ? c[0] : '', cta: c ? c[1] : function () {},
+showTabs: s.screen === 'market' || s.screen === 'plans', tabs: tabs
+};
+}
+}
+</script>
+</body>
+</html>
