@@ -8,6 +8,46 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-03 — The revamp is planned: four loops, iOS first (docs only)
+
+Planning session, 2026-12-01 → 2026-12-03. No application code changed.
+
+**What was asked.** Jimmy wanted a restructure of what the product does and
+how you move through it, not a visual refresh, covering the website and the
+iOS app.
+
+**How it went.** An inventory of both surfaces came first (the website has 35
+pages against the 10 in `docs/frontend-ui-map.md`; the app has five tabs).
+Jimmy then brought a "mobile pivot" brief and a general trading playbook, and
+set the goal: check a stock quickly, work out entry and exit prices from a
+named method, and turn on a monitor that reminds you to trade in another app.
+The scope narrowed to the iOS app, with the website to follow once he has seen
+it.
+
+**What was decided.**
+
+- Four loops: browse, plan, act, review. Two tabs, Market and Plans.
+- Market is built on money flow between sectors over five weeks, the user's
+  own stocks nearest an entry, and today's movers. A first version (a plain
+  sector table) was rejected as "too dumb"; a sector scatter map was tried and
+  dropped for the money-over-time view.
+- The company page keeps its layout. Five entry points change.
+- "Plan a trade" reuses the three existing builder screens. Direction (up or
+  down) and horizon (short-term or long-term) are switches on the screen, not
+  steps. Eight setups plus "Your own levels". The down side is a put.
+- Livermore never places an order. The template gallery, the Agent tab and the
+  in-app order ticket leave the app.
+
+**What was produced.** `docs/REVAMP_PLAN.md` (requirements R1–R29, backend
+changes, 11 PRs in 4 slices, ten open questions) and a clickable prototype
+whose source is in `docs/revamp-prototype/`. The prototype uses made-up data
+and was not opened and checked by the session that wrote it.
+
+**Not settled.** What happens to strategies users already saved; whether
+reminders can fire outside regular hours (no extended-hours price handling was
+found, and the data provider was not checked); the setup numbers, which were
+shown but not argued.
+
 ## 2026-11-28 — Adjusted closes are kept on one basis: a missed dividend is no longer a loss
 
 **Symptom.** Confirmed on production 2026-11-25. A backtest or a chart

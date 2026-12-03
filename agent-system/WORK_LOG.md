@@ -15,70 +15,58 @@
 
 ---
 
-## Current state — 2026-11-20
+## Current state — 2026-12-03
 
-**`main` is at #382.** Since the last checkpoint (2026-09-10, #365) these landed:
+**`main` is at #398. No PRs are open** except the one carrying this file.
+
+**What happens next is the revamp: [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md).**
+Jimmy agreed it across 2026-12-01 → 2026-12-03. It restructures the iOS app
+into four loops (browse, plan, act, review), replaces the 19-template gallery
+with a few guided setups, and removes the Agent tab and the in-app order
+ticket. iOS first; the website waits until Jimmy has seen the iOS version.
+Nothing in it is built.
+
+### Since the last checkpoint (2026-11-20, #382)
 
 | PR | What it did |
 |---|---|
-| #366, #370 | Search lands on its answer; a screen can keep the rule or keep the names |
-| #367, #368 | Sessions split by role; one results surface scoped, not built |
-| #375 | Market data had gone two months stale: refreshed on a schedule |
-| #373 | **Native iOS app** (`apps/ios`): research, live prices, strategy builder, brokerage, actions |
-| #376 | Quarterly filing analysis from 10-Q / 10-K data |
-| #377 | Password rules, reset by email, Google sign-in for the iOS app |
-| #378 | Portfolio agent v1: monitor, findings, conversation, the Agent tab |
-| #379 | Faster app loading; the agent holds up under many requests |
-| #381, #382 | Options builder (PRD-44 step 1) and its first fix |
-
-### Open PRs
-
-| PR | State |
-|---|---|
-| #383 | CI: backend run 22 min → ~3, first checks for the iOS app and the site |
-| #384 | iOS API contract generated from the backend code and checked in CI |
-| #380 | Fresher live quotes (rebase of #374). Needs a decision, not work |
-| #372 | Site stops running compute on every request. **The Vercel account is blocked until this or an account fix lands; the site does not deploy** |
-| #371 | Company page 500 on a long country name |
-| #369 | PRD-26b docs, open since 2026-09-10 |
-
-The Vercel check fails on every PR for the reason in #372. Until it is fixed,
-a red Vercel mark carries no information; read the other checks.
-
-### Shipped but not yet proven with a real account
-
-Six features merged on 2026-11-20. The code is tested; these paths have not
-run end to end for a real user, and each is a candidate for "works on the
-sample account only":
-
-- the agent with a real model and its scheduled scan (needs LLM keys on Railway);
-- Google sign-in on the phone (needs `GOOGLE_IOS_CLIENT_ID`);
-- saving an option plan on production, and the broker ticket against a real broker;
-- any order through a connected brokerage.
-
-A dedicated test account on production would let a session check signed-in
-flows itself. Today no session can.
+| #383, #384, #385 | CI from 22 minutes to about 3; the iOS API contract generated and checked in CI; merge rules rewritten |
+| #372 | The site stops running compute on every request. Jimmy reports Vercel deploying again as of 2026-11-30 |
+| #380 | Fresher live quotes: configurable cache age, optional real-time source (defaults unchanged) |
+| #371, #369 | Company page 500 on a long country name; PRD-26b docs |
+| #386, #387 | A refused order says why; an order typed in at the broker is read back from the linked account |
+| #388 | The Actions tab groups notices by source, reads in bulk, mutes per source |
+| #389, #390, #391 | Search finds a company from part of its name; 1D and 1W on the company chart, ending live |
+| #392, #393 | iOS entry/exit test "+" fix; web screen results pager fix |
+| #394, #395, #396 | Latest price everywhere: charts, signals and tests end at the price now; backtests over any period from three months; option plans built on an estimate of the price now |
+| #397, #398 | Adjusted closes kept on one basis; what that left open, in the backlog |
 
 ### Next
 
-- **iOS track** (roadmap Jimmy accepted on 2026-11-20): options step 2,
-  preview and place through the connected broker; step 3, the agent proposes
-  plans from holdings; step 4, backtest on historical chains. Plan and
-  as-built notes: `agent-system/plans/PRD-44-options-builder.md`.
-- **Before more surfaces:** the "not yet proven" list above. Recommended by
-  the session that wrote this, not yet decided by Jimmy.
-- **Known slow path, proposed and not started:** the first view of a company
-  nobody opened that week takes 3–8 s, because its competitor ranking is
-  rebuilt inside the request.
+- **Revamp, Slice 1 (Browse)** can start now: PR 1.1 backend, then PR 1.2 iOS.
+  Order, definitions of done and traps are in the plan's §6 and §10.
+- **Ten open questions for Jimmy** are in the plan's §9. Q1 (what happens to
+  strategies users already saved) and Q4 (reminders outside regular hours)
+  gate Slice 4; Q5 (the setup numbers) gates Slice 2's backend.
+- **Sessions:** backend PRs land first; one building session for iOS. The
+  planning session owns the plan and does not implement.
+- **Superseded by the revamp, do not pick up:** options step 2 (placing through
+  the connected broker), the agent proposing plans, and anything that adds to
+  the template gallery or the Agent tab.
 - **Quant Engine track:** unchanged since 2026-09-10; its order is below.
 
-### Needs Jimmy
+### Carried from 2026-11-20, not re-checked
 
-- Vercel: unblock the account or merge #372.
-- Railway: LLM keys for the agent, `GOOGLE_IOS_CLIENT_ID`; `railway login`
-  so sessions can read logs.
-- A production test account for verification.
-- Decisions on #380, #371 and #369: merge or close.
+These were true then. No session has verified them since.
+
+- Not yet proven with a real account: the agent with a real model and its
+  scheduled scan; Google sign-in on the phone; saving an option plan on
+  production; any order through a connected brokerage.
+- Needs Jimmy: Railway LLM keys and `GOOGLE_IOS_CLIENT_ID`; `railway login` so
+  sessions can read logs; a production test account for verification.
+- Known slow path, proposed and not started: the first view of a company
+  nobody opened that week takes 3–8 s (competitor ranking rebuilt in the
+  request).
 
 ### Two things about this machine that will mislead you
 
