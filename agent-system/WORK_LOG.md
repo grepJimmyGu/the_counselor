@@ -62,7 +62,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   "Prices you care about", with Add on both sections. The planning session
   reviews and merges each row (Jimmy, 2026-12-06: "you can merge the Slice E
   PRs"; Slice E only) and, once E4 is in, recomputes the numbers against
-  production. Backfills of index history are his to run.
+  production. It also runs the index-history backfill (Jimmy, 2026-12-06:
+  "you take over backfill and merge as well, as long as you can confirm data
+  quality and calculation accuracy"), dry run first; it needs him to run
+  `railway login` once.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
@@ -99,7 +102,8 @@ From the finished build:
 For Slice E:
 
 8. (Settled 2026-12-06: the planning session merges the Slice E PRs.)
-9. Run the index-history backfill once the builder has prepared it.
+9. Run `railway login` once, so the planning session can run the
+   index-history backfill (handed to it on 2026-12-06).
 10. Only if he wants real industry index numbers rather than their funds:
     choose a paid data source.
 

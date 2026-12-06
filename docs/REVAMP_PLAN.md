@@ -538,9 +538,29 @@ dividends not added back. Shown by default: S&P 500, Nasdaq Composite, Dow,
 Russell 2000. YTD starts at the last close of the previous year. A range the
 stored history does not reach returns no points and says where history starts.
 
-**Only Jimmy can do.** Run any backfill of index history (the builder prepares
-the script on the pattern of `apps/api/scripts/backfill_gspc.py`; until it has
-run, R30 applies). Decide a paid data source if he wants industry index
+**The backfill.** The builder prepares the script on the pattern of
+`apps/api/scripts/backfill_gspc.py`; until it has run, R30 applies. On
+2026-12-06 Jimmy handed the run to the planning session: "you take over
+backfill and merge as well, as long as you can confirm data quality and
+calculation accuracy". It runs the dry run first and writes only when these
+hold, one symbol first and then the rest:
+
+- per symbol, the provider's rows have no duplicate or out-of-order dates, no
+  unexplained gap of more than four sessions, no close at or below zero, and
+  every close inside the day's low and high;
+- large one-day moves (over 20% for an index, 40% for a fund) are each
+  explained;
+- where rows are already stored (`^GSPC`), the overlap agrees;
+- three dates per symbol agree with a published close from a named outside
+  source;
+- the database has room (trap 10).
+
+After writing: stored counts and date ranges read back through
+`/api/data/status`, the series route returns the same values, and a second
+run inserts nothing. It needs Jimmy to sign the Railway command-line tool in
+once (`railway login`); the planning session cannot sign in for him.
+
+**Only Jimmy can do.** Decide a paid data source if he wants industry index
 levels rather than their funds. Decide the daily price refresh (issue 33),
 which the stock ranking depends on.
 
