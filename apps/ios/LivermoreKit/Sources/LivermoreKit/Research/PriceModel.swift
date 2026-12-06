@@ -182,23 +182,43 @@ public struct PriceLevels: Equatable, Sendable {
 
 /// An entry, a stop and a target, to be tried against history.
 public struct BracketPlan: Equatable, Sendable {
+    /// Which way the trade needs the price to go.
+    public enum Side: String, Sendable {
+        /// Shares or a call: the stop is below the entry, the target above.
+        case rise
+        /// A put: the stop is above the entry, the target below.
+        case fall
+    }
+
     /// How far below the day's close to bid, as a fraction. 0 buys at the close.
     public var entryDiscount: Double
-    /// Stop, as a fraction below the entry price.
+    /// How far above the day's close the entry is, as a fraction: an entry
+    /// that fills only once the price climbs to it. 0 when the entry is at or
+    /// below the close; at most one of this and `entryDiscount` is above 0.
+    public var entryPremium: Double
+    /// Stop, as a fraction of the entry price: below it for a rise, above it
+    /// for a fall.
     public var stop: Double
-    /// Target, as a fraction above the entry price.
+    /// Target, as a fraction of the entry price: above it for a rise, below
+    /// it for a fall.
     public var target: Double
     /// Trading days to wait for the stop or the target before giving up.
     public var maxDays: Int
-    /// Trading days a bid below the close is left open.
+    /// Trading days an entry away from the close is left open.
     public var fillDays: Int
+    public var side: Side
 
-    public init(entryDiscount: Double = 0, stop: Double, target: Double, maxDays: Int = 60, fillDays: Int = 10) {
+    public init(
+        entryDiscount: Double = 0, entryPremium: Double = 0, stop: Double, target: Double,
+        maxDays: Int = 60, fillDays: Int = 10, side: Side = .rise
+    ) {
         self.entryDiscount = entryDiscount
+        self.entryPremium = entryPremium
         self.stop = stop
         self.target = target
         self.maxDays = maxDays
         self.fillDays = fillDays
+        self.side = side
     }
 
     /// The share of trades that must reach the target for the plan to break
@@ -302,6 +322,39 @@ public struct BracketRecent: Equatable, Sendable {
     public let to: Date?
 }
 
+/// One day's try of a plan: when it started, whether and when it was
+/// entered, and how it ended.
+public struct BracketTry: Equatable, Sendable {
+    public enum Result: String, Sendable {
+        /// The entry price was not reached in time.
+        case unfilled
+        case target
+        /// The stop (the give-up price) was reached first.
+        case stop
+        /// Entered, and neither price was reached within the time limit.
+        case timeout
+        /// Entered, with neither price reached and the time limit not yet up.
+        case open
+    }
+
+    public let start: Date
+    /// The day the entry filled; nil when it did not.
+    public let entered: Date?
+    /// The day it reached the target or the stop, or ran out of time.
+    public let ended: Date?
+    /// The price it was entered at; nil when it was not.
+    public let entryPrice: Double?
+    public let result: Result
+    /// Trading days from the entry to `ended`.
+    public let days: Int?
+
+    /// Reached the target or the stop: the outcome is known and was not a
+    /// matter of time running out.
+    public var settled: Bool { result == .target || result == .stop }
+    /// The outcome is known: settled, or ran out of time.
+    public var finished: Bool { settled || result == .timeout }
+}
+
 /// Tries an entry / stop / target plan on each day of a period.
 ///
 /// A count of what happened, not a forecast of what will. Three things make
@@ -323,6 +376,10 @@ public enum BracketTest {
         /// The days in the period whose waiting time is still running. Nil
         /// when there are none: a period that ended long enough ago.
         public let recent: BracketRecent?
+        /// Every day of the period that started a try, oldest first, whether
+        /// its waiting time is over or not. A bid still waiting to fill is
+        /// not a try yet and is left out.
+        public let tries: [BracketTry]
     }
 
     /// The longest period there are prices for (`PriceHistory.yearsKept` is one more).
@@ -334,10 +391,14 @@ public enum BracketTest {
     public static func run(
         closes: [DailyClose], plan: BracketPlan, period: BacktestPeriod = .fiveYears, today: Date? = nil
     ) -> Outcome? {
+        guard let anchor = today ?? closes.last(where: { $0.close > 0 })?.date else { return nil }
+        return run(closes: closes, plan: plan, from: period.start(today: anchor), through: period.end(today: anchor))
+    }
+
+    /// Tries `plan` on every trading day from `periodStart` through `periodEnd`.
+    public static func run(closes: [DailyClose], plan: BracketPlan, from periodStart: Date, through periodEnd: Date) -> Outcome? {
         let bars = closes.filter { $0.close > 0 }
-        guard bars.count > plan.maxDays + plan.fillDays + 60, plan.stop > 0, plan.target > 0, let last = bars.last else { return nil }
-        let anchor = today ?? last.date
-        let periodStart = period.start(today: anchor), periodEnd = period.end(today: anchor)
+        guard bars.count > plan.maxDays + plan.fillDays + 60, plan.stop > 0, plan.target > 0 else { return nil }
         guard let firstStart = bars.firstIndex(where: { $0.date >= periodStart }),
               let lastInPeriod = bars.lastIndex(where: { $0.date <= periodEnd }), lastInPeriod >= firstStart
         else { return nil }
@@ -354,10 +415,15 @@ public enum BracketTest {
         let todayAbove = aboveAverage(bars.count - 1)
 
         var everyDay = Tally(), similarDays = Tally()
+        var tries: [BracketTry] = []
+        func record(_ trade: Trade, from start: Int) {
+            if let record = trade.record(bars, start: start) { tries.append(record) }
+        }
         if lastComplete >= firstStart {
             for start in firstStart...lastComplete {
                 let trade = simulate(bars, from: start, plan: plan)
                 everyDay.add(trade, date: bars[start].date)
+                record(trade, from: start)
                 if let todayAbove, aboveAverage(start) == todayAbove {
                     similarDays.add(trade, date: bars[start].date)
                 }
@@ -367,7 +433,9 @@ public enum BracketTest {
         let firstUnfinished = max(firstStart, lastComplete + 1)
         if firstUnfinished <= lastInPeriod {
             for start in firstUnfinished...lastInPeriod {
-                unfinished.add(simulate(bars, from: start, plan: plan), date: bars[start].date)
+                let trade = simulate(bars, from: start, plan: plan)
+                unfinished.add(trade, date: bars[start].date)
+                record(trade, from: start)
             }
         }
         let similar = similarDays.tried >= minimumSimilar && todayAbove != nil ? similarDays.result : nil
@@ -375,7 +443,8 @@ public enum BracketTest {
             all: everyDay.result, similar: similar,
             similarity: similar == nil ? nil
                 : "days when the price was \(todayAbove == true ? "above" : "below") its 200-day average, as it is now",
-            recent: unfinished.tried > 0 ? unfinished.recent : nil
+            recent: unfinished.tried > 0 ? unfinished.recent : nil,
+            tries: tries
         )
     }
 
@@ -383,38 +452,70 @@ public enum BracketTest {
         case unfilled
         /// A bid that has not filled and still has days left to.
         case pending
-        case closed(fraction: Double, days: Int, kind: Kind)
+        case closed(fraction: Double, days: Int, kind: Kind, entry: Int, entryPrice: Double)
         /// Entered, with neither level reached and the time limit not yet up.
-        case open(fraction: Double)
+        case open(fraction: Double, entry: Int, entryPrice: Double)
         enum Kind { case target, stop, timeout }
+
+        func record(_ bars: [DailyClose], start: Int) -> BracketTry? {
+            let date = bars[start].date
+            switch self {
+            case .pending:
+                return nil
+            case .unfilled:
+                return BracketTry(start: date, entered: nil, ended: nil, entryPrice: nil, result: .unfilled, days: nil)
+            case .open(_, let entry, let price):
+                return BracketTry(start: date, entered: bars[entry].date, ended: nil, entryPrice: price, result: .open, days: nil)
+            case .closed(_, let days, let kind, let entry, let price):
+                let result: BracketTry.Result = kind == .target ? .target : kind == .stop ? .stop : .timeout
+                return BracketTry(
+                    start: date, entered: bars[entry].date, ended: bars[entry + days].date,
+                    entryPrice: price, result: result, days: days
+                )
+            }
+        }
     }
 
     private static func simulate(_ bars: [DailyClose], from start: Int, plan: BracketPlan) -> Trade {
         let lastBar = bars.count - 1
         var entryIndex = start
         var entryPrice = bars[start].close
-        if plan.entryDiscount > 0 {
-            let bid = bars[start].close * (1 - plan.entryDiscount)
+        // An entry away from the close waits for the price to come to it: a
+        // bid below fills when a day's low reaches it, an entry above when a
+        // day's high does. Either fills at the entry price, never better.
+        if plan.entryDiscount > 0 || plan.entryPremium > 0 {
+            let below = plan.entryDiscount > 0
+            let level = bars[start].close * (below ? 1 - plan.entryDiscount : 1 + plan.entryPremium)
             let lastFillDay = min(start + plan.fillDays, lastBar)
             guard start < lastFillDay,
-                  let filled = ((start + 1)...lastFillDay).first(where: { bars[$0].low <= bid })
+                  let filled = ((start + 1)...lastFillDay).first(where: { below ? bars[$0].low <= level : bars[$0].high >= level })
             else { return start + plan.fillDays <= lastBar ? .unfilled : .pending }
             entryIndex = filled
-            entryPrice = bid
+            entryPrice = level
         }
-        let stopPrice = entryPrice * (1 - plan.stop)
-        let targetPrice = entryPrice * (1 + plan.target)
+        let rise = plan.side == .rise
+        let stopPrice = entryPrice * (rise ? 1 - plan.stop : 1 + plan.stop)
+        let targetPrice = entryPrice * (rise ? 1 + plan.target : 1 - plan.target)
+        /// The move from the entry, counted the way the trade needs it.
+        func gain(_ price: Double) -> Double { rise ? price / entryPrice - 1 : 1 - price / entryPrice }
         let timeLimit = entryIndex + plan.maxDays
         let end = min(timeLimit, lastBar)
         if end > entryIndex {
             for index in (entryIndex + 1)...end {
-                if bars[index].low <= stopPrice { return .closed(fraction: -plan.stop, days: index - entryIndex, kind: .stop) }
-                if bars[index].high >= targetPrice { return .closed(fraction: plan.target, days: index - entryIndex, kind: .target) }
+                // The stop is checked first: a day that touches both is a loss.
+                let stopped = rise ? bars[index].low <= stopPrice : bars[index].high >= stopPrice
+                if stopped {
+                    return .closed(fraction: -plan.stop, days: index - entryIndex, kind: .stop, entry: entryIndex, entryPrice: entryPrice)
+                }
+                let reached = rise ? bars[index].high >= targetPrice : bars[index].low <= targetPrice
+                if reached {
+                    return .closed(fraction: plan.target, days: index - entryIndex, kind: .target, entry: entryIndex, entryPrice: entryPrice)
+                }
             }
         }
         // The prices ran out before the time limit: the trade is still on.
-        guard timeLimit <= lastBar else { return .open(fraction: bars[lastBar].close / entryPrice - 1) }
-        return .closed(fraction: bars[end].close / entryPrice - 1, days: end - entryIndex, kind: .timeout)
+        guard timeLimit <= lastBar else { return .open(fraction: gain(bars[lastBar].close), entry: entryIndex, entryPrice: entryPrice) }
+        return .closed(fraction: gain(bars[end].close), days: end - entryIndex, kind: .timeout, entry: entryIndex, entryPrice: entryPrice)
     }
 
     private struct Tally {
@@ -432,11 +533,11 @@ public enum BracketTest {
             switch trade {
             case .unfilled, .pending:
                 return
-            case .open(let fraction):
+            case .open(let fraction, _, _):
                 entered += 1
                 open += 1
                 openTotal += fraction
-            case .closed(let fraction, let held, let kind):
+            case .closed(let fraction, let held, let kind, _, _):
                 entered += 1
                 total += fraction
                 days.append(held)

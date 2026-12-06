@@ -313,7 +313,7 @@ struct CompanyView: View {
                         HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
                         TrendModelCard(closes: history.stock)
                         if let levels { LevelsCard(levels: levels, isLive: quote != nil) }
-                        EntryExitCard(symbol: symbol, closes: history.stock, levels: levels, livePrice: quote?.price) {
+                        EntryExitCard(symbol: symbol, closes: history.stock, benchmark: history.benchmark, levels: levels, livePrice: quote?.price) {
                             tradeSide = .buy
                             isTrading = true
                         }

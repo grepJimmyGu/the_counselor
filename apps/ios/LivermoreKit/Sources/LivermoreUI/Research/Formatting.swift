@@ -89,6 +89,11 @@ enum Fmt {
         return signed && v > 0 ? "+" + text : text
     }
 
+    /// A fraction as a whole percentage: 0.333 → "33%".
+    static func wholePercent(_ v: Double) -> String {
+        "\(Int((v * 100).rounded()))%"
+    }
+
     /// A value that is already in percent units: -0.98 → "-0.98%".
     static func percentPoints(_ v: Double?) -> String {
         guard let v else { return "—" }
