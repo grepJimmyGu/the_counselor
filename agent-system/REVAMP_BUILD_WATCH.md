@@ -354,6 +354,25 @@ Lesson for my own checks: probing a route that fans out to the provider is
 itself provider load. Count the calls a route can cause before timing it in a
 loop.
 
+### E3, PR #422 at 1c23859: reviewed, waiting for a rebase (2026-12-06)
+
+399 app tests pass on my checkout. Driven on my iPhone 17e simulator, sample
+account and signed out: Market today is first; the four index cards equal
+production's quotes and changes (7,297.07 ▼1.47%, 24,186.78 ▼2.37%, 50,760.79
+▼0.77%, 2,772.90 ▼0.21%); points carry no currency sign and a fund card shows
+dollars; the Edit list labels each entry "Index level" or "Fund price · tracks
+..."; rows with a level sort nearest first; a watched price added for COST at
+900 reads "$205.04 below the price (18.6%)" and survives signing out; the Add
+sheet says "Nothing reminds you". The builder's request logs confirm launch
+goes from six requests (two of them doubled) to three, signed out.
+
+To do before merge: rebase onto main (it conflicts; `openapi.json` needs
+refreshing) and keep every card's name on one line, so the row stays one
+height. Collected, not blocking: the sample account still asks for the
+largest companies although it has holdings; SPAXX, a cash fund, is treated as
+a stock; the keyboard stays on the search field after a stock is chosen;
+"-0.0%" in Where money moved.
+
 ## Stops
 
 None.
