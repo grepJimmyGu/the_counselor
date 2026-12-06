@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.notice_mute import NoticeMute
@@ -39,6 +39,10 @@ STRATEGY = "strategy"
 SCREEN = "screen"
 STOCK_ALERT = "stock_alert"
 POSITION = "position"
+# Trade reminders (revamp B2). They belong to the trade they remind about and
+# are shown with it (the Plans tab, B4), so the inbox, a source's history and
+# the web's pending banners leave them out: see `not_trade`.
+TRADE = "trade"
 
 ACT = "act"
 CHANGED = "changed"
@@ -52,6 +56,15 @@ _LEVEL_RANK = {ACT: 3, CHANGED: 2, FYI: 1}
 _INBOX_ROWS = 500
 # Notices shown on one source's page, newest first.
 _HISTORY_ROWS = 50
+
+
+def not_trade():
+    """Where-clause leaving out trade reminders. Rows from before
+    `source_kind` existed have it null, and are kept."""
+    return or_(
+        NotificationBannerEntry.source_kind.is_(None),
+        NotificationBannerEntry.source_kind != TRADE,
+    )
 
 
 # ── what a notice is ─────────────────────────────────────────────────────────
@@ -207,7 +220,8 @@ def inbox(db: Session, user_id: str) -> Tuple[List[NoticeGroup], List[MutedSourc
 
     Exits are left out: the Actions tab lists them above, as decisions, and
     they leave that list when the user says what they did. Showing them here
-    as well would show every exit twice.
+    as well would show every exit twice. Trade reminders are left out too:
+    they are shown with their trade.
 
     Groups are ranked by their most important unread notice, then by the
     newest. A source that was muted after these arrived still shows, marked
@@ -218,6 +232,7 @@ def inbox(db: Session, user_id: str) -> Tuple[List[NoticeGroup], List[MutedSourc
         .where(
             NotificationBannerEntry.user_id == user_id,
             NotificationBannerEntry.acknowledged_at.is_(None),
+            not_trade(),
         )
         .order_by(NotificationBannerEntry.created_at.desc(), NotificationBannerEntry.id.desc())
         .limit(_INBOX_ROWS)
@@ -281,6 +296,7 @@ def history(db: Session, user_id: str, source_id: str) -> SourceHistory:
         .where(
             NotificationBannerEntry.user_id == user_id,
             NotificationBannerEntry.strategy_slug == source_id,
+            not_trade(),
         )
         .order_by(NotificationBannerEntry.created_at.desc(), NotificationBannerEntry.id.desc())
         .limit(_HISTORY_ROWS)

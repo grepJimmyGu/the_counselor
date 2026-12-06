@@ -194,12 +194,17 @@ def test_by_user_is_not_a_reason(api) -> None:
 def test_moving_a_price_clears_its_reminder_and_keeps_the_others(api, db: Session) -> None:
     tid = _create(api)["id"]
     row = db.get(TradePlan, tid)
-    row.fired = {"entry": "2026-12-07T15:00:00", "give_up": "2026-12-07T16:00:00", "target": "2026-12-07T17:00:00"}
+    # B2 changed what `fired` holds: each reminder's bar time and send time,
+    # not one timestamp string (the reviewer asked for the bar time in every
+    # reminder). The shape below is what the monitor writes.
+    row.fired = {key: {"at": f"2026-12-07T{h}:00:00+00:00", "sent": f"2026-12-07T{h}:20:00+00:00"}
+                 for key, h in (("entry", 15), ("give_up", 16), ("target", 17))}
     db.commit()
 
     moved = api.client.patch(f"/api/trades/{tid}", json={"give_up": 126.0}).json()
     assert moved["give_up"] == 126.0
     assert set(moved["fired"]) == {"entry", "target"}
+    assert moved["fired"]["entry"] == {"at": "2026-12-07T15:00:00Z", "sent": "2026-12-07T15:20:00Z"}
     # The same price again is no move: nothing else is cleared.
     again = api.client.patch(f"/api/trades/{tid}", json={"target": 171.22}).json()
     assert set(again["fired"]) == {"entry", "target"}
@@ -271,3 +276,40 @@ def test_the_table_is_additive_no_foreign_key_to_users(db: Session) -> None:
     assert getattr(user_id["type"], "length", None) == 36
     indexed = {tuple(i["column_names"]) for i in inspector.get_indexes("trade_plans")}
     assert ("user_id",) in indexed and ("state",) in indexed
+
+
+# ── reminders on the trade (B2) ─────────────────────────────────────────────
+
+
+def test_each_trade_carries_its_reminders_from_one_query_per_list(api, db: Session) -> None:
+    from sqlalchemy import event
+
+    from app.models.notification_banner import NotificationBannerEntry
+
+    ids = [_create(api)["id"] for _ in range(3)]
+    user_id = db.get(TradePlan, ids[0]).user_id
+    for n, tid in enumerate(ids[:2]):
+        db.add(NotificationBannerEntry(user_id=user_id, title=f"NVDA reached your entry ({n})", body="b",
+                                       strategy_slug=tid, source_kind="trade", level="act", symbol="NVDA"))
+    # Not a trade reminder, though it names a trade id: never attached.
+    db.add(NotificationBannerEntry(user_id=user_id, title="other", body="b", strategy_slug=ids[2]))
+    db.commit()
+
+    statements = []
+    engine = db.get_bind()
+    listener = lambda conn, cursor, stmt, *a: statements.append(stmt)  # noqa: E731
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        listed = {t["id"]: t for t in api.client.get("/api/trades").json()}
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    assert sum("notification_banner_entries" in s for s in statements) == 1
+    assert [r["title"] for r in listed[ids[0]]["reminders"]] == ["NVDA reached your entry (0)"]
+    assert listed[ids[0]]["reminders"][0]["read"] is False
+    assert listed[ids[2]]["reminders"] == []
+
+    one = api.client.get(f"/api/trades/{ids[1]}").json()
+    assert [r["title"] for r in one["reminders"]] == ["NVDA reached your entry (1)"]
+    # Another user's trade reminders never show.
+    api.as_user("b")
+    assert api.client.get("/api/trades").json() == []

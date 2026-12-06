@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, Iterable, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
@@ -21,14 +21,18 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
+from app.models.notification_banner import NotificationBannerEntry
 from app.models.trade_plan import TradePlan
 from app.models.user import User
+from app.services.notice_inbox import TRADE
 from app.schemas.trade_plans import (
+    FiredReminder,
     TradeClose,
     TradeEntered,
     TradePlanCreate,
     TradePlanUpdate,
     TradePlanView,
+    TradeReminderNotice,
     TradeState,
     order_problem,
 )
@@ -40,7 +44,49 @@ router = APIRouter(prefix="/api/trades", tags=["trades"])
 MAX_OPEN_TRADES_PER_USER = 50
 
 
-def _view(row: TradePlan) -> TradePlanView:
+# Reminders returned per trade, newest first. A trade has at most three
+# reminder keys, and a moved price can fire again, so this is generous.
+MAX_REMINDERS_PER_TRADE = 20
+
+
+def _fired(row: TradePlan) -> Dict[str, FiredReminder]:
+    out: Dict[str, FiredReminder] = {}
+    for key, value in (row.fired or {}).items():
+        if isinstance(value, dict) and value.get("at") and value.get("sent"):
+            out[key] = FiredReminder(at=value["at"], sent=value["sent"])
+    return out
+
+
+def _reminders(db: Session, user_id: str, trade_ids: Iterable[str]) -> Dict[str, List[TradeReminderNotice]]:
+    """The trade-reminder notices for these trades, in one query."""
+    ids = list(trade_ids)
+    out: Dict[str, List[TradeReminderNotice]] = {i: [] for i in ids}
+    if not ids:
+        return out
+    rows = db.execute(
+        select(NotificationBannerEntry)
+        .where(
+            NotificationBannerEntry.user_id == user_id,
+            NotificationBannerEntry.source_kind == TRADE,
+            NotificationBannerEntry.strategy_slug.in_(ids),
+        )
+        .order_by(NotificationBannerEntry.created_at.desc(), NotificationBannerEntry.id.desc())
+    ).scalars().all()
+    for r in rows:
+        bucket = out.get(r.strategy_slug or "")
+        if bucket is not None and len(bucket) < MAX_REMINDERS_PER_TRADE:
+            bucket.append(TradeReminderNotice(
+                id=r.id, title=r.title, body=r.body,
+                created_at=r.created_at, read=r.acknowledged_at is not None,
+            ))
+    return out
+
+
+def _one(db: Session, row: TradePlan) -> TradePlanView:
+    return _view(row, _reminders(db, row.user_id, [row.id])[row.id])
+
+
+def _view(row: TradePlan, reminders: Optional[List[TradeReminderNotice]] = None) -> TradePlanView:
     return TradePlanView(
         id=row.id, symbol=row.symbol, instrument=row.instrument,  # type: ignore[arg-type]
         entry=row.entry, give_up=row.give_up, target=row.target,
@@ -51,7 +97,7 @@ def _view(row: TradePlan) -> TradePlanView:
         entered_price=row.entered_price, entered_at=row.entered_at,
         closed_at=row.closed_at, closed_reason=row.closed_reason,  # type: ignore[arg-type]
         closed_price=row.closed_price,
-        fired=dict(row.fired or {}),
+        fired=_fired(row), reminders=reminders or [],
         created_at=row.created_at, updated_at=row.updated_at,
     )
 
@@ -97,6 +143,7 @@ def create_trade(
     db.add(row)
     db.commit()
     db.refresh(row)
+    # A new trade has no reminders yet.
     return _view(row)
 
 
@@ -110,7 +157,8 @@ def list_trades(
     if state is not None:
         query = query.where(TradePlan.state == state)
     rows = db.execute(query.order_by(TradePlan.created_at.desc(), TradePlan.id)).scalars().all()
-    return [_view(row) for row in rows]
+    reminders = _reminders(db, user.id, [row.id for row in rows])
+    return [_view(row, reminders[row.id]) for row in rows]
 
 
 @router.get("/{trade_id}", response_model=TradePlanView)
@@ -119,7 +167,7 @@ def get_trade(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TradePlanView:
-    return _view(_own(db, user, trade_id))
+    return _one(db, _own(db, user, trade_id))
 
 
 @router.patch("/{trade_id}", response_model=TradePlanView)
@@ -154,7 +202,7 @@ def update_trade(
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
-    return _view(row)
+    return _one(db, row)
 
 
 @router.post("/{trade_id}/entered", response_model=TradePlanView)
@@ -177,7 +225,7 @@ def record_entry(
     row.updated_at = now
     db.commit()
     db.refresh(row)
-    return _view(row)
+    return _one(db, row)
 
 
 @router.post("/{trade_id}/close", response_model=TradePlanView)
@@ -199,7 +247,7 @@ def close_trade(
     row.updated_at = now
     db.commit()
     db.refresh(row)
-    return _view(row)
+    return _one(db, row)
 
 
 @router.delete("/{trade_id}", status_code=204, response_class=Response)
