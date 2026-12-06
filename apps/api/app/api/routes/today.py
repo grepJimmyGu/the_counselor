@@ -94,8 +94,11 @@ class SectorView(BaseModel):
 class SectorStocksView(BaseModel):
     etf: str
     sector: str
-    universe: str = "S&P 500"
+    universe: str = today.UNIVERSE_LABEL
+    # Members of the list in this sector.
     universe_count: int
+    # Members of the list with no sector at all, so in no sector's stocks.
+    unassigned: int
     market_open: bool
     stocks: List[MoveView]
 
@@ -109,7 +112,7 @@ class CompanyView(BaseModel):
 
 
 class LargestView(BaseModel):
-    universe: str = "S&P 500"
+    universe: str = today.UNIVERSE_LABEL
     universe_count: int
     missing_market_cap: int
     oldest_as_of: Optional[datetime] = None
@@ -185,7 +188,7 @@ async def sector_stocks(
     limit: int = Query(SECTOR_LIMIT_DEFAULT, ge=1, le=SECTOR_LIMIT_MAX),
     db: Session = Depends(get_db),
 ) -> SectorStocksView:
-    """A sector's S&P 500 members, most unusual today first. Rows whose
+    """A sector's members of the large-company list, most unusual first. Rows whose
     normal day is behind the market come after the current ones, flagged."""
     key = etf.upper()
     if key not in today.SECTOR_BY_ETF:
@@ -195,6 +198,7 @@ async def sector_stocks(
     rows = today.rank(await _moves(db, members, now))
     return SectorStocksView(
         etf=key, sector=today.SECTOR_BY_ETF[key][1], universe_count=len(members),
+        unassigned=len(today.unassigned()),
         market_open=today.market_open(now, rows), stocks=[_view(m) for m in rows[:limit]],
     )
 
@@ -204,8 +208,8 @@ async def largest(
     limit: int = Query(LARGEST_DEFAULT, ge=1, le=LARGEST_MAX),
     db: Session = Depends(get_db),
 ) -> LargestView:
-    """For someone with no stocks yet: the largest S&P 500 companies by
-    stored market value, each with its move today. Every row says when its
+    """For someone with no stocks yet: the largest companies on the list by
+    stored market value, one share class each, each with its move today. Every row says when its
     market value was last read."""
     companies, missing, count = today.largest(db, limit)
     now = _now()
