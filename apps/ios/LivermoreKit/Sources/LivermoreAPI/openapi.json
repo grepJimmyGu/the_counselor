@@ -4685,6 +4685,102 @@
     "title": "MarkReadResponse",
     "type": "object"
    },
+   "MarketEntryView": {
+    "properties": {
+     "basis_text": {
+      "title": "Basis Text",
+      "type": "string"
+     },
+     "default_on": {
+      "title": "Default On",
+      "type": "boolean"
+     },
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "history_starts": {
+      "format": "date",
+      "title": "History Starts",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "members": {
+      "title": "Members",
+      "type": "string"
+     },
+     "members_note": {
+      "title": "Members Note",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "not_covered": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Not Covered",
+      "type": "array"
+     },
+     "number_is": {
+      "title": "Number Is",
+      "type": "string"
+     },
+     "ranges": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ranges",
+      "type": "array"
+     },
+     "short_name": {
+      "title": "Short Name",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "through": {
+      "format": "date",
+      "title": "Through",
+      "type": "string"
+     },
+     "tracks": {
+      "title": "Tracks",
+      "type": "string"
+     },
+     "unit": {
+      "title": "Unit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "name",
+     "short_name",
+     "kind",
+     "group",
+     "number_is",
+     "unit",
+     "default_on",
+     "basis_text",
+     "ranges",
+     "not_covered"
+    ],
+    "title": "MarketEntryView",
+    "type": "object"
+   },
    "MarketNewsResponse": {
     "properties": {
      "age_seconds": {
@@ -4804,6 +4900,108 @@
     "title": "MarketPositionSection",
     "type": "object"
    },
+   "MarketSeriesView": {
+    "properties": {
+     "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+     },
+     "basis": {
+      "title": "Basis",
+      "type": "string"
+     },
+     "basis_text": {
+      "title": "Basis Text",
+      "type": "string"
+     },
+     "change_pct": {
+      "title": "Change Pct",
+      "type": "number"
+     },
+     "covered": {
+      "title": "Covered",
+      "type": "boolean"
+     },
+     "first": {
+      "$ref": "#/components/schemas/SeriesPointView"
+     },
+     "first_label": {
+      "title": "First Label",
+      "type": "string"
+     },
+     "history_starts": {
+      "format": "date",
+      "title": "History Starts",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "interval": {
+      "title": "Interval",
+      "type": "string"
+     },
+     "last": {
+      "$ref": "#/components/schemas/SeriesPointView"
+     },
+     "last_at": {
+      "format": "date-time",
+      "title": "Last At",
+      "type": "string"
+     },
+     "last_is_live": {
+      "default": false,
+      "title": "Last Is Live",
+      "type": "boolean"
+     },
+     "points": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SeriesPointView"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "range": {
+      "title": "Range",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "through": {
+      "format": "date",
+      "title": "Through",
+      "type": "string"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "range",
+     "covered",
+     "basis",
+     "basis_text",
+     "as_of"
+    ],
+    "title": "MarketSeriesView",
+    "type": "object"
+   },
    "MarketSnapshotItem": {
     "properties": {
      "change_abs": {
@@ -4854,6 +5052,27 @@
      "sparkline"
     ],
     "title": "MarketSnapshotItem",
+    "type": "object"
+   },
+   "MarketsView": {
+    "properties": {
+     "checked_on": {
+      "title": "Checked On",
+      "type": "string"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/MarketEntryView"
+      },
+      "title": "Entries",
+      "type": "array"
+     }
+    },
+    "required": [
+     "checked_on",
+     "entries"
+    ],
+    "title": "MarketsView",
     "type": "object"
    },
    "MatchTemplatesRequest": {
@@ -5082,6 +5301,151 @@
     "title": "MoveView",
     "type": "object"
    },
+   "MoverView": {
+    "properties": {
+     "change_pct": {
+      "title": "Change Pct",
+      "type": "number"
+     },
+     "end_close": {
+      "title": "End Close",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "start_close": {
+      "title": "Start Close",
+      "type": "number"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "start_close",
+     "end_close",
+     "change_pct"
+    ],
+    "title": "MoverView",
+    "type": "object"
+   },
+   "MoversView": {
+    "properties": {
+     "basis_text": {
+      "default": "Price change as traded, adjusted for splits. Dividends are not included.",
+      "title": "Basis Text",
+      "type": "string"
+     },
+     "bottom": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/MoverView"
+      },
+      "title": "Bottom",
+      "type": "array"
+     },
+     "end_is_live": {
+      "default": false,
+      "title": "End Is Live",
+      "type": "boolean"
+     },
+     "end_requested": {
+      "format": "date",
+      "title": "End Requested",
+      "type": "string"
+     },
+     "end_used": {
+      "format": "date",
+      "title": "End Used",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "member_count": {
+      "default": 0,
+      "title": "Member Count",
+      "type": "integer"
+     },
+     "members": {
+      "title": "Members",
+      "type": "string"
+     },
+     "members_as_of": {
+      "format": "date",
+      "title": "Members As Of",
+      "type": "string"
+     },
+     "members_label": {
+      "title": "Members Label",
+      "type": "string"
+     },
+     "members_source": {
+      "title": "Members Source",
+      "type": "string"
+     },
+     "not_ranked": {
+      "$ref": "#/components/schemas/NotRankedView",
+      "default": {
+       "no_current_price": 0,
+       "no_end_close": 0,
+       "no_start_close": 0,
+       "not_large": 0,
+       "price_basis_unsure": 0
+      }
+     },
+     "prices_pending": {
+      "default": false,
+      "title": "Prices Pending",
+      "type": "boolean"
+     },
+     "quotes_as_of": {
+      "format": "date-time",
+      "title": "Quotes As Of",
+      "type": "string"
+     },
+     "ranked": {
+      "default": 0,
+      "title": "Ranked",
+      "type": "integer"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     },
+     "top": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/MoverView"
+      },
+      "title": "Top",
+      "type": "array"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "MoversView",
+    "type": "object"
+   },
    "MovesView": {
     "properties": {
      "market_open": {
@@ -5303,6 +5667,37 @@
      }
     },
     "title": "NewsSentimentSection",
+    "type": "object"
+   },
+   "NotRankedView": {
+    "properties": {
+     "no_current_price": {
+      "default": 0,
+      "title": "No Current Price",
+      "type": "integer"
+     },
+     "no_end_close": {
+      "default": 0,
+      "title": "No End Close",
+      "type": "integer"
+     },
+     "no_start_close": {
+      "default": 0,
+      "title": "No Start Close",
+      "type": "integer"
+     },
+     "not_large": {
+      "default": 0,
+      "title": "Not Large",
+      "type": "integer"
+     },
+     "price_basis_unsure": {
+      "default": 0,
+      "title": "Price Basis Unsure",
+      "type": "integer"
+     }
+    },
+    "title": "NotRankedView",
     "type": "object"
    },
    "NoticeGroupView": {
@@ -9127,6 +9522,24 @@
      }
     },
     "title": "SentimentTakeaway",
+    "type": "object"
+   },
+   "SeriesPointView": {
+    "properties": {
+     "t": {
+      "title": "T",
+      "type": "string"
+     },
+     "v": {
+      "title": "V",
+      "type": "number"
+     }
+    },
+    "required": [
+     "t",
+     "v"
+    ],
+    "title": "SeriesPointView",
     "type": "object"
    },
    "SetupView": {
@@ -21789,6 +22202,149 @@
      }
     },
     "summary": "Largest",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/markets": {
+   "get": {
+    "description": "The catalogue Market today's cards and search are drawn from. Live\nnumbers come from /api/live/quotes with each entry's `symbol`. A daily\nrange is offered only when the series route would draw it, judged\nagainst the last completed session.",
+    "operationId": "markets_api_today_markets_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Markets",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/markets/{entry_id}/movers": {
+   "get": {
+    "description": "The entry's top 3 and bottom 3 members between two points, on one\nbasis, with how many of how many were ranked (R31). Reads stored rows\nand the shared quote cache; writes nothing.",
+    "operationId": "market_movers_api_today_markets__entry_id__movers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "entry_id",
+      "required": true,
+      "schema": {
+       "title": "Entry Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "The session the range is measured from. Omitted with `end` omitted: 1D, from each quote's previous close.",
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "description": "The session the range is measured from. Omitted with `end` omitted: 1D, from each quote's previous close.",
+       "format": "date",
+       "title": "Start",
+       "type": "string"
+      }
+     },
+     {
+      "description": "A past session to rank through. Omitted: the latest price.",
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "description": "A past session to rank through. Omitted: the latest price.",
+       "format": "date",
+       "title": "End",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MoversView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Market Movers",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/markets/{entry_id}/series": {
+   "get": {
+    "description": "One entry's series for a range: stored closes (daily ranges) or\nintraday bars (1D, 1W), with the change from the range's first value to\nthe latest price. Reads stored rows only and writes nothing.",
+    "operationId": "market_series_api_today_markets__entry_id__series_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "entry_id",
+      "required": true,
+      "schema": {
+       "title": "Entry Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "range",
+      "required": false,
+      "schema": {
+       "default": "1D",
+       "pattern": "^(1D|1W|1M|3M|6M|YTD|1Y|5Y|10Y)$",
+       "title": "Range",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketSeriesView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Market Series",
     "tags": [
      "today"
     ]

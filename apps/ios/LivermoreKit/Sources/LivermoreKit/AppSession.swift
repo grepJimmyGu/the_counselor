@@ -120,6 +120,12 @@ public final class AppSession {
     public let today: TodayStore
     /// Ask's status and this visit's questions and answers (revamp D2), in memory only.
     public let ask: AskStore
+    /// Market today's catalogue, chosen cards and their last numbers (revamp E3), on this device.
+    public let marketToday: MarketTodayStore
+    /// Prices the user chose to watch (revamp E3), on this device. Nothing reminds anyone of them.
+    public let watchedPrices = WatchedPrices()
+    /// Month lines for Prices you care about's rows, kept for the day.
+    public let monthLines: MonthLines
 
     /// The portfolio agent: its settings and what it has found.
     public let agent: AgentStore
@@ -172,6 +178,11 @@ public final class AppSession {
         self.plans = TradePlans(service: TradeService(client: client), notices: ActionService(client: client))
         self.today = TodayStore(service: TodayService(client: client))
         self.ask = AskStore(service: AskService(client: client))
+        self.marketToday = MarketTodayStore(service: MarketTodayService(client: client))
+        self.monthLines = MonthLines { symbols in
+            let found = try await ResearchService(client: client).snapshots(symbols)
+            return found.mapValues(\.sparkline)
+        }
         self.agent = AgentStore(service: AgentService(client: client))
         self.serverURL = serverURL
         if let saved = store.load() {
@@ -199,6 +210,39 @@ public final class AppSession {
 
     /// Exits waiting on a decision, and notices. Needs a signed-in session.
     public var actions: ActionService { ActionService(client: client) }
+
+    /// Whether Today shows the user's own stocks rather than the largest
+    /// companies. The watchlist is theirs once edited; an untouched starter
+    /// list counts as theirs when they hold stocks at a linked broker. Before
+    /// the broker answers at launch, the device remembers whether it did last
+    /// time, so Today doesn't ask for and flash the largest companies first.
+    public var showsOwnStocks: Bool {
+        if !watchlist.isUntouchedStarter || !brokerageLink.holdings.isEmpty { return true }
+        return isSignedIn && brokerageLink.loadedAt == nil
+            && UserDefaults.standard.bool(forKey: Self.hadHoldingsKey)
+    }
+
+    static let hadHoldingsKey = "today.hadHoldings.v1"
+
+    /// Remembers, after the broker has answered, whether there were holdings.
+    public func noteHoldings() {
+        guard brokerageLink.loadedAt != nil else { return }
+        UserDefaults.standard.set(!brokerageLink.holdings.isEmpty, forKey: Self.hadHoldingsKey)
+    }
+
+    /// Stops following a stock: off the watchlist, and its watched price goes with it.
+    public func unfollow(_ symbol: String) {
+        if let index = watchlist.entries.firstIndex(where: { $0.symbol == symbol.uppercased() }) {
+            watchlist.remove(atOffsets: IndexSet(integer: index))
+        }
+        watchedPrices.remove(symbol)
+    }
+
+    /// Follows a stock (added at the top of the watchlist), with a price to watch if given.
+    public func follow(_ symbol: String, name: String, watch level: Double? = nil) {
+        watchlist.add([Watchlist.Entry(symbol: symbol, name: name)])
+        if let level { watchedPrices.set(symbol, level: level) }
+    }
 
     /// A new conversation with the portfolio agent.
     public func newAgentConversation() -> AgentConversation {
@@ -483,6 +527,7 @@ public final class AppSession {
         plans.reset()
         agent.reset()
         ask.reset()
+        UserDefaults.standard.removeObject(forKey: Self.hadHoldingsKey)
         forgetRecentResearch()
         state = .signedOut
     }

@@ -203,6 +203,10 @@ public enum DemoData {
         "sectors_api_today_sectors_get",
         "sector_stocks_api_today_sectors__etf__stocks_get",
         "largest_api_today_largest_get",
+        // Market today (revamp E3, E4): the catalogue, a card's series and its movers.
+        "markets_api_today_markets_get",
+        "market_series_api_today_markets__entry_id__series_get",
+        "market_movers_api_today_markets__entry_id__movers_get",
     ]
 }
 

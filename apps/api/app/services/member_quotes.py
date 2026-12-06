@@ -103,6 +103,10 @@ class MemberQuotes:
         self._fetch_chunk = fetch_chunk
         self._now = now
         self._set: Optional[QuoteSet] = None
+        # When a fetch last started, whether or not it worked. The cadence is
+        # timed from here, so a failed fetch isn't retried by the next request
+        # (production, 2026-12-06: every request made six failing calls).
+        self._last_attempt: Optional[datetime] = None
         self._flight = SingleFlight()
         self.provider_calls = 0     # every call since start, for the logs and tests
 
@@ -126,9 +130,12 @@ class MemberQuotes:
             return newest == now.astimezone(ET).date() and age <= OPEN_MAX_AGE
         return newest >= latest_session(now)
 
-    def is_due(self, s: QuoteSet, now: datetime) -> bool:
-        age = (now - s.fetched_at).total_seconds()
-        return age >= (OPEN_EVERY if session_open(now) else CLOSED_EVERY)
+    def is_due(self, s: Optional[QuoteSet], now: datetime) -> bool:
+        """A fetch may start: the cadence has passed since the last attempt
+        (and since the set, when there is one)."""
+        every = OPEN_EVERY if session_open(now) else CLOSED_EVERY
+        last = max((t for t in (self._last_attempt, s.fetched_at if s else None) if t is not None), default=None)
+        return last is None or (now - last).total_seconds() >= every
 
     @staticmethod
     def _newest_session(s: QuoteSet) -> Optional[date]:
@@ -146,6 +153,7 @@ class MemberQuotes:
     # ── fetching ────────────────────────────────────────────────────────────
 
     async def _fetch(self, members: Sequence[str]) -> QuoteSet:
+        self._last_attempt = self._now()
         fetch = self._chunk_fetcher()
         started = time.monotonic()
         quotes: Dict[str, LiveQuote] = {}
@@ -169,8 +177,10 @@ class MemberQuotes:
                 quote = _from_fmp_payload(row, fetched_at, checked_at)
                 if quote is not None:
                     quotes[quote.symbol] = quote
-        _log.info("member quotes: asked %d symbols in %d provider calls (%d failed), got %d, %.2f s",
-                  len(members), calls, failed, len(quotes), time.monotonic() - started)
+        # A failing refresh is a WARNING: Railway doesn't show this logger's INFO lines.
+        log = _log.warning if failed or not quotes else _log.info
+        log("member quotes: asked %d symbols in %d provider calls (%d failed), got %d, %.2f s",
+            len(members), calls, failed, len(quotes), time.monotonic() - started)
         if not quotes:
             raise RuntimeError("no member quotes")
         found = QuoteSet(quotes=quotes, fetched_at=self._now(), calls=calls)
@@ -192,14 +202,15 @@ class MemberQuotes:
         started (or joined) and waited for at most `wait`."""
         now = self._now()
         have = self._set
-        if have is not None:
-            due = self.is_due(have, now)
+        due = self.is_due(have, now)
+        if have is not None and self.is_current(have, now):
             if due:
                 self._start(members)
-            if self.is_current(have, now):
-                return Snapshot(have.quotes, have.fetched_at, current=True)
-            if not due and not self._flight_running():
-                return Snapshot(have.quotes, have.fetched_at, current=False)
+            return Snapshot(have.quotes, have.fetched_at, current=True)
+        if not due and not self._flight_running():
+            # Tried within the cadence (or the set isn't due): answer with
+            # what there is and start nothing, even after a failed attempt.
+            return Snapshot(have.quotes if have else None, have.fetched_at if have else None, current=False)
         task = self._start(members)
         try:
             got = await asyncio.wait_for(asyncio.shield(task), wait)
