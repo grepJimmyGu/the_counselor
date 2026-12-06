@@ -12,6 +12,11 @@ struct TradeNowView: View {
     let ticket: TradeTicket
     let priceNow: Double
     let isLive: Bool
+    /// The trade as it would be kept, for "I placed it" (revamp B4).
+    var draft: TradeDraft?
+
+    @State private var placing = false
+    @State private var placed: TradePlan?
 
     @State private var copied = false
     /// Said when the broker's app could not be brought forward.
@@ -66,6 +71,7 @@ struct TradeNowView: View {
                     .accessibilityIdentifier("trade-copy")
                     #endif
                 }
+                placedSection
                 Text(brokerApp == nil
                      ? "Livermore has not sent anything. Open your broker's app and enter the order there; its order screen shows today's prices."
                      : "Livermore has not sent anything. This is where the app hands you to your broker; its order screen shows today's prices.")
@@ -76,10 +82,43 @@ struct TradeNowView: View {
             .padding(Metrics.screenPadding)
         }
         .screenBackground()
+        .sheet(isPresented: $placing) {
+            if let draft {
+                NavigationStack { PlacedItForm(mode: .new(draft)) { placed = $0 } }
+                    .presentationDetents([.medium])
+            }
+        }
         .navigationTitle("Take it to your broker")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    /// After the order is in at the broker: record it, so Plans keeps the
+    /// trade in a trade. A trade already watched on these prices is the
+    /// one that is entered; no second trade is made.
+    @ViewBuilder private var placedSection: some View {
+        // Entered already, here or before: say so rather than offer it again.
+        if let placed = placed ?? draft.flatMap({ session.plans.saved($0) }).flatMap({ $0.state == .inTrade ? $0 : nil }) {
+            NavigationLink {
+                TradeDetailView(tradeID: placed.id)
+            } label: {
+                Label("Saved to Plans: \(placed.stateTitle.lowercased())", systemImage: "checkmark.circle.fill")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("trade-placed-saved")
+            if let line = session.plans.sending.line {
+                Text(line).font(.footnote).foregroundStyle(.inkSecondary).padding(.horizontal, 4)
+            }
+        } else if draft != nil {
+            Button {
+                placing = true
+            } label: {
+                Label("I placed it", systemImage: "checkmark.seal")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("trade-placed")
+        }
     }
 
     #if os(iOS)

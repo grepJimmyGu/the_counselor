@@ -308,6 +308,15 @@ The sample account passes public market data (quotes, daily history, the 1D
 and 1W prices, the overview) through to the live API, so the Price tab is live
 in `-demo` too.
 
+## Plans: trades kept from the trade screen (revamp B4)
+
+- **Watch** (beside "Trade now" on the trade screen) keeps the trade, watching. **"I placed it"** (on "Take it to your broker", or on a watched trade) records the price and size the user entered at the broker. Livermore places no order; the requests are `/api/trades*` and `/api/me/notices/read` only.
+- **Plans** sits at the top of the Actions tab until C3 reshapes it: "Needs you" (trades with an unread reminder, only when there is one), then every trade. With no trades it is one line. The tab's badge counts exits plus trades with unread reminders, loaded at launch (`AppSession.refreshWaiting()`).
+- **A trade's page** shows its prices, its reminders as sent (the server's own words and times), and what can be done: move a price, I placed it, close with how it ended (a watched trade only as "other"), delete. Opening it marks its reminders read.
+- **What is said about reminders** comes only from `GET /api/trades/reminders`: sending, not sending ("Livermore isn't sending trade reminders yet."), or couldn't check.
+- Sample account: `DemoTrades` (NVDA watched with an unread reminder, an AAPL call in a trade, AMD closed). Launch arguments `-demoNoTrades`, `-demoRemindersOff`, `-demoRemindersUnknown`, `-demoSlowBroker` show the other states.
+- Checked against: `TradePlansTests` (12) with the generated client; the sample account on an iPhone 17, light, dark and one accessibility text size.
+
 ## The portfolio agent
 
 A fifth tab, Agent, between Strategies and Actions. Nothing that existed was

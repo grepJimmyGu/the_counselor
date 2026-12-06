@@ -33,7 +33,10 @@ public final class BrokerageLink {
 
     /// What the trade screen sizes against.
     public var tradeSizing: TradeSizing {
-        TradeSizing(isLinked: isLinked, reading: accountValue, failed: accountValueFailed)
+        // Nothing read yet, and nothing failed: say so rather than "no
+        // broker linked", which would be a guess.
+        if loadedAt == nil, failure == nil { return .loading }
+        return TradeSizing(isLinked: isLinked, reading: accountValue, failed: accountValueFailed)
     }
 
     public func refresh() async {
