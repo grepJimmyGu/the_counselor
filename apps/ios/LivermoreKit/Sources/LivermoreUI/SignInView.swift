@@ -181,7 +181,7 @@ struct SignInView: View {
             .listRowBackground(Color.clear)
         } footer: {
             Text(mode == .create
-                ? "A free account keeps the trades you watch, reminds you about them and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
+                ? "A free account keeps the trades you watch and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
                 : "Use the email and password from your Livermore account. Research tool, not advice.")
         }
     }

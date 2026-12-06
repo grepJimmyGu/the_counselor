@@ -70,6 +70,7 @@ struct ResearchView: View {
                 CompanyView(symbol: symbol)
             }
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
+            .navigationDestination(for: AskRoute.self) { _ in AskView() }
             .toolbar {
                 #if os(iOS)
                 if trimmedQuery.isEmpty, !watchlist.entries.isEmpty {
@@ -95,6 +96,7 @@ struct ResearchView: View {
             .task(id: trimmedQuery) { await search() }
             .task(id: watched) { await loadSnapshots() }
             .refreshable {
+                if session.isSignedIn { await session.ask.refreshStatus() }
                 await session.quotes.refresh()
                 await loadSnapshots()
                 await loadToday(sectors: true)
@@ -104,6 +106,13 @@ struct ResearchView: View {
             // and with the tab's existing quote timer at most once a minute;
             // no second timer. Sectors change once a day: once per open.
             .task { await loadToday(sectors: true) }
+            // What Ask can do, read when Today opens; nothing is called signed out.
+            .task(id: session.isSignedIn) {
+                if session.isSignedIn {
+                    await session.ask.refreshStatus()
+                    if todaySheet?.id == TodaySheet.signIn.id { todaySheet = nil }
+                }
+            }
             // The list changed (a star, an import, a removal, a new order):
             // read its moves now rather than at the next refresh.
             .onChange(of: session.watchlist.symbols) { _, _ in Task { await loadToday(sectors: false) } }
@@ -113,7 +122,10 @@ struct ResearchView: View {
             }
             #endif
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await loadToday(sectors: false) } }
+                if phase == .active {
+                    Task { await loadToday(sectors: false) }
+                    if session.isSignedIn { Task { await session.ask.refreshStatus() } }
+                }
             }
             .onChange(of: session.quotes.lastChecked) { _, _ in
                 guard let last = session.today.checkedAt, Date.now.timeIntervalSince(last) >= 60 else { return }
@@ -124,6 +136,12 @@ struct ResearchView: View {
 
     @ViewBuilder
     private var home: some View {
+        // Ask (revamp D2): the first row, saying what Ask can do right now.
+        Section {
+            AskBar(open: { path.append(AskRoute()) }, signIn: { todaySheet = .signIn })
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+        }
         // The tile block: about a third of the visible height, never over half.
         TodaySections(
             openSearch: { searchOpen = true },

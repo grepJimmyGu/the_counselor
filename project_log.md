@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp D2: the Ask screen (iOS)
+
+Today's first row is the Ask bar, which reads `/api/ask/status` and says what
+Ask can do before anything is typed (sign in, off, no model, used up until a
+time, or questions left). The Ask screen shows where a question goes (from the
+server's provider host), three starting questions from Today's tiles, and each
+answer as a paragraph, a small picture drawn from its data, "What this used"
+with sources and dates (news opens its article), and buttons to open the
+companies it names (R7, R8). Every status has its own plain state; a withheld
+answer never shows its text. In memory only. The sample account answers as the
+real route would. The Create-account footer no longer promises reminders.
+
+---
+
 ## 2026-12-06 — Revamp D1: Ask, answers grounded in collected news and market data (backend, off by default)
 
 `POST /api/ask` (signed in): one question, one answer, not streamed. Code finds

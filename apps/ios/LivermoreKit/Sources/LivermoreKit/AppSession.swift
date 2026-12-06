@@ -118,6 +118,8 @@ public final class AppSession {
     /// Today's moves, sectors and the largest companies (revamp C2). Public
     /// routes: they work signed out.
     public let today: TodayStore
+    /// Ask's status and this visit's questions and answers (revamp D2), in memory only.
+    public let ask: AskStore
 
     /// The portfolio agent: its settings and what it has found.
     public let agent: AgentStore
@@ -169,6 +171,7 @@ public final class AppSession {
         self.brokerageLink = BrokerageLink(service: BrokerageService(client: client))
         self.plans = TradePlans(service: TradeService(client: client), notices: ActionService(client: client))
         self.today = TodayStore(service: TodayService(client: client))
+        self.ask = AskStore(service: AskService(client: client))
         self.agent = AgentStore(service: AgentService(client: client))
         self.serverURL = serverURL
         if let saved = store.load() {
@@ -479,6 +482,7 @@ public final class AppSession {
         brokerageLink.reset()
         plans.reset()
         agent.reset()
+        ask.reset()
         forgetRecentResearch()
         state = .signedOut
     }
