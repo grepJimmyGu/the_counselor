@@ -8,6 +8,35 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E1: Market today's catalogue and series (backend)
+
+`GET /api/today/markets` is the catalogue Today's new Market today cards and
+search draw from: 33 entries checked against production on 2026-12-06, each
+saying what its number is (R27). Index levels where production quotes them
+(S&P 500, Nasdaq Composite, Dow, Russell 2000, VIX); elsewhere a fund named as
+the fund, with what it tracks (QQQ for the Nasdaq-100, SOXQ for PHLX
+Semiconductor, GLD for gold, USO for oil). Left out, with reasons, in
+`app/data/today_markets.py`: ^NDX, ^SOX and eight crude-oil symbols (no
+quote), BZUSD and GCUSD (futures hours, nothing stored), BTCUSD, SPY/DIA/IWM,
+IAU.
+
+`GET /api/today/markets/{id}/series?range=` gives one range: 1D and 1W from
+intraday bars, the rest from stored daily closes. First value as R28 says
+(previous close; the last close on or before the same date N months back;
+YTD from the last close of the previous year), last value the live quote when
+it is newer than the stored closes, change = last ÷ first − 1. Indexes on
+their level; funds on the close as traded, adjusted for splits only. A range
+the stored history doesn't reach is `covered: false` with where it starts
+(R30). Reads stored rows only; writes nothing.
+
+Found on the way: FMP answers 30-minute bars for index symbols with an error,
+so 1W was a 502 for all five indexes. 1W now merges 5-minute bars, and draws
+from daily closes, said so, when neither comes back.
+
+`scripts/backfill_today_markets.py` (dry run by default, quality checks that
+fail the run, insert-only writes) loads the index and fund history the
+catalogue needs; the planning session runs it, as Jimmy asked. The daily refresh that keeps
+them current is E1b.
 
 ## 2026-12-06 — The iOS revamp is built: fifteen rows, reviewed and merged by the planning session
 

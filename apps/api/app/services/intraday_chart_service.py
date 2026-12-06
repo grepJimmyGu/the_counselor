@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from app.core.concurrency import TTLCache
-from app.services.fmp_client import FMPClient, FMPNoDataError
+from app.services.fmp_client import FMPClient, FMPError, FMPNoDataError
 
 _log = logging.getLogger(__name__)
 
@@ -56,11 +56,18 @@ class RangeSpec:
     sessions: int          # how many of the latest sessions to show
     lookback_days: int     # calendar days asked for: those sessions, the one
                            # before (for its close) and a long weekend
+    # When `interval` fails, 5-minute bars over this many days are asked for
+    # and merged into `minutes`-long bars. FMP serves index symbols (^GSPC,
+    # ^DJI...) 5-minute bars but answered 30-minute requests with an error
+    # (production, 2026-12-06: 1W was a 502 for all five indexes, 200 for
+    # QQQ). Nine days hold the five sessions shown and keep under the 800 bars
+    # `fetch_intraday_bars` keeps.
+    fallback_days: Optional[int] = None
 
 
 RANGES: Dict[str, RangeSpec] = {
     "1d": RangeSpec(interval="5min", minutes=5, sessions=1, lookback_days=7),
-    "1w": RangeSpec(interval="30min", minutes=30, sessions=5, lookback_days=14),
+    "1w": RangeSpec(interval="30min", minutes=30, sessions=5, lookback_days=14, fallback_days=9),
 }
 
 
@@ -114,6 +121,28 @@ def _regular_sessions(raw: List[dict]) -> Dict[date, List[dict]]:
             continue
         by_day.setdefault(start.date(), []).append(row)
     return by_day
+
+
+def merge_bars(raw: List[dict], minutes: int) -> List[dict]:
+    """5-minute bars merged into `minutes`-long bars aligned on 9:30, as FMP
+    labels its own: each takes the first bar's open and start, the last bar's
+    close, the highest high, lowest low and summed volume."""
+    groups: Dict[Tuple[date, int], List[dict]] = {}
+    for row in sorted(raw, key=lambda r: r["bar_time"]):
+        start: datetime = row["bar_time"]
+        since_open = (start.hour * 60 + start.minute) - (SESSION_OPEN.hour * 60 + SESSION_OPEN.minute)
+        groups.setdefault((start.date(), since_open // minutes), []).append(row)
+    merged: List[dict] = []
+    for (day, slot), rows in sorted(groups.items()):
+        merged.append({
+            "bar_time": datetime.combine(day, SESSION_OPEN) + timedelta(minutes=slot * minutes),
+            "open": rows[0]["open"],
+            "high": max(float(r.get("high", r["close"])) for r in rows),
+            "low": min(float(r.get("low", r["close"])) for r in rows),
+            "close": rows[-1]["close"],
+            "volume": sum(float(r.get("volume") or 0) for r in rows),
+        })
+    return merged
 
 
 def build_chart(
@@ -215,13 +244,38 @@ class IntradayChartService:
                 symbol, interval=spec.interval, outputsize="full",
                 from_date=start.isoformat(), to_date=today.isoformat(),
             )
+        except Exception as exc:
+            if spec.fallback_days is None:
+                if isinstance(exc, FMPNoDataError):
+                    raise NoIntradayPrices(symbol) from exc
+                _log.warning("intraday chart: FMP bars failed for %s %s: %s", symbol, range_key, exc)
+                raise IntradayUnavailable(symbol) from exc
+            raw = await self._five_minute_fallback(symbol, range_key, today, exc)
+        closes = await self._official_closes(symbol, today)
+        return build_chart(symbol, range_key, raw, closes, today, now=now)
+
+    async def _five_minute_fallback(
+        self, symbol: str, range_key: str, today: date, first_error: Exception,
+    ) -> List[dict]:
+        spec = RANGES[range_key]
+        start = today - timedelta(days=spec.fallback_days or 0)
+        try:
+            raw = await self._client.fetch_intraday_bars(
+                symbol, interval="5min", outputsize="full",
+                from_date=start.isoformat(), to_date=today.isoformat(),
+            )
         except FMPNoDataError as exc:
             raise NoIntradayPrices(symbol) from exc
         except Exception as exc:
-            _log.warning("intraday chart: FMP bars failed for %s %s: %s", symbol, range_key, exc)
+            _log.warning("intraday chart: FMP bars failed for %s %s (%s), and 5-minute bars too: %s",
+                         symbol, range_key, type(first_error).__name__, type(exc).__name__)
             raise IntradayUnavailable(symbol) from exc
-        closes = await self._official_closes(symbol, today)
-        return build_chart(symbol, range_key, raw, closes, today, now=now)
+        merged = merge_bars(raw, spec.minutes)
+        # Logged at INFO until a production cycle shows the sizes (trap 14).
+        _log.info("intraday chart: %s %s from 5-minute bars (%s: %s): %d bars -> %d",
+                  symbol, range_key, type(first_error).__name__,
+                  first_error if isinstance(first_error, FMPError) else "", len(raw), len(merged))
+        return merged
 
     async def _official_closes(self, symbol: str, today: date) -> Dict[date, float]:
         """The exchange's daily closes for the last three weeks, or {} when

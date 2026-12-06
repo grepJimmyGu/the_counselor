@@ -12,6 +12,7 @@ await for quotes (trap 13).
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import date, datetime, timezone
 from typing import Callable, List, Optional
@@ -225,3 +226,211 @@ async def largest(
             for c in companies
         ],
     )
+
+
+# ── Market today (revamp E1) ─────────────────────────────────────────────────
+
+from app.data import today_markets as catalogue  # noqa: E402
+from app.services import today_markets_service as markets_svc  # noqa: E402
+from app.services.price_data_service import last_completed_session  # noqa: E402
+from app.services.intraday_chart_service import (  # noqa: E402
+    IntradayUnavailable,
+    NoIntradayPrices,
+)
+
+
+def _intraday():
+    """The shared intraday chart service. A seam for tests."""
+    from app.services.intraday_chart_service import intraday_chart_service
+    return intraday_chart_service
+
+
+class MarketEntryView(BaseModel):
+    id: str
+    symbol: str
+    name: str
+    short_name: str
+    # index | fund
+    kind: str
+    # broad | international | industry | sector | commodity | rates | volatility
+    group: str
+    # What the card's number is: "S&P 500 index level", "GLD fund price, in dollars" (R27).
+    number_is: str
+    # points | usd
+    unit: str
+    tracks: Optional[str] = None
+    # The member list behind Top 3 / Bottom 3 (revamp E2), or None.
+    members: Optional[str] = None
+    members_note: Optional[str] = None
+    default_on: bool
+    basis_text: str
+    # Stored daily closes: the first and last date. None when nothing is stored.
+    history_starts: Optional[date] = None
+    through: Optional[date] = None
+    # Ranges offered: 1D and 1W from intraday prices, and each daily range the
+    # stored history reaches back to (R30). The others are in `not_covered`.
+    ranges: List[str]
+    not_covered: List[str]
+
+
+class MarketsView(BaseModel):
+    checked_on: str
+    entries: List[MarketEntryView]
+
+
+class SeriesPointView(BaseModel):
+    # A New York trading date ("2026-12-04") for daily points, a UTC time for
+    # intraday bars and for a live last value.
+    t: str
+    v: float
+
+
+class MarketSeriesView(BaseModel):
+    id: str
+    symbol: str
+    range: str
+    # False: the stored history doesn't reach this range's start, or prices
+    # can't be had; `reason` says which. No points then.
+    covered: bool
+    # index_level | split_adjusted_close
+    basis: str
+    basis_text: str
+    history_starts: Optional[date] = None
+    # 5min | 30min | 1d
+    interval: Optional[str] = None
+    # Daily ranges start with `first`; intraday ranges start at the first bar
+    # and are measured from `first`, the close before them.
+    points: List[SeriesPointView] = []
+    first: Optional[SeriesPointView] = None
+    first_label: Optional[str] = None
+    last: Optional[SeriesPointView] = None
+    # `last` is the live quote (never stored), not a stored close.
+    last_is_live: bool = False
+    last_at: Optional[datetime] = None
+    # last ÷ first − 1 (R28).
+    change_pct: Optional[float] = None
+    # The last stored daily close used.
+    through: Optional[date] = None
+    as_of: datetime
+    warnings: List[str] = []
+    reason: Optional[str] = None
+
+
+def _series_view(s: markets_svc.Series) -> MarketSeriesView:
+    point = lambda p: SeriesPointView(t=p.t, v=p.v) if p is not None else None  # noqa: E731
+    return MarketSeriesView(
+        id=s.id, symbol=s.symbol, range=s.range, covered=s.covered, basis=s.basis,
+        basis_text=s.basis_text, history_starts=s.history_starts, interval=s.interval,
+        points=[point(p) for p in s.points], first=point(s.first), first_label=s.first_label,
+        last=point(s.last), last_is_live=s.last_is_live, last_at=s.last_at,
+        change_pct=s.change_pct, through=s.through, as_of=s.as_of, warnings=s.warnings,
+        reason=s.reason,
+    )
+
+
+# R38: a series answers in 0.5 s once warm. The live last point comes from
+# the shared 30-second quote cache; when that has to ask the provider and the
+# provider is slow, the series does not wait: it ends on the stored close and
+# says so. The shared fetch carries on (shielded) and fills the cache for the
+# next request.
+QUOTE_WAIT_SECONDS = 1.0
+
+
+async def _bounded_live(symbol: str):
+    try:
+        quotes = await asyncio.wait_for(asyncio.shield(_quotes().get_quotes([symbol])), QUOTE_WAIT_SECONDS)
+    except asyncio.TimeoutError:
+        return None, "The latest price took too long to fetch; the range ends on its last stored close or bar."
+    except Exception:
+        return None, "The latest price couldn't be fetched; the range ends on its last stored close or bar."
+    return markets_svc.live_of(quotes.get(symbol)), None
+
+
+def _catalogue_spans(db: Session, latest: date):
+    """Per symbol: (first stored, last stored, {range: last stored date on or
+    before the range's start}). One grouped query for the spans and one per
+    daily range; kept five minutes (R38)."""
+    key = ("catalogue_spans", latest)
+    cached = markets_svc._stored.peek(key)
+    if cached is not None:
+        return cached
+    symbols = [e.symbol for e in catalogue.CATALOGUE]
+    spans = markets_svc.stored_spans(db, symbols)
+    starts = {r: markets_svc.last_on_or_before(db, symbols, markets_svc.anchor(r, latest))
+              for r in markets_svc.DAILY}
+    days = markets_svc.market_days(db)
+    found = (spans, starts, days)
+    markets_svc._stored.put(key, found)
+    return found
+
+
+@router.get("/markets", response_model=MarketsView)
+def markets(db: Session = Depends(get_db)) -> MarketsView:
+    """The catalogue Market today's cards and search are drawn from. Live
+    numbers come from /api/live/quotes with each entry's `symbol`. A daily
+    range is offered only when the series route would draw it, judged
+    against the last completed session."""
+    latest = last_completed_session(_now())
+    spans, starts, days = _catalogue_spans(db, latest)
+    out: List[MarketEntryView] = []
+    for e in catalogue.CATALOGUE:
+        first, last = spans.get(e.symbol, (None, None))
+        daily = [r for r in markets_svc.DAILY
+                 if markets_svc.coverage(r, first, starts[r].get(e.symbol), last, latest, latest, days) is None]
+        offered = [r for r in markets_svc.RANGES if r in markets_svc.INTRADAY or r in daily]
+        out.append(MarketEntryView(
+            id=e.id, symbol=e.symbol, name=e.name, short_name=e.short_name, kind=e.kind,
+            group=e.group, number_is=e.number_is, unit=e.unit, tracks=e.tracks, members=e.members,
+            members_note=e.members_note, default_on=e.default_on,
+            basis_text=markets_svc.BASIS[e.kind][1], history_starts=first, through=last,
+            ranges=offered, not_covered=[r for r in markets_svc.RANGES if r not in offered],
+        ))
+    return MarketsView(checked_on=catalogue.CHECKED_ON, entries=out)
+
+
+@router.get("/markets/{entry_id}/series", response_model=MarketSeriesView)
+async def market_series(
+    entry_id: str,
+    range_key: str = Query("1D", alias="range", pattern="^(1D|1W|1M|3M|6M|YTD|1Y|5Y|10Y)$"),
+    db: Session = Depends(get_db),
+) -> MarketSeriesView:
+    """One entry's series for a range: stored closes (daily ranges) or
+    intraday bars (1D, 1W), with the change from the range's first value to
+    the latest price. Reads stored rows only and writes nothing."""
+    entry = catalogue.BY_ID.get(entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Not in the Market today catalogue.")
+    now = _now()
+    latest = last_completed_session(now)
+    closes: List[markets_svc.Close] = []
+    days = markets_svc.MarketDays()
+    if range_key != "1D":
+        closes = markets_svc.load_closes(db, entry.symbol)
+        days = markets_svc.market_days(db)
+        history_starts = closes[0].day if closes else None
+    else:
+        history_starts = markets_svc.stored_spans(db, [entry.symbol]).get(entry.symbol, (None, None))[0]
+    db.close()  # trap 13: nothing below holds a connection
+
+    live, quote_note = await _bounded_live(entry.symbol)
+    if range_key in markets_svc.INTRADAY:
+        try:
+            chart = await _intraday().chart(entry.symbol, range_key.lower())
+        except (NoIntradayPrices, IntradayUnavailable):
+            if range_key == "1W":
+                series = markets_svc.weekly_from_daily(
+                    entry, closes, live, days, latest, now,
+                    "Prices through the day aren't available for this week.")
+            else:
+                basis, text = markets_svc.BASIS[entry.kind]
+                series = markets_svc.Series(
+                    id=entry.id, symbol=entry.symbol, range=range_key, covered=False, basis=basis,
+                    basis_text=text, as_of=now, reason="Prices through the day aren't available right now.")
+        else:
+            series = markets_svc.intraday_series(entry, range_key, chart, live, now)
+        series.history_starts = history_starts
+    else:
+        series = markets_svc.daily_series(entry, range_key, closes, live, days, latest, now)
+    if quote_note and series.covered:
+        series.warnings.append(quote_note)
+    return _series_view(series)

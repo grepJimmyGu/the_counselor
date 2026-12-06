@@ -204,6 +204,64 @@ report.
 To check after deploy: whether a fund's quote after the close equals its
 stored close (if not, the panel and the card differ by cents).
 
+### E1, PR #417 at 0f42298: merged as ccc05ea (2026-12-06)
+
+The builder fixed the stale-series defect (a range is refused when its first
+value is more than 5 sessions from its start or the stored series is more than
+3 sessions behind), bounded the quote lookup at one second, cached the
+catalogue's spans, rebuilt the backfill script with a quality report, and kept
+provider keys out of its output.
+
+Re-check: 92 tests pass on my checkout; my own scenarios
+(`scratchpad/chk/e1_check.py`: the EEM shape refused for every daily range,
+lags of 1, 3 and 4 sessions, splits both ways, an unrecorded split, YTD, a
+range starting on a weekend, short history) all pass; both CI test checks
+green.
+
+After deploy, against production:
+
+- Catalogue: 33 entries (5 index levels, 28 funds), four on by default.
+- 47 series pulled: every `change_pct` recomputes from first and last; dates
+  strictly increasing; `last` equals the live quote in every case, including a
+  quote from the same session as the last stored close.
+- Outside source (Yahoo Finance chart data, daily closes with splits), date by
+  date through the route: sp500, gld, soxx, qqq agree over ten years with at
+  most one date over 0.1% each; SOXX agrees through both 3-for-1 splits.
+- Speed: warm 0.16 to 0.33 s; 10Y is 15 to 16.5 KB as sent. Two misses against
+  R38, sent to the builder: gld 1D took 2.31 s on its first call after the
+  deploy, and gld 10Y took 0.61 s with ten requests at once.
+
+### The backfill, run by the planning session on 2026-12-06
+
+Jimmy handed it over on condition of data quality. What was done:
+
+1. Dry run with the database forced read-only
+   (`PGOPTIONS='-c default_transaction_read_only=on'`): 14 symbols, 54,632
+   rows, every check passed. Disk 15.6 of 100 GB.
+2. Providers' rows compared with the outside source before writing
+   (`scratchpad/chk/outside_check.py`). `^DJI`, `^IXIC`: all 2,765 dates agree.
+   `^GSPC`: one date 0.12% apart (2021-08-11). Funds: every date on both
+   sides, splits identical, at most one date over 0.1% in the last ten years
+   (2017-03-20). Before 2015 the funds differ on a few dozen dates by up to 4%;
+   no range the app offers reaches that far.
+3. Written, `^DJI` first and verified, then the rest: `^DJI` 2,765, `^GSPC`
+   +1,626 (stored rows agreed on all 1,139 overlapping dates), `^IXIC` 2,765,
+   SOXQ 1,378, KBE 5,296, KRE 5,146, XBI 5,241, XOP 5,146, IGV 6,387, EFA
+   6,362, MDY 6,815, EEM +151. 49,078 rows.
+4. A second dry run: 0 rows to insert for all twelve.
+5. Read back through the series route, all twelve: changes equal those from
+   the outside source's closes, no missing dates.
+
+**Held: `^RUT` and `^VIX`.** The provider returns a Saturday row for `^RUT`
+(2025-04-26) and 23 market-holiday rows for `^VIX`; the script would write
+them. Asked for the script to drop and list such rows (in E1b). Known
+differences that will remain: `^RUT` 2024-07-01 and 07-02 carry the next day's
+close (0.19% and 0.14% off); `^VIX` 2026-02-06 is 17.76 against the outside
+source's 20.37, with six more dates under 0.9% apart.
+
+The script's usage note names the internal database address, which cannot be
+reached from a Mac; the Postgres service's public address was used.
+
 ## Stops
 
 None.

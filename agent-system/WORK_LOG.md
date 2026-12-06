@@ -66,6 +66,12 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   "you take over backfill and merge as well, as long as you can confirm data
   quality and calculation accuracy"), dry run first; it needs him to run
   `railway login` once.
+- **Slice E so far (2026-12-06):** E1 is merged (#417) and live:
+  `/api/today/markets` and `/api/today/markets/{id}/series`. The planning
+  session ran the backfill for 12 of 14 symbols (49,078 rows) after checking
+  the data against an outside source; `^RUT` and `^VIX` wait for a script
+  change that drops weekend and holiday rows. Next: E1b (daily refresh, plus
+  that script change), then E2. Details in `REVAMP_BUILD_WATCH.md`.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
