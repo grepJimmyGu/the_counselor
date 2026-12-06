@@ -26,8 +26,11 @@ completed sessions. It is a price-and-volume reading of buying against selling
 pressure inside each day, not a count of dollars. The multiplier is
 scale-free within a day, so raw or adjusted prices give the same value.
 
-A sector's stocks are its S&P 500 members (`SP500_TICKERS`), assigned by the
-static GICS map in `russell3000_sectors.py`.
+A sector's stocks are the members of Livermore's large-company list
+(`SP500_TICKERS`: the S&P 500 as it was, plus a few large names that are not
+members, such as TSM and ASML; never shrunk), assigned by the static GICS map
+in `russell3000_sectors.py` plus `SECTOR_ADDITIONS`. One share class per
+company (`SHARE_CLASSES`).
 """
 from __future__ import annotations
 
@@ -66,11 +69,48 @@ SECTORS: List[Tuple[str, str, str]] = [
 ]
 SECTOR_BY_ETF = {etf: (name, gics) for etf, name, gics in SECTORS}
 
+# What the list is: not the S&P 500 (it holds TSM, ASML and others that are
+# not members), and never shrunk.
+UNIVERSE_LABEL = "Livermore's large-company list"
+
+# One row per company: the second share class of each pair is left out, and
+# the one kept is the one the app's search lists first (checked 2026-12-06:
+# "Alphabet" → GOOG, GOOGL; "Fox" → FOX, FOXA; "News Corp" → NWS, NWSA).
+SHARE_CLASSES: Dict[str, str] = {"GOOGL": "GOOG", "FOXA": "FOX", "NWSA": "NWS"}
+
+# List members the Russell 3000 map has no sector for, that still trade
+# (a provider quote from the last session, 2026-12-04). The rest of the
+# unassigned ones last traded months or years ago; they are counted, not
+# guessed at. PARA's ticker now quotes another company and SBNY is the failed
+# Signature Bank, so neither is given Paramount's or a bank's sector.
+SECTOR_ADDITIONS: Dict[str, str] = {
+    "ASML": "Information Technology",
+    "TSM": "Information Technology",
+    "STX": "Information Technology",
+    "SNAP": "Communication Services",
+    "AIV": "Real Estate",
+    "PINE": "Real Estate",
+}
+
+
+def list_members() -> List[str]:
+    """The large-company list, one share class per company."""
+    return sorted(s for s in SP500_TICKERS if s not in SHARE_CLASSES)
+
+
+def sector_of(symbol: str) -> Optional[str]:
+    return RUSSELL3000_SECTORS.get(symbol) or SECTOR_ADDITIONS.get(symbol)
+
 
 def sector_members(etf: str) -> List[str]:
-    """The S&P 500 members of a sector, sorted."""
+    """The list's members in a sector, sorted."""
     gics = SECTOR_BY_ETF[etf][1]
-    return sorted(s for s in SP500_TICKERS if RUSSELL3000_SECTORS.get(s) == gics)
+    return [s for s in list_members() if sector_of(s) == gics]
+
+
+def unassigned() -> List[str]:
+    """Members with no sector: in no sector's list."""
+    return [s for s in list_members() if sector_of(s) is None]
 
 
 # ── bars ─────────────────────────────────────────────────────────────────────
@@ -313,9 +353,9 @@ class Company:
 
 
 def largest(db: Session, limit: int) -> Tuple[List[Company], int, int]:
-    """(top `limit` S&P 500 members by stored market cap, members missing a
-    market cap, members in the universe)."""
-    members = sorted(SP500_TICKERS)
+    """(the top `limit` of the list by stored market cap, one share class
+    per company; members missing a market cap; members in the list)."""
+    members = list_members()
     rows = db.execute(
         select(SymbolCache.symbol, SymbolCache.name, SymbolCache.market_cap, SymbolCache.fundamentals_updated_at)
         .where(SymbolCache.symbol.in_(members))

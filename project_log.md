@@ -8,6 +8,18 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp C1b: what Today's lists are
+
+`/api/today` lists now keep one share class per company (GOOG, FOX, NWS:
+the ones the app's search lists first) and call the list what it is,
+"Livermore's large-company list" (`SP500_TICKERS` holds TSM, ASML and others
+that are not S&P 500 members; it is not shrunk). Of the 39 members with no
+sector in the Russell 3000 map, the six with a provider quote from the last
+session (ASML, TSM, STX, SNAP, AIV, PINE) get their GICS sector; the other 33
+are returned as `unassigned` on a sector's stocks.
+
+---
+
 ## 2026-12-06 — Revamp C1: Today's moves and where money moved (backend)
 
 `/api/today/*`, public and read-only:
