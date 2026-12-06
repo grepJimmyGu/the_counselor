@@ -1,15 +1,13 @@
 import LivermoreKit
 import SwiftUI
 
-// Revamp C2: Today, at the top of the Research tab until C3. Three blocks:
-// your stocks today, prices you care about, and where money moved. What was
-// on the tab (Markets, Watchlist, Recently viewed) stays below, unchanged.
+// Revamp C2: Today's blocks: your stocks today, prices you care about, and
+// where money moved. Revamp E3 put Market today above them, folded the
+// watchlist into Prices you care about, and gave both sections an Add button.
 
 /// The three Today blocks, as List sections.
 struct TodaySections: View {
     @Environment(AppSession.self) private var session
-    /// Opens the search field, for "Add your own stocks".
-    let openSearch: () -> Void
     /// Opens a company page: a tile is a plain button, not a list link.
     let open: (String) -> Void
     /// The tile block's fixed height.
@@ -20,6 +18,8 @@ struct TodaySections: View {
     @Binding var sheet: TodaySheet?
 
     @State private var showAll = false
+    /// Prices you care about shows every plain row.
+    @State private var showAllPrices = false
 
     private var today: TodayStore { session.today }
 
@@ -28,7 +28,7 @@ struct TodaySections: View {
     /// no holdings: then the largest companies are shown, labelled.
     var list: (symbols: [String], total: Int) {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        if session.watchlist.isUntouchedStarter && holdings.isEmpty { return ([], 0) }
+        if !session.showsOwnStocks { return ([], 0) }
         return TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings)
     }
 
@@ -49,7 +49,7 @@ struct TodaySections: View {
     /// by weight at the end. Ask's starting questions use the same order.
     static func tileMoves(_ session: AppSession) -> [TodayMove] {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
+        let own = !session.showsOwnStocks
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
         let symbols = own.isEmpty ? (session.today.largest?.companies.map(\.symbol) ?? []) : own
         let moves = symbols.compactMap { session.today.moves[$0] ?? TodayMove(symbol: $0) }
@@ -79,20 +79,12 @@ struct TodaySections: View {
                 .accessibilityIdentifier("today-show-all")
             }
             if showsLargest {
-                Button(action: openSearch) {
+                Button { sheet = .add(withPrice: false) } label: {
                     Label("Add your own stocks to see them here", systemImage: "magnifyingglass")
                         .font(.subheadline)
                 }
                 .accessibilityIdentifier("today-add-own")
             }
-            // Shown to a new user too: it matters most to someone with none.
-            Button {
-                sheet = .importing
-            } label: {
-                Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
-                    .font(.subheadline)
-            }
-            .accessibilityIdentifier("today-import")
         } header: {
             HStack {
                 if showsLargest {
@@ -103,6 +95,9 @@ struct TodaySections: View {
                 Spacer()
                 Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
                     .accessibilityLabel("How unusual today is worked out")
+                Button("Add") { sheet = .add(withPrice: false) }
+                    .font(.subheadline)
+                    .accessibilityIdentifier("today-stocks-add")
             }
         } footer: {
             VStack(alignment: .leading, spacing: 2) {
@@ -122,40 +117,88 @@ struct TodaySections: View {
 
     // MARK: Prices you care about
 
-    private struct Level: Identifiable {
-        let trade: TradePlan
-        let name: String
-        let price: Double
-        var id: String { "\(trade.id)-\(name)" }
-    }
-
-    private var levels: [Level] {
-        session.plans.trades.flatMap { trade -> [Level] in
-            switch trade.state {
-            case .watching: return [Level(trade: trade, name: "Entry", price: trade.entry)]
-            case .inTrade:
-                return [Level(trade: trade, name: "Give-up price", price: trade.giveUp),
-                        Level(trade: trade, name: "Target", price: trade.target)]
-            case .closed: return []
-            }
-        }
+    /// Every followed stock: rows with a level first, nearest first; then the
+    /// rest, most unusual move first. An untouched starter list isn't the
+    /// user's and isn't shown.
+    var priceRows: PricesYouCareAbout.Rows {
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        // The tiles' rule: an untouched starter list with no holdings isn't
+        // the user's; with holdings, the list shows as it does in the tiles.
+        let watchlist = !session.showsOwnStocks ? [] : session.watchlist.symbols
+        return PricesYouCareAbout.rows(trades: PricesYouCareAbout.tradeLevels(session.plans.trades), watchlist: watchlist, holdings: holdings,
+                                       watched: session.watchedPrices.levels, moves: today.moves)
     }
 
     @ViewBuilder private var pricesSection: some View {
-        Section("Prices you care about") {
-            let rows = levels
-            if rows.isEmpty {
-                Text("Prices from trades you watch appear here.")
+        let rows = priceRows
+        let plain = showAllPrices ? rows.plain : Array(rows.plain.prefix(PricesYouCareAbout.shown))
+        Section {
+            if rows.levels.isEmpty && rows.plain.isEmpty {
+                Text("Prices from trades you watch, and the stocks you follow, appear here.")
                     .font(.subheadline).foregroundStyle(.inkSecondary)
                     .accessibilityIdentifier("today-prices-empty")
             }
-            ForEach(rows) { level in
-                NavigationLink(value: PlanRoute(id: level.trade.id)) {
-                    LevelRow(symbol: level.trade.symbol, name: level.name, level: level.price,
-                             move: today.moves[level.trade.symbol])
+            ForEach(rows.levels) { level in
+                switch level.source {
+                case .trade(let id, let name):
+                    NavigationLink(value: PlanRoute(id: id)) {
+                        LevelRow(symbol: level.symbol, name: name, level: level.level, move: today.moves[level.symbol])
+                    }
+                case .watched:
+                    Button { open(level.symbol) } label: {
+                        LevelRow(symbol: level.symbol, name: "Watching", level: level.level, move: today.moves[level.symbol])
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        if session.watchlist.contains(level.symbol) {
+                            Button("Remove", role: .destructive) { session.unfollow(level.symbol) }
+                                .tint(.loss)
+                        }
+                        Button("Stop watching") { session.watchedPrices.remove(level.symbol) }
+                    }
+                    .accessibilityIdentifier("today-watched-\(level.symbol)")
                 }
             }
+            ForEach(plain) { row in
+                Button { open(row.symbol) } label: {
+                    FollowedRow(symbol: row.symbol, name: name(of: row.symbol), move: today.moves[row.symbol],
+                                line: session.monthLines.lines[row.symbol])
+                }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    // A holding is the broker's: it can't be removed here.
+                    if row.follow == .watchlist {
+                        Button("Remove", role: .destructive) { session.unfollow(row.symbol) }
+                            .tint(.loss)
+                    }
+                }
+                .accessibilityIdentifier("today-followed-\(row.symbol)")
+            }
+            if rows.plain.count > PricesYouCareAbout.shown {
+                Button(showAllPrices ? "Show \(PricesYouCareAbout.shown)" : "Show all \(rows.plain.count)") {
+                    withAnimation { showAllPrices.toggle() }
+                    if showAllPrices {
+                        let all = rows.plain.map(\.symbol)
+                        Task { await session.monthLines.load(all) }
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("today-prices-show-all")
+            }
+        } header: {
+            HStack {
+                Text("Prices you care about")
+                Spacer()
+                Button("Add") { sheet = .add(withPrice: true) }
+                    .font(.subheadline)
+                    .accessibilityIdentifier("today-prices-add")
+            }
         }
+    }
+
+    private func name(of symbol: String) -> String? {
+        // Holdings carry no company name: the row shows the ticker alone.
+        session.watchlist.entries.first { $0.symbol == symbol }?.name
     }
 
     // MARK: Where money moved
@@ -198,6 +241,10 @@ enum TodaySheet: Identifiable {
     case note(MethodNote)
     case sector(TodaySector)
     case importing
+    /// Add a stock; from Prices you care about, with a price to watch.
+    case add(withPrice: Bool)
+    /// Choose what Market today shows.
+    case markets
     /// From the Ask bar, signed out.
     case signIn
 
@@ -207,11 +254,17 @@ enum TodaySheet: Identifiable {
         case .sector(let sector): "sector-\(sector.etf)"
         case .importing: "import"
         case .signIn: "sign-in"
+        case .add(let withPrice): withPrice ? "add-price" : "add"
+        case .markets: "markets"
         }
     }
 
-    @MainActor @ViewBuilder var content: some View {
+    /// `present` swaps the sheet: the Add sheet's screenshot button closes it
+    /// and opens the import.
+    @MainActor @ViewBuilder func content(present: @escaping (TodaySheet?) -> Void) -> some View {
         switch self {
+        case .add(let withPrice): AddStockSheet(withPrice: withPrice, importScreenshot: { present(.importing) })
+        case .markets: MarketSearchSheet()
         case .note(let note): MethodSheet(note: note)
         case .sector(let sector): SectorSheet(sector: sector)
         case .importing: ScreenshotImportView()
@@ -314,6 +367,43 @@ private struct Tile: View {
         if style.isStale { parts.append("normal day out of date") }
         if let reason = move.reason { parts.append(reason) }
         return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - A followed stock
+
+/// A followed stock: who, the month's shape, the price and the day's move.
+private struct FollowedRow: View {
+    let symbol: String
+    let name: String?
+    let move: TodayMove?
+    let line: [Double]?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(symbol).font(.headline.monospaced())
+                if let name { Text(name).font(.caption).foregroundStyle(.inkSecondary).lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            if let line, line.count > 1 {
+                Sparkline(values: line).frame(width: 64, height: 28)
+            }
+            VStack(alignment: .trailing, spacing: 3) {
+                if let price = move?.price {
+                    Text(Fmt.price(price)).font(.subheadline.weight(.semibold).monospacedDigit())
+                } else if move == nil {
+                    SkeletonBlock(height: 14, width: 60)
+                } else {
+                    Text("—").font(.subheadline).foregroundStyle(.inkSecondary)
+                }
+                ChangePill(fraction: move?.movePct, compact: true)
+            }
+            .frame(minWidth: 84, alignment: .trailing)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
