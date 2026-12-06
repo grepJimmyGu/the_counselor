@@ -191,8 +191,31 @@ Top to bottom:
 7. **Bottom bar:** Watch · Trade now.
 
 If the three prices are in the wrong order, the payoff blanks and a line says
-what to fix. With no broker linked, the payoff is per share and no size is
-shown.
+what to fix. With no broker linked, the payoff is per share, no size is shown,
+and the risk row is replaced by one line, "Link a broker to size this trade".
+
+**Settled with the builder while planning A3 (2026-12-05).** Each is one
+constant or one function, so it is cheap to change:
+
+- **Prefill.** Entry = the price now. Give-up = the nearest key level on the
+  losing side at least one average daily range away, else two ranges. Target =
+  the nearest key level on the winning side at least twice the give-up
+  distance, else twice that distance. Mirrored for a put. *This differs from
+  the prototype, which put the entry at a key level above the price; see Q9.*
+- **Step** for − and +: 0.5% of the price, rounded to a cent.
+- **History.** A range means the most recent days: every try in it whose
+  outcome is known is counted, the number still open is shown beside the
+  count, and the dates the tries run from and to are shown.
+- **Time limit.** A try that reaches neither price in 60 trading days is
+  counted as reaching neither. Same for both horizons; see Q10.
+- **Odds** are over tries that entered. When the entry is not the price now,
+  the screen says on how many days it was reached. An entry above the price is
+  taken to fill at the entry price.
+- **Duration** is the median over tries that reached the target or the give-up
+  price.
+- **Signed out,** Call and Put say "Sign in to price an option"; Shares works.
+- **The bottom bar** arrives in two steps: "Trade now" in A3b, "Watch" in B4.
+  A3 reserves its height so the screen still fits when it arrives.
 
 ### 3.5 Trade now, Watch, and Plans
 
@@ -290,7 +313,7 @@ Each is a behaviour a session can test. ⚑ marks one with an open question.
   Price tab.
 - R19. With no broker linked, payoff is per share and no size is shown.
 - R20. The screen fits a standard iPhone without scrolling until a clip is
-  opened.
+  opened, with the bottom bar in place.
 
 **Act and review**
 - R21. "Trade now" shows the order to enter. No request that places an order
@@ -330,7 +353,8 @@ can test.
 | A1 | iOS | Price tab: horizon switch, the two new signals, weighted cards, arithmetic and chart on tap, method cards | R9, R10 pass against production prices; the two new signals match a hand calculation for one symbol |
 | A2 | backend | Account value for a linked brokerage account, absent rather than zero without one | A linked account returns a current value; an unlinked user gets none; the trading switch is untouched |
 | A3 | iOS | The trade screen: payoff card, Shares / Call / Put, typed inputs, risk slider, four reference cards with clips, history bar to 3 years | R11–R20 pass; odds and duration for one symbol match the existing entry and exit test run by hand on the same prices |
-| A4 | iOS | Company page entry points (§3.3); the entry and exit test folds into the trade screen | A screenshot comparison shows no other change to the company page |
+| A3b | iOS | "Trade now" in the trade screen's bottom bar: the order to enter at the broker, with the broker hand-off the app already has. No recording, no backend | R21 passes; a network trace shows no order request; R20 still holds |
+| A4 | iOS | Company page entry points (§3.3); the entry and exit test folds into the trade screen; A3's temporary way in is removed | A screenshot comparison shows no other change to the company page |
 
 ### Slice B — Watch and Plans
 
@@ -339,7 +363,7 @@ can test.
 | B1 | backend | Stored trades (symbol, instrument, three prices, risk, horizon, state, recorded entry) | Create, read, update, list; state changes validated |
 | B2 | backend | Monitor: entry, then give-up or target, each firing once, through the existing notice inbox and email | A trade whose entry is crossed in stored bars produces exactly one notice; a second run produces none |
 | B3 | backend | The weighted signals computed on the server, matching the device, so the monitor can tell when they turn | Server and device agree for five symbols on the same prices |
-| B4 | iOS | Trade now with hand-off, Watch, and the Plans tab with "Needs you" | R21–R24 pass; a network trace shows no order request |
+| B4 | iOS | "I placed it" recording, Watch, and the Plans tab with "Needs you" | R22–R24 pass; a network trace shows no order request |
 
 ### Slice C — Today
 
@@ -362,7 +386,7 @@ data source is chosen (`docs/PROJECT_BACKLOG.md` §4).
 **Order: A → B → C → D.** A has started.
 
 **Who builds:** one iOS building session carries every iOS row in order, one
-PR at a time (A1, A3, A4, B4, C2, C3, D2). Backend rows (A2, B1–B3, C1, D1) go
+PR at a time (A1, A3, A3b, A4, B4, C2, C3, D2). Backend rows (A2, B1–B3, C1, D1) go
 to a backend session and land before the iOS row that needs them. The planning
 session owns this file, answers questions, and checks results; it does not
 implement.
@@ -424,6 +448,12 @@ implement.
   The earlier brief suggested a securities lawyer review the framing before a
   public launch; the plan takes no view on whether that is needed.
 - **Q8. Tiers.** Which plan gets how many watched trades and chat questions.
+- **Q9. Where the entry starts.** The trade screen opens with the entry at the
+  price now. The prototype opened it at a key level above the price (a
+  breakout). *Default: the price now, since "Trade now" recalculates from it
+  anyway.*
+- **Q10. How long a try may run.** 60 trading days for both horizons. A
+  long-term trade may want longer. *Default: 60 for both.*
 
 ---
 
