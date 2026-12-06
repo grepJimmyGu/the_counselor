@@ -400,7 +400,7 @@ struct PlacedItForm: View {
                 let trade: TradePlan?
                 switch mode {
                 case .new(let draft):
-                    trade = try await session.plans.save(draft, as: .inTrade, enteredPrice: entered, quantity: count)
+                    trade = try await session.plans.place(draft, enteredPrice: entered, quantity: count)
                 case .existing(let existing):
                     try await session.plans.recordEntry(existing, price: entered, quantity: count)
                     trade = session.plans.trade(id: existing.id)

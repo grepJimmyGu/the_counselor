@@ -145,6 +145,42 @@ struct TradePlansTests {
         #expect(session.plans.saved(moved) == nil)
     }
 
+    @Test("Watch, then I placed it on the same prices, is one trade: one create and one entry")
+    func oneTradePerDecision() async throws {
+        let (session, transport) = session(trades: "[]")
+        transport.stub(Op.create, .json(status: 201, tradeJSON(id: "w", reminders: false)))
+        transport.stub(Op.entered, .json(status: 200, tradeJSON(id: "w", state: "in_trade", reminders: false)))
+        _ = try await session.plans.save(draft, as: .watching)
+        let placed = try await session.plans.place(draft, enteredPrice: 139.05, quantity: 27)
+        #expect(placed?.id == "w" && placed?.state == .inTrade)
+        let ops = transport.requests.map(\.operationID)
+        #expect(ops.filter { $0 == Op.create }.count == 1)
+        #expect(ops.filter { $0 == Op.entered }.count == 1)
+        let entered = try #require(transport.requests.first { $0.operationID == Op.entered })
+        #expect(entered.path.contains("/api/trades/w/entered"))
+        #expect(json(entered.body)["price"] as? Double == 139.05)
+        #expect(session.plans.trades.count == 1)
+    }
+
+    @Test("an open trade already in the list on the same prices is the draft's trade, wherever it was saved")
+    func savedFromTheList() async throws {
+        // Saved in an earlier run (or on another device): same symbol,
+        // instrument and three prices as the draft.
+        let (app, transport) = session(trades: "[\(tradeJSON(id: "earlier", reminders: false))]")
+        await app.plans.refresh()
+        #expect(app.plans.saved(draft)?.id == "earlier")
+        let again = try await app.plans.save(draft, as: .watching)
+        #expect(again?.id == "earlier")
+        #expect(!transport.requests.contains { $0.operationID == Op.create })
+        // A closed one is not "saved"; nor is another price.
+        let (closed, _) = session(trades: "[\(tradeJSON(id: "old", state: "closed", reminders: false))]")
+        await closed.plans.refresh()
+        #expect(closed.plans.saved(draft) == nil)
+        var other = draft
+        other.giveUp = 120
+        #expect(app.plans.saved(other) == nil)
+    }
+
     @Test("I placed it saves the trade in a trade, with the price and quantity typed")
     func placed() async throws {
         let (session, transport) = session(trades: "[]")

@@ -95,9 +95,11 @@ struct TradeNowView: View {
     }
 
     /// After the order is in at the broker: record it, so Plans keeps the
-    /// trade and the monitor watches its give-up price and target.
+    /// trade in a trade. A trade already watched on these prices is the
+    /// one that is entered; no second trade is made.
     @ViewBuilder private var placedSection: some View {
-        if let placed {
+        // Entered already, here or before: say so rather than offer it again.
+        if let placed = placed ?? draft.flatMap({ session.plans.saved($0) }).flatMap({ $0.state == .inTrade ? $0 : nil }) {
             NavigationLink {
                 TradeDetailView(tradeID: placed.id)
             } label: {

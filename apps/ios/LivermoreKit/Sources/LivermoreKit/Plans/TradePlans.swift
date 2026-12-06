@@ -295,10 +295,30 @@ public final class TradePlans {
 
     public func trade(id: String) -> TradePlan? { trades.first { $0.id == id } }
 
-    /// The trade a draft was saved as, while it is still open.
+    /// The open trade this draft already is: the one it was saved as in
+    /// this run, or any open trade in the list with the same symbol, the
+    /// same instrument and the same three prices, wherever it was saved.
     public func saved(_ draft: TradeDraft) -> TradePlan? {
-        guard let id = savedDrafts[draft.key], let trade = trade(id: id), trade.state != .closed else { return nil }
-        return trade
+        if let id = savedDrafts[draft.key], let trade = trade(id: id), trade.state != .closed { return trade }
+        return trades.first { trade in
+            trade.state != .closed && trade.symbol.uppercased() == draft.symbol
+                && trade.instrument.rawValue == draft.instrument.rawValue
+                && abs(trade.entry - draft.entry) < 0.005 && abs(trade.giveUp - draft.giveUp) < 0.005
+                && abs(trade.target - draft.target) < 0.005
+        }
+    }
+
+    /// "I placed it" from the trade screen: one trade per decision. A draft
+    /// already kept and still watched has its entry recorded; otherwise it
+    /// is saved in a trade.
+    @discardableResult
+    public func place(_ draft: TradeDraft, enteredPrice: Double, quantity: Int?) async throws(APIFailure) -> TradePlan? {
+        if let existing = saved(draft) {
+            guard existing.state == .watching else { return existing }
+            try await recordEntry(existing, price: enteredPrice, quantity: quantity)
+            return trade(id: existing.id)
+        }
+        return try await save(draft, as: .inTrade, enteredPrice: enteredPrice, quantity: quantity)
     }
 
     public func isSaving(_ draft: TradeDraft) -> Bool { saving.contains(draft.key) }

@@ -113,7 +113,6 @@ struct ConsiderTradeView: View {
                             .accessibilityIdentifier("trade-problem")
                     }
                     riskRow
-                    if let watchNote { watchNotice(watchNote) }
                     references(odds)
                     historyBar
                         .accessibilityIdentifier("trade-history")
@@ -130,6 +129,24 @@ struct ConsiderTradeView: View {
                 guard now != nil else { return }
                 withAnimation { proxy.scrollTo("clip", anchor: .top) }
             }
+        }
+        // What Watch did, said above the bar and gone by itself: it never
+        // changes the page's height, so the screen still fits (R20). The
+        // lasting confirmation is the button ("Watching ✓").
+        .overlay(alignment: .bottom) {
+            if let watchNote {
+                watchNotice(watchNote)
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onTapGesture { withAnimation { self.watchNote = nil } }
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: watchNote)
+        .task(id: watchNote) {
+            guard watchNote != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { watchNote = nil }
         }
         // Revamp A3b: the way out to the broker; B4: Watch beside it, in
         // the same bar height.
@@ -226,11 +243,19 @@ struct ConsiderTradeView: View {
     private func watchNotice(_ note: WatchNote) -> some View {
         switch note {
         case .saved:
-            let line = session.plans.sending.line.map { " \($0)" } ?? ""
+            // The reminder terms live on the trade's page; here only what
+            // would be wrong to leave unsaid.
+            let line: String
+            switch session.plans.sending {
+            case .notSending, .unreadable: line = " " + (session.plans.sending.line ?? "")
+            default: line = ""
+            }
             return Notice(text: "Saved to Plans.\(line)", systemImage: "checkmark.circle.fill", tint: .brand)
+                .background(.bar, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 .accessibilityIdentifier("trade-watch-note")
         case .problem(let text):
             return Notice(text: text, systemImage: "exclamationmark.triangle.fill", tint: .caution)
+                .background(.bar, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 .accessibilityIdentifier("trade-watch-note")
         }
     }
