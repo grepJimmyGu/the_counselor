@@ -171,3 +171,34 @@ def test_a_rate_limit_stops_the_remaining_chunks() -> None:
     snap = run(quotes.snapshot(MEMBERS, 2))
     assert provider.calls == 1
     assert snap.quotes is None and not snap.current and not snap.pending
+
+
+def test_a_failed_fetch_is_not_retried_by_the_next_request() -> None:
+    # Production after #423: the path batch answered 404 for every chunk, no
+    # set was kept, and every request tried again: six failing calls each.
+    clock = Clock(SUN_NOON)
+    provider = Provider(FRI_CLOSE, fail=RuntimeError("404"))
+    quotes = MemberQuotes(fetch_chunk=provider, now=clock)
+    first = run(quotes.snapshot(MEMBERS, 2))
+    assert first.quotes is None and not first.pending and provider.calls == 3
+    for _ in range(5):
+        clock.now += timedelta(seconds=10)
+        snap = run(quotes.snapshot(MEMBERS, 2))
+        assert snap.quotes is None and not snap.current and not snap.pending
+    assert provider.calls == 3                       # nothing retried inside the cadence
+    clock.now += timedelta(minutes=30)               # the closed-market cadence has passed
+    run(quotes.snapshot(MEMBERS, 2))
+    assert provider.calls == 6
+
+
+def test_in_a_session_a_failed_fetch_waits_a_minute() -> None:
+    clock = Clock(MON_10AM)
+    provider = Provider(MON_10AM, fail=RuntimeError("404"))
+    quotes = MemberQuotes(fetch_chunk=provider, now=clock)
+    run(quotes.snapshot(MEMBERS, 2))
+    clock.now += timedelta(seconds=59)
+    run(quotes.snapshot(MEMBERS, 2))
+    assert provider.calls == 3
+    clock.now += timedelta(seconds=2)
+    run(quotes.snapshot(MEMBERS, 2))
+    assert provider.calls == 6
