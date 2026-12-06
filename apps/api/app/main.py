@@ -577,6 +577,22 @@ def _start_scheduler() -> None:
             max_instances=1,
             coalesce=True,
         )
+        # The trade monitor (revamp B2): every five minutes through the US
+        # session, New York time, reminders for watched and entered trades.
+        # Registered always; it returns before reading anything unless
+        # TRADE_MONITOR_ENABLED is set (default off). The job itself skips
+        # runs outside 9:30-16:30 ET. Sync wrapper around asyncio.run (trap
+        # #21); IntradayBarService holds no asyncio primitives (trap #22).
+        from app.jobs.trade_monitor_job import monitor_trades
+        scheduler.add_job(
+            monitor_trades, "cron",
+            day_of_week="mon-fri", hour="9-16", minute="*/5",
+            timezone="America/New_York",
+            id="trade_monitor",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=120,
+        )
         scheduler.start()
     except Exception as exc:
         logger.warning("APScheduler failed to start: %s", exc)

@@ -3421,6 +3421,27 @@
     "title": "FinancialDriver",
     "type": "object"
    },
+   "FiredReminder": {
+    "description": "One reminder that has gone out (B2). Both times are UTC.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "sent": {
+      "format": "date-time",
+      "title": "Sent",
+      "type": "string"
+     }
+    },
+    "required": [
+     "at",
+     "sent"
+    ],
+    "title": "FiredReminder",
+    "type": "object"
+   },
    "ForwardFinancials": {
     "description": "Section 5 \u2014 a FORWARD unit-economics sensitivity, never a point estimate or\na price target. Trailing revenue is flagged as (not) meaningful for pre-ramp\nnames. The drivers vary by company; the LLM reasons low/base/high grounded in\nthe supplied market cap, trailing revenue, and GAAP margin.",
     "properties": {
@@ -11183,7 +11204,7 @@
      },
      "fired": {
       "additionalProperties": {
-       "type": "string"
+       "$ref": "#/components/schemas/FiredReminder"
       },
       "default": {},
       "title": "Fired",
@@ -11224,6 +11245,14 @@
      "quantity": {
       "title": "Quantity",
       "type": "integer"
+     },
+     "reminders": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/TradeReminderNotice"
+      },
+      "title": "Reminders",
+      "type": "array"
      },
      "risk_percent": {
       "title": "Risk Percent",
@@ -11266,6 +11295,41 @@
      "updated_at"
     ],
     "title": "TradePlanView",
+    "type": "object"
+   },
+   "TradeReminderNotice": {
+    "description": "A reminder as the user received it in the app. `id` is the notice's,\nfor marking it read through the existing notices routes.",
+    "properties": {
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "read": {
+      "title": "Read",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "body",
+     "created_at",
+     "read"
+    ],
+    "title": "TradeReminderNotice",
     "type": "object"
    },
    "TradingBehaviorView": {
