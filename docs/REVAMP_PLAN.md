@@ -199,8 +199,10 @@ constant or one function, so it is cheap to change:
 
 - **Prefill.** Entry = the price now. Give-up = the nearest key level on the
   losing side between one and three average daily ranges away, else two
-  ranges. (The upper bound was added after A3: on a stock far from its levels
-  the first rule opened with a give-up price 18.5% away.) Target =
+  ranges. (The upper bound was added in A3b as a guard. The reviewer first
+  blamed this rule for an 18.5% give-up price seen on NVDA; the builder showed
+  those prices came from the old entry and exit card, carried in by the
+  temporary link that A4 removes.) Target =
   the nearest key level on the winning side at least twice the give-up
   distance, else twice that distance. Mirrored for a put. *This differs from
   the prototype, which put the entry at a key level above the price; see Q9.*
