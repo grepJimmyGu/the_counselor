@@ -313,3 +313,46 @@ def test_each_trade_carries_its_reminders_from_one_query_per_list(api, db: Sessi
     # Another user's trade reminders never show.
     api.as_user("b")
     assert api.client.get("/api/trades").json() == []
+
+
+# ── whether reminders are being sent (B4a) ──────────────────────────────────
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_reminder_status_says_what_the_monitor_is_doing(api, monkeypatch, on) -> None:
+    from types import SimpleNamespace
+
+    import app.core.config as config
+
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(trade_monitor_enabled=on))
+    r = api.client.get("/api/trades/reminders")
+    assert r.status_code == 200, r.text  # not read as a trade id
+    assert r.json() == {
+        "sending": on, "hours": "9:30 am–4:00 pm ET, weekdays", "opens": "09:30", "closes": "16:00",
+        "time_zone": "America/New_York", "delay_minutes": 15, "channels": ["in the app", "by email"],
+    }
+
+
+def test_the_reminder_status_is_built_from_the_monitors_own_hours(api, monkeypatch) -> None:
+    from datetime import time
+
+    from app.jobs import trade_monitor_job as monitor
+
+    monkeypatch.setattr(monitor, "SESSION_OPEN", time(10, 0))
+    monkeypatch.setattr(monitor, "SESSION_CLOSE", time(15, 45))
+    monkeypatch.setattr(monitor, "PRICE_DELAY_MINUTES", 20)
+    body = api.client.get("/api/trades/reminders").json()
+    assert (body["hours"], body["opens"], body["closes"], body["delay_minutes"]) == (
+        "10:00 am–3:45 pm ET, weekdays", "10:00", "15:45", 20)
+
+
+def test_a_trade_id_still_reaches_its_trade_beside_the_reminder_status(api) -> None:
+    tid = _create(api)["id"]
+    assert api.client.get(f"/api/trades/{tid}").json()["id"] == tid
+    assert api.client.get("/api/trades/not-a-trade").status_code == 404
+
+
+def test_the_reminder_status_needs_a_signed_in_user() -> None:
+    from fastapi.testclient import TestClient as _Client
+
+    assert _Client(app).get("/api/trades/reminders").status_code == 401

@@ -128,6 +128,22 @@ class TradeReminderNotice(BaseModel):
     read: bool
 
 
+class ReminderStatus(BaseModel):
+    """Whether trade reminders are being sent, and on what terms (B4a). The
+    app says only this; it never promises a reminder the server is not
+    sending. Built from the monitor's own settings and constants."""
+    # TRADE_MONITOR_ENABLED.
+    sending: bool
+    # "9:30 am–4:00 pm ET, weekdays": the session whose prices are read.
+    hours: str
+    opens: str        # "09:30", New York time
+    closes: str       # "16:00", New York time
+    time_zone: str    # "America/New_York"
+    # How far behind the prices are.
+    delay_minutes: int
+    channels: List[str]
+
+
 class TradePlanView(BaseModel):
     id: str
     symbol: str

@@ -8,6 +8,17 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp B4a: whether trade reminders are being sent
+
+`GET /api/trades/reminders` (signed in): `sending` (= `TRADE_MONITOR_ENABLED`),
+the hours, delay and channels. The hours and delay are built from the
+monitor's own constants (`SESSION_OPEN`, `SESSION_CLOSE`, new
+`PRICE_DELAY_MINUTES`, which the reminder email now reads too), so the app
+can never state hours the job doesn't keep. Declared before `/{trade_id}`.
+Reads one setting; writes nothing. The app (B4b) says only what this
+reports.
+---
+
 ## 2026-12-06 — Revamp B3: the weighted signals on the server, and R23
 
 `app/services/technical_read.py` ports the app's `TechnicalRead` and

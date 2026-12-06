@@ -96,9 +96,11 @@ def body(r: TradeReminder) -> str:
         else f"Your plan: {size}entering at ${r.entry:,.2f}"
     )
     plan += f", giving up at ${r.give_up:,.2f}, with a target of ${r.target:,.2f}."
+    # The monitor's own figure, so the email and the app state one delay.
+    from app.jobs.trade_monitor_job import PRICE_DELAY_MINUTES
     delay = (
         "Prices are as of that close." if r.key == SIGNALS_AGAINST and r.reached_at_et is None
-        else "Prices are about 15 minutes delayed."
+        else f"Prices are about {PRICE_DELAY_MINUTES} minutes delayed."
     )
     signals = ""
     if r.key == SIGNALS_AGAINST and r.against:

@@ -64,6 +64,9 @@ SESSION_CLOSE = time(16, 0)
 # Bars arrive about fifteen minutes late, so the last ones of the session
 # are read up to half an hour after the close.
 RUN_UNTIL = time(16, 30)
+# How far behind the prices the monitor reads are, as the reminders and the
+# app say it (GET /api/trades/reminders).
+PRICE_DELAY_MINUTES = 15
 # How far back one run looks: a crossing while the monitor was off or the
 # cap deferred a symbol is still found, up to this far back.
 LOOKBACK = timedelta(days=1)
