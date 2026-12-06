@@ -421,34 +421,98 @@ def test_1w_for_an_index_falls_back_to_five_minute_bars() -> None:
 # ── the backfill script ──────────────────────────────────────────────────────
 
 
-def test_the_backfill_dry_run_writes_nothing_and_a_write_skips_stored_dates(db: Session, monkeypatch) -> None:
+def _script():
     import importlib
-    import sys as _sys
     import os as _os
+    import sys as _sys
     _sys.path.insert(0, _os.path.join(_os.path.dirname(__file__), _os.pardir, "scripts"))
-    script = importlib.import_module("backfill_today_markets")
+    return importlib.import_module("backfill_today_markets")
 
-    class FMP:
-        calls = []
 
-        async def get_historical_eod(self, symbol, start, end):
-            FMP.calls.append((start, end))
-            # Overlapping chunks give the same day twice; it is kept once.
-            return [{"date": "2026-11-26", "open": 1, "high": 1, "low": 1, "close": 7100.0},
-                    {"date": "2026-11-30", "open": 1, "high": 1, "low": 1, "close": 7200.0}]
+def _rows(script, closes: Dict[date, float]):
+    return [script.Row(day=d, open=c, high=c + 1, low=c - 1, close=c, adjusted_close=c, volume=0)
+            for d, c in sorted(closes.items())]
 
-    import app.services.fmp_client as fmp_client
-    monkeypatch.setattr(fmp_client, "FMPClient", FMP)
-    bind = db.get_bind()
-    monkeypatch.setattr(script, "SessionLocal", sessionmaker(bind=bind, autoflush=False, future=True))
-    before = db.execute(select(func.count()).select_from(PriceBar).where(PriceBar.symbol == "^GSPC")).scalar()
 
-    # ^GSPC has Nov 30 stored already; Nov 26 (Thanksgiving, no row in the fixture) is new.
-    assert asyncio.run(script.backfill_index("^GSPC", write=False, years=11)) == 1
-    assert db.execute(select(func.count()).select_from(PriceBar).where(PriceBar.symbol == "^GSPC")).scalar() == before
-    assert len(FMP.calls) == 3  # 11 years asked for four at a time
-    assert asyncio.run(script.backfill_index("^GSPC", write=True, years=11)) == 1
+@pytest.fixture
+def script(db: Session, monkeypatch):
+    module = _script()
+    monkeypatch.setattr(module, "SessionLocal", sessionmaker(bind=db.get_bind(), autoflush=False, future=True))
+    return module
+
+
+def _gspc_count(db) -> int:
     db.expire_all()
-    added = db.execute(select(PriceBar).where(PriceBar.symbol == "^GSPC", PriceBar.trading_date == date(2026, 11, 26))).scalar_one()
+    return db.execute(select(func.count()).select_from(PriceBar).where(PriceBar.symbol == "^GSPC")).scalar()
+
+
+def test_the_dry_run_reports_and_writes_nothing_then_a_write_inserts_only_new_dates(script, db: Session) -> None:
+    # ^GSPC is stored Nov 2 – Dec 4 at 7,010 + 10 a session. The provider
+    # agrees on Nov 30 (7,200) and adds Thanksgiving's date, Nov 26 (7,100).
+    provider = _rows(script, {date(2026, 11, 26): 7100.0, date(2026, 11, 30): 7200.0})
+    fetchers = {"index": lambda s: _async(provider), "fund": None}
+    before = _gspc_count(db)
+
+    [dry] = asyncio.run(script.run(["^GSPC"], write=False, years=11, fetchers=fetchers))
+    assert (dry.returned, dry.first, dry.last, dry.stored, dry.to_insert) == (
+        2, date(2026, 11, 26), date(2026, 11, 30), before, 1)
+    assert dry.ok
+    assert dry.listed == ["overlap with stored rows: 1 dates, 0 differ; largest difference 0.0000 "
+                          "(0.0000%) on 2026-11-30 (stored 7200, provider 7200)"]
+    assert _gspc_count(db) == before
+
+    [wrote] = asyncio.run(script.run(["^GSPC"], write=True, years=11, fetchers=fetchers))
+    assert wrote.ok and _gspc_count(db) == before + 1
+    added = db.execute(select(PriceBar).where(PriceBar.symbol == "^GSPC",
+                                              PriceBar.trading_date == date(2026, 11, 26))).scalar_one()
     assert (added.close, added.adjusted_close, added.source) == (7100.0, 7100.0, "backfill_today_markets")
-    assert asyncio.run(script.backfill_index("^GSPC", write=True, years=11)) == 0
+    # Nov 30 was not touched.
+    kept = db.execute(select(PriceBar).where(PriceBar.symbol == "^GSPC",
+                                             PriceBar.trading_date == date(2026, 11, 30))).scalar_one()
+    assert kept.source == "test"
+    [again] = asyncio.run(script.run(["^GSPC"], write=True, years=11, fetchers=fetchers))
+    assert again.to_insert == 0 and _gspc_count(db) == before + 1
+
+
+async def _async(value):
+    return value
+
+
+def test_a_failed_check_is_reported_and_never_written(script, db: Session) -> None:
+    provider = _rows(script, {date(2026, 10, 1): 7000.0, date(2026, 10, 12): 7100.0})  # a 6-weekday gap
+    provider.append(script.Row(day=date(2026, 10, 12), open=1, high=1, low=2, close=3, adjusted_close=3, volume=0))
+    provider.append(script.Row(day=date(2026, 11, 30), open=1, high=7300, low=7250, close=7260,
+                               adjusted_close=7260, volume=0))  # stored 7,200: 0.83% apart
+    fetchers = {"index": lambda s: _async(sorted(provider, key=lambda r: r.day)), "fund": None}
+    before = _gspc_count(db)
+    [r] = asyncio.run(script.run(["^GSPC"], write=True, years=11, fetchers=fetchers))
+    assert not r.ok
+    assert r.failures == [
+        "1 duplicate date(s): 2026-10-12",
+        "gap of 6 weekdays between 2026-10-01 and 2026-10-12",
+        "gap of 34 weekdays between 2026-10-12 and 2026-11-30",
+        "high 1 below low 2 on 2026-10-12",
+        "1 stored close(s) differ from the provider by more than 0.1%",
+    ]
+    assert _gspc_count(db) == before
+
+
+def test_known_closures_and_big_moves(script) -> None:
+    sandy = _rows(script, {date(2012, 10, 26): 100.0, date(2012, 10, 31): 100.0})
+    r = script.Report(symbol="^GSPC", kind="index")
+    script.check(r, sandy, {})
+    assert r.ok
+    jump = _rows(script, {date(2018, 2, 2): 17.31, date(2018, 2, 5): 37.32})  # VIX, Feb 2018
+    r = script.Report(symbol="^VIX", kind="index")
+    script.check(r, jump, {})
+    assert r.ok and r.listed == ["move +115.6% on 2018-02-05 (17.31 -> 37.32)"]
+    split = _rows(script, {date(2024, 3, 6): 615.0, date(2024, 3, 7): 206.0})
+    split[1].split = 3.0
+    r = script.Report(symbol="SOXX", kind="fund")
+    script.check(r, split, {})
+    assert r.ok and r.listed == []
+
+
+def test_the_script_takes_only_its_own_symbols(script) -> None:
+    with pytest.raises(SystemExit):
+        script.main(["--symbols", "AAPL"])

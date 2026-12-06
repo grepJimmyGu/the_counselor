@@ -33,8 +33,9 @@ Found on the way: FMP answers 30-minute bars for index symbols with an error,
 so 1W was a 502 for all five indexes. 1W now merges 5-minute bars, and draws
 from daily closes, said so, when neither comes back.
 
-`scripts/backfill_today_markets.py` (dry run by default) loads the index and
-fund history the catalogue needs; Jimmy runs it. The daily refresh that keeps
+`scripts/backfill_today_markets.py` (dry run by default, quality checks that
+fail the run, insert-only writes) loads the index and fund history the
+catalogue needs; the planning session runs it, as Jimmy asked. The daily refresh that keeps
 them current is E1b.
 
 ---
