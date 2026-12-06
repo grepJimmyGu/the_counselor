@@ -8,6 +8,17 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E4: Market today's panel (iOS)
+
+Tapping a Market today card opens its panel under the row: the number, the
+change for the range shown and the dates both refer to; 1D to 10Y, with a
+range the stored history doesn't reach disabled and saying where it starts;
+a chart with a dashed line at the value the range is measured from; a slide
+reads a date, a hold then slide selects a range that can be zoomed from the
+points already loaded; and Top 3 / Bottom 3 exactly as the movers route
+answers, asked for when a range opens or a selection is released, never on
+its own. Series are kept for the session. Fund card names became
+"<what> · <ticker>".
 ## 2026-12-06 — Movers: stored-price queries off the event loop; the stocks section switched off
 
 The movers route ran its stored-price queries synchronously inside an async

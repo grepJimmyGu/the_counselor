@@ -13,8 +13,10 @@ index's name on a fund's price.
 The card and its chart are always the same instrument: `symbol` backs both.
 
 Search runs on the device over this list; the app keeps which entries are
-shown. `default_on` is the set a new user starts with (the four in the
-prototype Jimmy approved).
+shown. A fund's card name is short, "<what> · <ticker>" ("Semis · SOXQ"):
+with the price in dollars, the ticker says it is a fund (R27), and the full
+name and what it tracks are in the search and the panel. `default_on` is the
+set a new user starts with (the four in the prototype Jimmy approved).
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ class Entry:
     id: str
     symbol: str
     name: str           # in full, for search and the panel
-    short_name: str     # on the card
+    short_name: str     # on the card: a fund's is "<what> · <ticker>", at most 16 characters
     kind: str           # index | fund
     group: str          # broad | international | industry | sector | commodity | rates | volatility
     number_is: str      # what the number on the card is (R27)
@@ -82,60 +84,60 @@ CATALOGUE: List[Entry] = [
     _index("russell2000", "^RUT", "Russell 2000", "Russell 2000", members_note=NO_MEMBERS, default_on=True),
     _index("vix", "^VIX", "Cboe Volatility Index", "VIX", "volatility", members_note=NO_MEMBERS),
     # Broad, as funds (no index level is served for these).
-    _fund("QQQ", "Invesco QQQ Trust", "QQQ · Nasdaq-100 fund", "broad", "Nasdaq-100 Index"),
-    _fund("MDY", "SPDR S&P MidCap 400 ETF", "MDY · mid-cap fund", "broad", "S&P MidCap 400 Index"),
+    _fund("QQQ", "Invesco QQQ Trust", "Nasdaq-100 · QQQ", "broad", "Nasdaq-100 Index"),
+    _fund("MDY", "SPDR S&P MidCap 400 ETF", "Midcap · MDY", "broad", "S&P MidCap 400 Index"),
     # International.
-    _fund("EFA", "iShares MSCI EAFE ETF", "EFA · developed markets fund", "international", "MSCI EAFE Index"),
-    _fund("EEM", "iShares MSCI Emerging Markets ETF", "EEM · emerging markets fund", "international",
+    _fund("EFA", "iShares MSCI EAFE ETF", "EAFE · EFA", "international", "MSCI EAFE Index"),
+    _fund("EEM", "iShares MSCI Emerging Markets ETF", "Emerging · EEM", "international",
           "MSCI Emerging Markets Index"),
-    _fund("FXI", "iShares China Large-Cap ETF", "FXI · China large-cap fund", "international",
+    _fund("FXI", "iShares China Large-Cap ETF", "China · FXI", "international",
           "FTSE China 50 Index"),
     # Industries.
-    _fund("SOXQ", "Invesco PHLX Semiconductor ETF", "SOXQ · PHLX Semiconductor fund", "industry",
+    _fund("SOXQ", "Invesco PHLX Semiconductor ETF", "Semis · SOXQ", "industry",
           "PHLX Semiconductor Sector Index"),
-    _fund("SOXX", "iShares Semiconductor ETF", "SOXX · semiconductor fund", "industry",
+    _fund("SOXX", "iShares Semiconductor ETF", "Semis · SOXX", "industry",
           "NYSE Semiconductor Index (not the PHLX Semiconductor Index)"),
-    _fund("KBE", "SPDR S&P Bank ETF", "KBE · bank fund", "industry", "S&P Banks Select Industry Index"),
-    _fund("KRE", "SPDR S&P Regional Banking ETF", "KRE · regional bank fund", "industry",
+    _fund("KBE", "SPDR S&P Bank ETF", "Banks · KBE", "industry", "S&P Banks Select Industry Index"),
+    _fund("KRE", "SPDR S&P Regional Banking ETF", "Reg banks · KRE", "industry",
           "S&P Regional Banks Select Industry Index"),
-    _fund("XBI", "SPDR S&P Biotech ETF", "XBI · biotech fund", "industry",
+    _fund("XBI", "SPDR S&P Biotech ETF", "Biotech · XBI", "industry",
           "S&P Biotechnology Select Industry Index"),
-    _fund("XOP", "SPDR S&P Oil & Gas Exploration & Production ETF", "XOP · oil & gas producers fund",
+    _fund("XOP", "SPDR S&P Oil & Gas Exploration & Production ETF", "Oil E&P · XOP",
           "industry", "S&P Oil & Gas Exploration & Production Select Industry Index"),
-    _fund("IGV", "iShares Expanded Tech-Software Sector ETF", "IGV · software fund", "industry",
+    _fund("IGV", "iShares Expanded Tech-Software Sector ETF", "Software · IGV", "industry",
           "S&P North American Expanded Technology Software Index"),
     # The 11 sector funds Today's "Where money moved" uses.
-    _fund("XLK", "Technology Select Sector SPDR Fund", "XLK · technology fund", "sector",
+    _fund("XLK", "Technology Select Sector SPDR Fund", "Tech · XLK", "sector",
           "Technology Select Sector Index"),
-    _fund("XLC", "Communication Services Select Sector SPDR Fund", "XLC · communication fund", "sector",
+    _fund("XLC", "Communication Services Select Sector SPDR Fund", "Comms · XLC", "sector",
           "Communication Services Select Sector Index"),
-    _fund("XLY", "Consumer Discretionary Select Sector SPDR Fund", "XLY · consumer discretionary fund",
+    _fund("XLY", "Consumer Discretionary Select Sector SPDR Fund", "Discret · XLY",
           "sector", "Consumer Discretionary Select Sector Index"),
-    _fund("XLP", "Consumer Staples Select Sector SPDR Fund", "XLP · consumer staples fund", "sector",
+    _fund("XLP", "Consumer Staples Select Sector SPDR Fund", "Staples · XLP", "sector",
           "Consumer Staples Select Sector Index"),
-    _fund("XLV", "Health Care Select Sector SPDR Fund", "XLV · health care fund", "sector",
+    _fund("XLV", "Health Care Select Sector SPDR Fund", "Health · XLV", "sector",
           "Health Care Select Sector Index"),
-    _fund("XLF", "Financial Select Sector SPDR Fund", "XLF · financials fund", "sector",
+    _fund("XLF", "Financial Select Sector SPDR Fund", "Finance · XLF", "sector",
           "Financial Select Sector Index"),
-    _fund("XLI", "Industrial Select Sector SPDR Fund", "XLI · industrials fund", "sector",
+    _fund("XLI", "Industrial Select Sector SPDR Fund", "Indust. · XLI", "sector",
           "Industrial Select Sector Index"),
-    _fund("XLE", "Energy Select Sector SPDR Fund", "XLE · energy fund", "sector",
+    _fund("XLE", "Energy Select Sector SPDR Fund", "Energy · XLE", "sector",
           "Energy Select Sector Index"),
-    _fund("XLB", "Materials Select Sector SPDR Fund", "XLB · materials fund", "sector",
+    _fund("XLB", "Materials Select Sector SPDR Fund", "Materials · XLB", "sector",
           "Materials Select Sector Index"),
-    _fund("XLRE", "Real Estate Select Sector SPDR Fund", "XLRE · real estate fund", "sector",
+    _fund("XLRE", "Real Estate Select Sector SPDR Fund", "Realty · XLRE", "sector",
           "Real Estate Select Sector Index"),
-    _fund("XLU", "Utilities Select Sector SPDR Fund", "XLU · utilities fund", "sector",
+    _fund("XLU", "Utilities Select Sector SPDR Fund", "Utility · XLU", "sector",
           "Utilities Select Sector Index"),
     # Commodities, as funds: not spot prices, not futures.
-    _fund("GLD", "SPDR Gold Shares", "GLD · gold fund", "commodity", "the price of gold bullion"),
-    _fund("SLV", "iShares Silver Trust", "SLV · silver fund", "commodity", "the price of silver"),
-    _fund("USO", "United States Oil Fund", "USO · oil fund", "commodity",
+    _fund("GLD", "SPDR Gold Shares", "Gold · GLD", "commodity", "the price of gold bullion"),
+    _fund("SLV", "iShares Silver Trust", "Silver · SLV", "commodity", "the price of silver"),
+    _fund("USO", "United States Oil Fund", "Oil · USO", "commodity",
           "WTI crude oil, through futures contracts (not the spot price)"),
     # Rates and the dollar.
-    _fund("TLT", "iShares 20+ Year Treasury Bond ETF", "TLT · long Treasuries fund", "rates",
+    _fund("TLT", "iShares 20+ Year Treasury Bond ETF", "Bonds · TLT", "rates",
           "ICE U.S. Treasury 20+ Year Index"),
-    _fund("UUP", "Invesco DB US Dollar Index Bullish Fund", "UUP · US dollar fund", "rates",
+    _fund("UUP", "Invesco DB US Dollar Index Bullish Fund", "Dollar · UUP", "rates",
           "the US dollar against six major currencies, through futures"),
 ]
 

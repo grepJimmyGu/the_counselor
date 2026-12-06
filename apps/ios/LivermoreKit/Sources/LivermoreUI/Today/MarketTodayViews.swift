@@ -4,11 +4,18 @@ import SwiftUI
 // Revamp E3: Market today, the first row of Today. Short cards that scroll
 // sideways: the name, the number and the day's move. A card shows the last
 // number it had at once, with one time line under the row, and refreshes
-// behind (R36). Tapping a card opens its panel in E4.
+// behind (R36). Revamp E4: tapping a card opens its panel under the row;
+// tapping it again, or Close, shuts it.
 
 struct MarketTodaySection: View {
     @Environment(AppSession.self) private var session
     let edit: () -> Void
+    /// Opens a company page (a stock in the panel's Top 3 / Bottom 3).
+    let openStock: (String) -> Void
+    /// Opens a method card.
+    let note: (MethodNote) -> Void
+
+    @State private var openID: String?
 
     var body: some View {
         let store = session.marketToday
@@ -17,7 +24,13 @@ struct MarketTodaySection: View {
                 // The cards grow with the text size; the row's height follows them.
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(store.shown, id: \.id) { entry in
-                        MarketCard(entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol])
+                        Button {
+                            withAnimation(.snappy) { openID = openID == entry.id ? nil : entry.id }
+                        } label: {
+                            MarketCard(entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol],
+                                       selected: openID == entry.id)
+                        }
+                        .buttonStyle(.plain)
                     }
                     Button(action: edit) {
                         VStack(spacing: 4) {
@@ -38,6 +51,15 @@ struct MarketTodaySection: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("market-today")
+            if let id = openID, let entry = store.shown.first(where: { $0.id == id }) {
+                MarketPanelView(
+                    entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol],
+                    close: { withAnimation(.snappy) { openID = nil } }, open: openStock, note: note
+                )
+                .id(id)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+            }
         } header: {
             HStack {
                 Text("Market today")
@@ -59,6 +81,7 @@ struct MarketTodaySection: View {
 private struct MarketCard: View {
     let entry: MarketEntry
     let quote: LiveQuote?
+    var selected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -85,10 +108,11 @@ private struct MarketCard: View {
         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous)
-                .strokeBorder(Color.hairline.opacity(0.6), lineWidth: 0.5)
+                .strokeBorder(selected ? Color.brand : Color.hairline.opacity(0.6), lineWidth: selected ? 1.5 : 0.5)
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("market-card-\(entry.id)")
     }
 

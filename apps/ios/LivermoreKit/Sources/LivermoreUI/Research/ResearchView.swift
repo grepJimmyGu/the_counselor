@@ -133,7 +133,8 @@ struct ResearchView: View {
     @ViewBuilder
     private var home: some View {
         // Market today (revamp E3): first on the screen.
-        MarketTodaySection(edit: { todaySheet = .markets })
+        MarketTodaySection(edit: { todaySheet = .markets }, openStock: { path.append($0) },
+                           note: { todaySheet = .note($0) })
         // Ask (revamp D2).
         Section {
             AskBar(open: { path.append(AskRoute()) }, signIn: { todaySheet = .signIn })
