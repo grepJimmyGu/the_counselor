@@ -384,6 +384,13 @@ monitor is switched off), then the phone. The monitor is turned on by Jimmy
 with `TRADE_MONITOR_ENABLED`; until then a saved trade says reminders are not
 being sent yet.
 
+**Slice C as built (2026-12-06).** The app is two tabs, Today and Plans, with
+an Account button on both (#414). Today holds the tile block, prices you care
+about and where money moved, above Markets, the Watchlist and Recently viewed
+(#413). The Strategies, Agent and Actions tabs, the template gallery and both
+order tickets are unlinked, not deleted. PR #414 lists what a current user can
+no longer do in the app and where each is still possible.
+
 ### Slice C — Today
 
 | PR | Tag | What | Done when |

@@ -36,9 +36,9 @@ with IOS:Livermore, hand off work when needed."
 | Rows | Session | State |
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
-| B4b, C2 (iOS) | "IOS: Livermore" | **Merged**: #410, #413 |
+| B4b, C2, C3 (iOS) | "IOS: Livermore" | **Merged**: #410, #413, #414 |
 | B1, B2, B3, B4a, C1 (backend) | "IOS: Livermore" | **Merged**: #406, #407, #408, #409, #411, #412 |
-| C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building C3 (two tabs and the Account button), plan approved |
+| C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Writing the D1 plan (the chat grounded in news, backend) |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -74,6 +74,7 @@ sides is simpler.
 | 2026-12-06 | PR #413, C2 the Today screen (iOS) | Reviewed, on plan. **Not merged: two fixes asked for, both on the screenshot import.** Seen by the reviewer on an iPhone 17e (390 × 844) against production: a new, signed-out user sees the largest companies, dated and labelled as not theirs; the tile block stays about 199 pt at 3, 6 and 12 stocks; a tile opens its company; the eleven sector rows show the values the reviewer computed itself, and a row opens to its stocks with "20 of 70"; an empty "Prices you care about" is one line; Markets and Watchlist are unchanged below. Fix 1: a new user cannot reach the screenshot import. Fix 2: the import has not read a picture for anyone; the reviewer's attempt failed because the picker shows only real screenshots. A debug launch argument is to feed a picture through the same path, with the confirm list shown in the PR |
 | 2026-12-06 | PR #413, C2 after the two fixes | Fix commits read in full. Seen by the reviewer on an iPhone 17e with the builder's build of 0d591b9: fed the reviewer's own Stocks-like picture, the import read it on the device and listed AAPL, MSFT, NVDA (already on the list), A, BRK.B and JPM with names and live prices, ZZZZQ as not found, and never AM from "9:41 AM"; "Add 3" added them and the tile block showed the user's own ten. A new user now sees the import row. iOS tests (367), the simulator build and the backend checks passed. **Merged 2026-12-06 as acf76ef.** Not verified by anyone: the photo picker itself, which shows only real screenshots; it needs a real phone |
 | 2026-12-06 | C3 plan from IOS: Livermore (two tabs and the Account button, iOS) | Go-ahead; it is the row as planned. Two tabs, Today and Plans, and an Account button on both. Unreachable after it: the Strategies, Agent and Actions tabs, the template gallery, both order tickets. The screens are unlinked, not deleted, so it can be reversed. The backend is left alone. Decided by the plan's defaults: exits waiting on a decision leave the app (the website keeps them; the builder is to confirm where); saved option plans leave the app; nobody's agent is turned off for them, but while a user's agent is on, Account keeps one row to turn it off. Also asked: the broker screen keeps linking and holdings and drops order-only controls; launch stops loading what only the removed tabs needed; no remaining screen names a removed tab; the PR lists each thing a user can no longer do and where it can still be done |
+| 2026-12-06 | PR #414, C3 two tabs and the Account button | Reviewed, on plan. Source diff read in full: the tab bar is Today and Plans; Account opens as a sheet from a button on both; the broker screen loses its order-only row and wording; launch reads the trades, the reminder status and whether the agent is on, and no longer the notice inbox, exits or agent findings. The leftover "Test a strategy" link sits in a card nothing constructs. Seen by the reviewer on an iPhone 17e in sample-account mode: both tabs, the Plans badge, the Account button and sheet with "Portfolio agent is on". iOS tests (372), the simulator build and the backend checks passed. **Merged 2026-12-06 as dd087fb.** Slice C is complete. The PR lists what a current user can no longer do in the app and where each is still possible |
 
 ## Issues collected (not blocking)
 
@@ -117,6 +118,10 @@ sides is simpler.
 | 36 | C2 | Right after adding stocks from a screenshot, their tiles are grey with no move until the next refresh. Sent to C3 | 2026-12-06, seen in the simulator |
 | 37 | C2 | A user whose watchlist is still the starter list and who imports from a screenshot ends with the starters plus the imported stocks as "Your stocks", though they never chose the starters | 2026-12-06, seen in the simulator |
 | 38 | C2 | On the Mac, Apple's text recognition returns nothing for a one-letter ticker ("A"); on the iPhone simulator it reads it. A row with a price and no readable ticker is now listed as not read and named by its company line, never guessed | 2026-12-06, from the builder |
+| 39 | C3 | No longer possible anywhere, in the app or on the website: the Agent tab's findings, chat, settings and "Check now" (only turning the agent off remains, in Account); the notice inbox and mutes; saved option plans and the option builder; both order tickets; the broker screen's order controls | 2026-12-06, from the PR |
+| 40 | C3 | Still running on the backend with no screen in the app: exit emails for strategies saved from templates (they link to the website, where an exit can still be answered), and the agent's scheduled checks and emails for any user who leaves it on | 2026-12-06, plan Q5 and Q6 |
+| 41 | C3 | The Create-account footer says an account "reminds you about" watched trades, which the backend does not do while the monitor is off. Sent to D2 | 2026-12-06, from the diff |
+| 42 | C3 | Not seen by the reviewer, only in the builder's screenshots: signed out, turning the agent off, dark mode and the larger text size | 2026-12-06 |
 
 ## Stops
 
