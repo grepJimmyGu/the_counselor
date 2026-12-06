@@ -120,6 +120,8 @@ struct ConsiderTradeView: View {
                 withAnimation { proxy.scrollTo("clip", anchor: .top) }
             }
         }
+        // Revamp A3b: the way out to the broker. "Watch" joins it in B4.
+        .bottomBar { tradeNowButton }
         .screenBackground()
         .navigationTitle("Consider a trade")
         #if os(iOS)
@@ -135,6 +137,22 @@ struct ConsiderTradeView: View {
         .task(id: idea.instrument) { await loadOption() }
         .onChange(of: focus) { _, _ in typed = [:] }
         .sensoryFeedback(.selection, trigger: idea.instrument)
+    }
+
+    /// Disabled while the trade cannot be entered as it stands; the line
+    /// under the payoff says why.
+    private var tradeNowButton: some View {
+        let ticket = TradeTicket(idea: idea, symbol: symbol, priceNow: priceNow, account: accountValue, option: option)
+        return NavigationLink {
+            if let ticket {
+                TradeNowView(ticket: ticket, priceNow: priceNow, isLive: isLive)
+            }
+        } label: {
+            Label("Trade now", systemImage: "arrow.up.forward.app")
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(ticket == nil)
+        .accessibilityIdentifier("trade-now")
     }
 
     /// Changing what is bought starts the three prices again from the key
@@ -259,9 +277,11 @@ struct ConsiderTradeView: View {
             return "One contract costs \(Fmt.wholeMoney(cost)), more than your \(Fmt.wholeMoney(budget)) risk budget."
         }
         let ratio = String(format: "%.1f to 1", payoff.ratio)
+        if let odds, let rate = odds.odds {
+            return "\(ratio) · target first \(Fmt.wholePercent(rate)) of \(odds.settled) · needs \(Fmt.wholePercent(idea.breakEven))"
+        }
         let needs = Fmt.wholePercent(idea.breakEven)
-        guard let rate = odds?.odds else { return "\(ratio). Needs \(needs); no finished tries in this range." }
-        return "\(ratio). Target first on \(Fmt.wholePercent(rate)) of past tries; needs \(needs)."
+        return "\(ratio) · needs \(needs) · no try reached either price"
     }
 
     private func readingColor(_ reading: TradeReading) -> Color {
@@ -445,7 +465,7 @@ struct ConsiderTradeView: View {
         case .odds:
             guard let odds, let rate = odds.odds else {
                 return Tile(
-                    title: "Odds", headline: odds == nil ? "Not enough history" : "No finished tries",
+                    title: "Odds", headline: odds == nil ? "Not enough history" : "None reached a price",
                     detail: "Needs \(Fmt.wholePercent(idea.breakEven))", dot: .inkSecondary, fill: 0, fillColor: .inkSecondary, mark: idea.breakEven
                 )
             }
@@ -453,7 +473,7 @@ struct ConsiderTradeView: View {
             let color: Color = reading == .ahead ? .gain : reading == .behind ? .loss : .inkSecondary
             return Tile(
                 title: "Odds", headline: "\(Fmt.wholePercent(rate)) reached target",
-                detail: "Needs \(Fmt.wholePercent(idea.breakEven)) · \(odds.tried) days tried",
+                detail: "Needs \(Fmt.wholePercent(idea.breakEven)) · \(odds.ranOut) of \(odds.finished) ran out",
                 dot: color, fill: rate, fillColor: color, mark: idea.breakEven
             )
         case .duration:
@@ -550,10 +570,10 @@ struct ConsiderTradeView: View {
             return "Entry \(Fmt.price(idea.entry)) ÷ price now \(Fmt.price(priceNow)) − 1 = \(Fmt.percent(timing.gap, signed: true)). On the small bar, the left end is your give-up price, the right end your target, the black mark your entry, and the blue fill the price now."
         case .odds:
             guard let odds, let rate = odds.odds else {
-                return "No try in this range has reached either price or run out of time yet. Choose a longer range."
+                return "No try in this range has reached the target or the give-up price yet. Choose a longer range."
             }
             let risk = idea.riskPerShare, both = idea.riskPerShare + idea.rewardPerShare
-            return "This entry, give-up price and target were tried from each of \(odds.tried) trading days. \(odds.finished) of them have an outcome, and the target came first on \(odds.reachedTarget): \(Fmt.wholePercent(rate)). Break-even is the give-up distance ÷ both distances: \(Fmt.price(risk)) ÷ \(Fmt.price(both)) = \(Fmt.wholePercent(idea.breakEven)), the black mark on the small bar."
+            return "This entry, give-up price and target were tried from each of \(odds.tried) trading days. \(odds.settled) reached one price or the other, and the target came first on \(odds.reachedTarget): \(odds.reachedTarget) ÷ \(odds.settled) = \(Fmt.wholePercent(rate)). Separately, \(odds.ranOut) of the \(odds.finished) with an outcome ran out of time before either price. Break-even is the give-up distance ÷ both distances: \(Fmt.price(risk)) ÷ \(Fmt.price(both)) = \(Fmt.wholePercent(idea.breakEven)), the black mark on the small bar, and it is about the same tries: those that end at one price or the other."
         case .duration:
             guard let odds, let days = odds.medianDays else { return "No try in this range reached either price." }
             return "The middle of \(odds.settledDays.count) tries that reached the target or the give-up price took \(days) trading \(days == 1 ? "day" : "days") from entry. Tries that ran out of time after \(TradeIdea.timeLimit) days are not in it. The small bar runs from 0 to \(TradeIdea.timeLimit) days."
