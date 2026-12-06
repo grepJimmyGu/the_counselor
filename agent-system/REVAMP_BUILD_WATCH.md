@@ -262,6 +262,41 @@ source's 20.37, with six more dates under 0.9% apart.
 The script's usage note names the internal database address, which cannot be
 reached from a Mac; the Postgres service's public address was used.
 
+### E1b, PR #418 at c4c2d2a: merged as 48663d5 (2026-12-06)
+
+Jimmy was told before the merge (it extends the 17:40 New York daily job: 11
+more funds, and the Dow, Nasdaq Composite, Russell 2000 and VIX levels,
+insert-only, sessions only). 100 tests pass on my checkout. It also fixed the
+two R38 misses and made the backfill script drop weekend and non-session rows.
+
+After deploy: first calls 0.32 to 0.58 s (gld 1D had been 2.31 s); gld 10Y with
+ten at once 0.22 to 0.23 s (had been 0.61 s).
+
+**`^RUT` and `^VIX` loaded** from merged main: dry run read-only, written
+(2,765 rows each; `^RUT`'s Saturday row and `^VIX`'s 23 holiday rows skipped),
+second dry run 0 to insert. Read back through the route against the outside
+source: `^RUT` differs on 2024-07-01 and 07-02 (0.19%, 0.14%); `^VIX` on
+2026-02-06 (12.8%) and six dates under 0.9%. Recorded as known differences.
+The backfill is complete: 14 symbols, 54,608 rows; 31 of 33 catalogue entries
+offer every range (SOXQ and XLC are younger than ten years).
+
+### E2, PR #419 at 692a391: sent back, not merged
+
+31 tests pass on my checkout. Stored path, split arithmetic, 1D and ordering
+are right. Two defects on the live path, both reproduced with the PR's own
+function:
+
+1. A split not yet stored puts a false move in Bottom 3 (a 2-for-1 split with
+   a start close of 100 and a quote of 51 ranks first at −49.0%). Asked for a
+   guard: a member whose quote is more than 40% from its last stored close,
+   when that close is from before the quotes' session, is left out and
+   counted.
+2. One quote dated a session ahead of the others leaves "1 of 7 ranked" and
+   the refusal fires. Asked for the newest session to be the latest one at
+   least half the quotes share.
+
+Also needs a rebase onto main after #418.
+
 ## Stops
 
 None.

@@ -532,7 +532,7 @@ and Watchlist sections at the bottom go away.
 | Thing | State |
 |---|---|
 | Index levels, live | S&P 500 (`^GSPC`), Dow (`^DJI`), Nasdaq Composite (`^IXIC`), Russell 2000 (`^RUT`), VIX (`^VIX`) are served by `/api/live/quotes`. Nasdaq 100 (`^NDX`), `^SOX`, `^BKX`, `^NBI`, `^DJT` return nothing |
-| Index levels, daily history | **After the backfill of 2026-12-06:** `^GSPC`, `^DJI`, `^IXIC` each 2,765 rows from 2015-12-07. `^RUT` and `^VIX` still none (held for a script change). Before it: only `^GSPC`, from 2022-05-23 |
+| Index levels, daily history | **After the backfill of 2026-12-06:** `^GSPC`, `^DJI`, `^IXIC` each 2,765 rows from 2015-12-07. `^RUT` and `^VIX` the same after the script was fixed to skip a Saturday row and 23 holiday rows. Before it: only `^GSPC`, from 2022-05-23 |
 | Funds, daily history | SPY 6,815 rows from 1999-11-01, SOXX from 2001-07-13, GLD from 2004-11-18, USO from 2006-04-10, TLT from 2002-07-26: every range to 10Y is covered. Some series lag: QQQ, DIA, IWM end 2026-12-03, XLE 2026-12-02, IAU 2026-09-09 |
 | Intraday | `/api/data/intraday/{symbol}` serves `1d` (5-minute) for indexes and funds. `1w` (30-minute) works for funds and returns 502 for the index symbols |
 | Industry funds | SOXX, KBE, XBI, XOP are priced live. **After the backfill:** SOXQ, KBE, KRE, XBI, XOP, IGV, EFA, MDY have their full history and EEM is current. IBB, SMH are not in the catalogue |
