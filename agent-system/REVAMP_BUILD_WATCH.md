@@ -489,6 +489,22 @@ will not call the route.
 The preview answers remain the stored fallback (through Dec 2, unscreened):
 that is the decision waiting on Jimmy.
 
+### E4, PR #426 at cc60b23: ready, one fix asked before merge (2026-12-06)
+
+408 app tests and 75 backend tests pass on my checkout. On my simulator (the
+14:28 build): the S&P 500 panel shows 7,297.07 ▼1.47% from the previous close
+to "Dec 4, 4:45 PM" (New York), the dashed line at the previous close, and
+"Livermore isn't ranking this index's stocks yet." with no movers call; 10Y
+shows ▲232.90% from Dec 2, 2016, equal to the route and to my outside check;
+the method card states the basis and the arithmetic. The builder's
+screenshots show the disabled range with its reason, a fund panel, dark mode
+and large text.
+
+**Held for one thing (R29, R35):** on 10Y the read-out says "Oct 5 · 3,783.28
+· +72.60% since Dec 2". The value is the close on 2022-10-05 and the
+arithmetic is right, but neither date carries its year. Asked for the year
+wherever the range spans more than one calendar year.
+
 ## Stops
 
 None.
