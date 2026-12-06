@@ -15,78 +15,57 @@
 
 ---
 
-## Current state — 2026-12-03
+## Current state — 2026-12-06
 
-**`main` is at #398. No PRs are open** except the one carrying this file.
+**`main` is at #416. The iOS revamp is built.** All fifteen rows of
+[`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged between 2026-12-05
+and 2026-12-06 (#400 to #416). The only open PR is #399, which carries the
+plan and these records and waits for Jimmy to name it.
 
-**What happens next is the revamp: [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md).**
-Jimmy approved its current version on 2026-12-05. The iOS app becomes: a
-**Today** screen built on the user's own stocks, the company page's **Price
-tab** with signals weighted for short-term or long-term trading, and one
-**Consider a trade** screen where the user sets an entry, a give-up price and
-a target and sees the payoff, odds, duration and momentum. Livermore reminds;
-it never places an order. iOS first; the website waits. Nothing is built.
+**What the iOS app is now:** two tabs and an Account button.
 
-The first version of the plan (2026-12-03: named setups, a five-question
-screen) was rejected and is gone from the file. Do not build from it.
+- **Today:** an Ask bar; the user's stocks as tiles sized by how unusual the
+  last session's move was; prices the user cares about (from their saved
+  trades); where money moved by sector over five weeks; then Markets, the
+  Watchlist and Recently viewed. A new user sees the largest companies.
+- **A company page → Consider a trade:** entry, give-up price and target give
+  the payoff, odds, duration and momentum, sized from a linked broker's
+  account value. "Trade now" hands the order to the user's broker app;
+  "Watch" and "I placed it" save the trade. Livermore places no order.
+- **Plans:** every saved trade, with "Needs you" on top.
+- **Ask:** one question answered only from news and market data the server
+  gathered, naming what it used.
 
-### Since the last checkpoint (2026-11-20, #382)
+**Two things are built and switched off; only Jimmy turns them on:**
 
-| PR | What it did |
-|---|---|
-| #383, #384, #385 | CI from 22 minutes to about 3; the iOS API contract generated and checked in CI; merge rules rewritten |
-| #372 | The site stops running compute on every request. Jimmy reports Vercel deploying again as of 2026-11-30 |
-| #380 | Fresher live quotes: configurable cache age, optional real-time source (defaults unchanged) |
-| #371, #369 | Company page 500 on a long country name; PRD-26b docs |
-| #386, #387 | A refused order says why; an order typed in at the broker is read back from the linked account |
-| #388 | The Actions tab groups notices by source, reads in bulk, mutes per source |
-| #389, #390, #391 | Search finds a company from part of its name; 1D and 1W on the company chart, ending live |
-| #392, #393 | iOS entry/exit test "+" fix; web screen results pager fix |
-| #394, #395, #396 | Latest price everywhere: charts, signals and tests end at the price now; backtests over any period from three months; option plans built on an estimate of the price now |
-| #397, #398 | Adjusted closes kept on one basis; what that left open, in the backlog |
+| Setting | What it starts | Cost |
+|---|---|---|
+| `TRADE_MONITOR_ENABLED=true` | Reminders in the app and by email, every 5 minutes in regular hours: entry, give-up, target, and signals turning against a trade | Existing price and email providers |
+| `ASK_ENABLED=true` | Ask answers | One language-model call per question; read `LLM_MODEL` first |
+
+**Nobody has checked** (no session has an account): a signed-in save in
+production, a real linked-account value, a reminder with the monitor on, a
+real Ask answer, the photo picker for the screenshot import, a live market
+session.
+
+The full record (what was decided by default, the issues collected, what only
+Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
 
 ### Next
 
-- **Revamp, Slice A (Consider a trade)** can start now: A1 (iOS, Price tab
-  signals), A2 (backend, account value), A3 (iOS, the trade screen), A4 (iOS,
-  company-page entry points). Order, definitions of done and traps are in the
-  plan's sections 6 and 10. Then B (watch and plans), C (Today), D (chat and
-  trending).
-- **Open questions for Jimmy** are in the plan's section 9. None blocks a
-  slice. Trending on Reddit and X is parked in the backlog until a data source
-  is chosen.
-- **Decided 2026-12-05:** strategies saved from templates are retired from the
-  app for now; push notifications wait for the Apple Developer account.
-- **Sessions:** backend PRs land first; one building session for iOS. The
-  planning session owns the plan and does not implement.
-- **Superseded by the revamp, do not pick up:** options step 2 (placing through
-  the connected broker), the agent proposing plans, and anything that adds to
-  the template gallery or the Agent tab.
-- **Quant Engine track:** unchanged since 2026-09-10; its order is below.
-
-### Carried from 2026-11-20, not re-checked
-
-These were true then. No session has verified them since.
-
-- Not yet proven with a real account: the agent with a real model and its
-  scheduled scan; Google sign-in on the phone; saving an option plan on
-  production; any order through a connected brokerage.
-- Needs Jimmy: Railway LLM keys and `GOOGLE_IOS_CLIENT_ID`; `railway login` so
-  sessions can read logs; a production test account for verification.
-- Known slow path, proposed and not started: the first view of a company
-  nobody opened that week takes 3–8 s (competitor ranking rebuilt in the
-  request).
-
-### Two things about this machine that will mislead you
-
-- **The canonical root is stale.** `/Users/jimmygu/the_counselor` had `main`
-  17 PRs behind `origin/main` on 2026-11-20, with files older than that and
-  about 200 entries in `git status`. Branch from `origin/main` and read code
-  from your own worktree.
-- **The default `python3` is 3.9 with an unpinned FastAPI** (0.128, not the
-  0.115.12 in `requirements.txt`). Tests pass on it, but anything that depends
-  on the schema's exact shape does not match production. Use an environment
-  built from `requirements.txt` for that (`apps/ios/README.md` has the command).
+- **Jimmy tries it on his phone**, then decides the two switches.
+- **The website** follows only after he has seen the iOS version, with its own
+  plan. It still has strategies, positions, templates and exits; the app no
+  longer does.
+- **Follow-ups waiting for his word**, none started: delete the unlinked
+  screens (Strategies, Agent, Actions, the order tickets); a daily price
+  refresh over the whole large-company list; cleaning 33 dead tickers out of
+  that list; rate limits on the public routes; trending on Reddit and X
+  (parked until a data source is chosen); push notifications (waits for the
+  Apple Developer account).
+- **Roles:** the planning session reviewed and merged the build at Jimmy's
+  instruction of 2026-12-05. That covered the revamp rows only and ends with
+  them; any new PR merges only when Jimmy names it.
 
 ---
 

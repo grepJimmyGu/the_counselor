@@ -36,9 +36,8 @@ with IOS:Livermore, hand off work when needed."
 | Rows | Session | State |
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
-| B4b, C2, C3 (iOS) | "IOS: Livermore" | **Merged**: #410, #413, #414 |
-| B1, B2, B3, B4a, C1 (backend) | "IOS: Livermore" | **Merged**: #406, #407, #408, #409, #411, #412, #415 |
-| C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building D2 (the Ask screen), the last row, plan approved |
+| B4b, C2, C3, D2 (iOS) | "IOS: Livermore" | **Merged**: #410, #413, #414, #416 |
+| B1, B2, B3, B4a, C1, C1b, D1 (backend) | "IOS: Livermore" | **Merged**: #406, #407, #408, #409, #411, #412, #415 |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -78,6 +77,7 @@ sides is simpler.
 | 2026-12-06 | D1 plan from IOS: Livermore (the chat grounded in news and market data, backend) | Go-ahead. A new `POST /api/ask`: signed in, one question, no history, no tools. Retrieval is done in code and each item gets an id; the model must cite ids, and code rejects an answer that cites an unknown id, states a number not in the cited items, links anywhere, or recommends. Nothing about the user is sent to the model. No new table. **It can cost money per use**, so it ships off (`ASK_ENABLED`), with 20 questions per user per day and a global ceiling of 2,000 a day. The builder's estimate from published prices: about $0.0004 an answer on gpt-4o-mini (at most $1.60 on the worst day) or about $0.005 on gpt-5 (at most $20). Which model production runs is not known to any session. Decided: the model defaults to the one production already uses; an Ask question must not use up a website-chat turn; the global ceiling is a setting. Five changes: a status route so the app knows whether Ask is on and where a question is sent; the number check tested on the pass side too; a provider failure does not count against the user; the production writes listed; every reader of the chat tables checked |
 | 2026-12-06 | PR #415, D1 Ask on the backend | Reviewed, on plan, with the four decisions and five changes in. The route, the prompt, the checks, the quota filter and the gateway addition read line by line. Run by the reviewer on its own checkout at 81f1652: 57 tests pass; the defaults are off, no model name, 20 and 2,000, 600 tokens, 30 s; and ten answers of the reviewer's own went through the checks as intended (a true answer with a date and a rounded percentage passes; a remembered number, a number from an uncited item, advice, a prediction, a link and an unknown id are each rejected). backend-ci and the API-contract check passed. Jimmy was told the cost before the merge. **Merged 2026-12-06 as 0c97ded.** Production: the two routes are in the live API description (187 paths) and answer 401 signed out; health 200, ten at once all 200; market pulse still returns its LLM-written narrative. Ask is off, so it calls no model. Not checkable by any session: a real answer |
 | 2026-12-06 | D2 plan from IOS: Livermore (the Ask screen, iOS), the last row | Go-ahead. The Ask bar is Today's first row and reads the status route, so it says the truth before anything is typed: signed out, switched off, no model, questions left, or the time the cap resets. The screen shows the question, one paragraph, a picture drawn from the answer's data, and "What this used" with source and date; an answer opens its company. Every status has its own plain state; a withheld answer never shows its paragraph. The line saying where a question is sent is built from the server's own provider host. No history view. Decided: Ask is not added to the company page. Three small changes: the sample account answers a "buy" question descriptively, as the real route would, instead of rejecting it; the bar's count updates from every reply; the field stops at 500 characters |
+| 2026-12-06 | PR #416, D2 the Ask screen | Reviewed, on plan, with the three changes in. The store, the bar's wiring and the copy read. Seen by the reviewer on an iPhone 17e (390 × 844) in sample-account mode: the Ask bar reading "17 left today" above a tile block still 199 pt high; the Ask screen with the line saying where a question is sent and three starting questions; an answer with its paragraph, the closes drawn as a chart, "What this used" with each source and date and the drawn item marked; "Open NVDA" opening the company page. iOS tests (386), the simulator build and the backend checks passed. **Merged 2026-12-06 as e459f21.** All fifteen rows of the plan are on main. Not checkable by any session: a real answer |
 
 ## Issues collected (not blocking)
 
@@ -129,6 +129,51 @@ sides is simpler.
 | 44 | D1 | A model that works out its own figure from the prices ("down 6% over the week") is rejected, because that number is in no item. How often a real model does this is unknown until Ask is on; the `ask_check` log lines will show it | 2026-12-06, from the reviewer's own cases |
 | 45 | D1 | Questions and answers are kept in the chat tables with no clean-up, as chat rows are today | 2026-12-06, from the PR |
 | 46 | Backend | After each deploy the first read of market pulse is slow (15.6 s on 2026-12-06, then 0.27 s). A known cold start; tonight's merges each caused one | 2026-12-06, seen in production |
+| 47 | D2 | The line on the Ask screen says where the question is sent and that nothing is kept on the phone. It does not say that Livermore's server keeps the question and the answer | 2026-12-06, from the diff |
+| 48 | D2 | In the sample account the NVDA answer says "2.3 times a normal day" while Today's sample tile says 0.8×. Sample data only | 2026-12-06, seen in the simulator |
+| 49 | D2 | Seen only in the builder's screenshots: the market and sector answers, every status other than answered, the bar's other states, dark mode and the larger text size | 2026-12-06 |
+
+## Delivery, 2026-12-06
+
+All fifteen rows of the plan's section 6 are merged: #400 to #416, less #399
+(the plan itself, which waits for Jimmy to name it). No stop was called.
+
+**Defaults used in place of questions** (Jimmy asked not to be asked):
+
+- The trade screen opens with the entry at the price now; the odds look 60
+  trading days ahead.
+- Two of the three weighted signals leaning against a trade is the reminder
+  line; which three are weighted for short-term and long-term is the plan's.
+- A new user is one whose watchlist is still the untouched starter list; they
+  see the largest companies.
+- Ticker search sits at the top of Today.
+- Until C3, Plans sat on the Actions tab and Today on the Research tab.
+- No Ask bar until the chat existed; Ask is not on the company page.
+- One cap for everyone on Ask (20 a day) and on open trades (50); tiers are
+  undecided.
+- Money flow is one Chaikin value per week from the sector funds, under the
+  heading "Where money moved", with no dollar figure.
+- The backend was left alone for strategies saved from templates (their exit
+  emails) and for the agent's scheduled checks.
+- Exits waiting on a decision and saved option plans left the app; while a
+  user's agent is on, Account keeps one row to turn it off.
+- An Ask question does not use up a website-chat turn.
+
+**Only Jimmy can do or decide:**
+
+- Name PR #399 to merge the plan and these records.
+- Turn on reminders: `TRADE_MONITOR_ENABLED=true` on Railway, then redeploy.
+- Turn on Ask: `ASK_ENABLED=true`; first read `LLM_MODEL`, which sets the
+  cost, and set `ASK_MODEL` if a cheaper one is wanted.
+- Try it signed in on his phone: the first saved trade proves the
+  `trade_plans` table exists in production; the first linked-account read,
+  the first reminder, the first real answer and the photo picker can only be
+  seen there.
+- Whether to delete the unlinked screens once he has lived with two tabs.
+- Whether to run a daily price refresh over the whole large-company list
+  (issue 33), clean the 33 dead tickers out of it (issue 32), and rate-limit
+  the public routes (issue 30).
+- The website, which was to follow only after he has seen this.
 
 ## Stops
 

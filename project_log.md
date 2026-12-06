@@ -8,6 +8,38 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+
+## 2026-12-06 — The iOS revamp is built: fifteen rows, reviewed and merged by the planning session
+
+Between 2026-12-05 and 2026-12-06 every row of `docs/REVAMP_PLAN.md` §6 was
+built by the "IOS: Livermore" session and reviewed and merged by the planning
+session, which Jimmy made reviewer and merger of the revamp build on
+2026-12-05 ("you are the commander now"; "Yes, merge too"). PRs #400 to #416.
+
+How the review worked, for whoever does this next: the builder sent a plan
+for each row before code; the reviewer answered with decisions and changes;
+the PR came with evidence; the reviewer read the diff, ran the tests on its
+own checkout, recomputed numbers itself where there were numbers (the Price
+tab signals, the normal-day range, the weekly money flow, the server port of
+the signals), drove every screen on its own simulator, and merged when the
+tests and build passed. Small issues were collected, not blocked on; a merge
+was held only when a row's own done-when failed (the trade screen growing
+after a save; one decision saved as two trades; the screenshot import never
+having read a picture).
+
+What the reviewer got wrong, and the builder corrected: the cause of NVDA's
+wide starting prices; calling six delisted tickers "live" without checking a
+quote; counting the plan's rows as sixteen when there are fifteen; several
+timestamps in the team channel written ahead of the clock.
+
+Built and switched off, for Jimmy to turn on: the trade monitor
+(`TRADE_MONITOR_ENABLED`) and Ask (`ASK_ENABLED`). Not checked by anyone,
+because no session has an account: a signed-in save, a real account value, a
+reminder, a real answer, the photo picker. The record is
+`agent-system/REVAMP_BUILD_WATCH.md`.
+
+---
+
 ## 2026-12-06 — Revamp D2: the Ask screen (iOS)
 
 Today's first row is the Ask bar, which reads `/api/ask/status` and says what

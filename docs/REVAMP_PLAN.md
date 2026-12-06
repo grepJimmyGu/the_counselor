@@ -3,7 +3,13 @@
 **Status:** this version approved by Jimmy on 2026-12-05 ("this is the version
 I want to build"). It replaces the plan first opened on 2026-12-03, which was
 built around named setups and a five-question screen; Jimmy rejected that as
-convoluted. Nothing is built.
+convoluted.
+
+**Built 2026-12-05 to 2026-12-06:** all fifteen rows of §6 are on `main`
+(PRs #400 to #416). What was decided along the way, what only Jimmy can turn
+on, and what nobody could check are in
+[`agent-system/REVAMP_BUILD_WATCH.md`](../agent-system/REVAMP_BUILD_WATCH.md)
+under "Delivery".
 
 **Scope:** the iOS app. The website follows only after Jimmy has seen the iOS
 version, with its own plan. Backend work here is written to serve both.
