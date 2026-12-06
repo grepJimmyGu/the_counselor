@@ -113,6 +113,11 @@ For Slice E:
    runs the index-history backfill.)
 10. Only if he wants real industry index numbers rather than their funds:
     choose a paid data source.
+10b. Top and bottom stocks exist for the S&P 500 card only (asked
+    2026-12-06). For the Dow, the Nasdaq-100 fund, the Russell 2000 and the
+    industry funds he chooses a source for member lists: the fund issuers'
+    published holdings (free) or a paid provider plan (the provider's lists
+    return 402 today).
 
 Older, still on record in `docs/PROJECT_BACKLOG.md` §2 (not rechecked on
 2026-12-06):

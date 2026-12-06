@@ -478,7 +478,11 @@ and Watchlist sections at the bottom go away.
   stocks and says why.
 - **R32.** Inside 1D and 1W a selection changes the index read-out only; the
   stocks stay ranked for the whole day or week, and the label says so (stored
-  member prices are daily).
+  member prices are daily). **Amended while planning E2 (2026-12-06):** when a
+  range ends at the latest price, each member's end is its live quote, so the
+  stocks agree with the chart; 1D is the quote's own change on the day. A
+  member whose quote is not from the newest session is not ranked. A selection
+  that ends on a past date ranks from stored closes.
 - **R33.** Nothing here promises a reminder. A watched price is a row that
   shows distance, not an alert.
 - **R34.** The watchlist's functions survive the section's removal: add
@@ -535,7 +539,7 @@ and Watchlist sections at the bottom go away.
 | Commodities | Gold futures (`GCUSD`) and GLD are priced live; `GCUSD` has no stored daily history and trades outside stock hours. `CLUSD` returns nothing; USO is priced. `BTCUSD` trades around the clock, which the intraday code does not handle |
 | Reading daily prices | `GET /api/data/daily/{symbol}` is **not** read-only: it fetches, tops up and reconciles the symbol as a chart view does. Use `/api/data/status/{symbol}`, `/api/live/quotes` and `/api/data/intraday/{symbol}` for checks |
 | "× a normal day" | Missing for MDY, EFA, EEM, IBIT: not enough stored daily prices |
-| Member lists | S&P 500 (`SP500_TICKERS`, with 33 dead tickers) and Russell 3000 only. No Dow 30, Nasdaq 100, Russell 2000 or industry lists |
+| Member lists | S&P 500 (`SP500_TICKERS`, with 33 dead tickers) and Russell 3000 only. No Dow 30, Nasdaq 100, Russell 2000 or industry lists. The provider's own lists (`/sp500-constituent`, `/nasdaq-constituent`, `/dowjones-constituent`) return 402 on our plan (asked 2026-12-06) |
 | Member prices | Stored daily prices lag for most large stocks (issue 33): 264 of 410 read were two sessions behind |
 
 **Corrected on 2026-12-06 by the builder's own read.** The first version of
@@ -573,6 +577,12 @@ After writing: stored counts and date ranges read back through
 `/api/data/status`, the series route returns the same values, and a second
 run inserts nothing. It needs Jimmy to sign the Railway command-line tool in
 once (`railway login`); the planning session cannot sign in for him.
+
+**E2 as planned (2026-12-06).** Top 3 and Bottom 3 ship for the S&P 500 card
+only, on Livermore's large-company list, named as that. Every other card says
+why it has no stocks. More lists need a source Jimmy chooses: the fund
+issuers' published holdings (free, a dated snapshot refreshed by hand, and
+exactly right for a fund's own card) or a paid provider plan.
 
 **Only Jimmy can do.** Decide a paid data source if he wants industry index
 levels rather than their funds. Decide the daily price refresh (issue 33),
