@@ -8,6 +8,22 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E2c: the movers' member quotes, fetched gently
+
+Testing #421 in production showed the movers' live end rarely live: from a
+cold quote cache the 522 member quotes took longer than the route's 2 s, the
+shared cache expired every 30 s, and FMP's batch call asked one by one for
+every symbol it left out, so the ~38 members that no longer trade cost ~38
+single calls a refresh, into the rate limit. The members now have their own
+set (`member_quotes.py`): FMP's path batch only (six calls, none per symbol),
+one fetch at a time, refreshed at most once a minute in a session and every
+30 minutes when closed. A request is answered at once from a current set and
+refreshes behind; the first one after a deploy waits at most 2 s and says
+live prices are on their way. The fallback is screened on whatever market
+values are at hand.
+
+---
+
 ## 2026-12-06 — Revamp E2b: movers leave out members that are no longer large companies
 
 Ranking every member against an outside source matched E2's arithmetic, and
