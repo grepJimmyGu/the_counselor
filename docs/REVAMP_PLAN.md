@@ -437,7 +437,7 @@ reviews those and tells Jimmy before merging them. The job ships switched off.
 | Today's move against a normal day | **Built (C1, #411).** `GET /api/today/moves` for up to 50 symbols: the move, the 14-session average range on completed days, and the ratio, with the session the move belongs to |
 | Sector money flow | **Built (C1, #411).** `GET /api/today/sectors`: five weekly Chaikin Money Flow values per sector fund and the 5-day return; `GET /api/today/sectors/{etf}/stocks` orders a sector's stocks by how unusual today is |
 | Watchlist | Stored on the agent profile (`/api/agent/profile`). Removing the Agent tab must not remove it |
-| Chat | `/api/chat/conversations/{id}/messages`: signed-in, streamed, with tool calls. News at `/api/news/market` and `/api/sentiment/{symbol}/news`. Needs a language model configured |
+| Chat | `/api/chat/conversations/{id}/messages`: signed-in, streamed, with tool calls. News at `/api/news/market` and `/api/sentiment/{symbol}/news`. Needs a language model configured. **Ask built on the backend (D1, #415), switched off:** `POST /api/ask` answers one question from news and market data the server gathers, names what it used, and withholds an answer it cannot check; `GET /api/ask/status` says whether it is on. Each answer calls the language model, so it costs money; `ASK_ENABLED` is Jimmy's to turn on |
 | Trending on Reddit and X | Nothing. In the backlog |
 | Largest companies by market value | **Built (C1, #411).** `GET /api/today/largest`, each row with the date its market value was read. Values are from different days and 11 are missing, so the order is approximate |
 | Push notifications | None; waits for the Apple Developer account |
