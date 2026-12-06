@@ -8,6 +8,29 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp B3: the weighted signals on the server, and R23
+
+`app/services/technical_read.py` ports the app's `TechnicalRead` and
+`SignalHorizon` arithmetic line for line. Parity is enforced both ways by one
+shared fixture (`apps/ios/.../Fixtures/signal_parity.json`: production
+adjusted closes for NVDA, AAPL, MSFT, AMD, JPM and SPY). The app's test
+writes `signal_parity_expected.json`, and the backend's test must match it
+(identical to the last bit today). `TechnicalSignal` gained `number`, its
+unformatted value.
+
+The trade monitor now also reminds (R23, level "changed") when two of the
+three signals weighted for the trade's horizon lean against it. It fires
+once per turn: the baseline is what the user saw at the save, and it re-arms
+only on a completed close with fewer than two against. Daily closes come
+from `price_bars` with the app's six-year start, topped up through
+`ensure_last_close` and loaded once per symbol per session day. A symbol
+behind the market (SPY) is skipped. Today's newest 5-minute close is appended
+only when it is today's and the daily rows don't already have today.
+Entry, give-up and target titles now say "around 10:35 ET". Same switch;
+no schema change.
+
+---
+
 ## 2026-12-06 — Revamp B2: the trade monitor (off by default)
 
 `app/jobs/trade_monitor_job.py`, every five minutes 9:30–16:30 New York

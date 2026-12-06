@@ -50,7 +50,10 @@ let package = Package(
                 "LivermoreAPI",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
-            ]
+            ],
+            // Read from their path by the tests, and by the backend's
+            // tests: the signal parity files are shared, not bundled.
+            exclude: ["Fixtures"]
         ),
     ]
 )

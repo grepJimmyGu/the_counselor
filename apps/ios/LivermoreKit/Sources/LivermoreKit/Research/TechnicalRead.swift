@@ -10,6 +10,11 @@ public struct TechnicalSignal: Identifiable, Equatable, Sendable {
     public let reading: String
     /// The number behind it, formatted: "−23.5%", "below", "18%".
     public let value: String
+    /// The same number unformatted: a fraction for the averages, the moves,
+    /// the cross and the range position; a fraction of a point for the
+    /// market (0.031 is 3.1 points); 0–100 for the RSI. The server's port
+    /// (`apps/api/app/services/technical_read.py`) is checked against it.
+    public let number: Double
     public let lean: Lean
     /// The sum behind the value, with the real numbers:
     /// "$49.10 ÷ $46.40 − 1 = +5.8%".
@@ -160,7 +165,7 @@ public struct TechnicalRead: Equatable, Sendable {
             return .init(
                 id: id, title: "Price against the \(days)-day average",
                 reading: "The price is \(where_) its \(days)-day average.",
-                value: Self.signedPercent(gap), lean: lean,
+                value: Self.signedPercent(gap), number: gap, lean: lean,
                 arithmetic: "\(Self.money(price)) ÷ \(Self.money(average)) − 1 = \(Self.signedPercent(gap))",
                 scale: Self.scale(gap, fullScale: fullScale), method: .average(days: days)
             )
@@ -193,7 +198,7 @@ public struct TechnicalRead: Equatable, Sendable {
             let gap = ma50 / ma200 - 1
             signals.append(.init(
                 id: "cross", title: "50-day against 200-day",
-                reading: reading, value: Self.signedPercent(gap), lean: above ? .up : .down,
+                reading: reading, value: Self.signedPercent(gap), number: gap, lean: above ? .up : .down,
                 arithmetic: "50-day \(Self.money(ma50)) ÷ 200-day \(Self.money(ma200)) − 1 = \(Self.signedPercent(gap))",
                 scale: Self.scale(gap, fullScale: 0.10), method: .cross
             ))
@@ -206,7 +211,7 @@ public struct TechnicalRead: Equatable, Sendable {
             signals.append(.init(
                 id: "momentum", title: "Three-month momentum",
                 reading: "It is \(change >= 0 ? "up" : "down") \(Self.percent(abs(change))) over the last three months.",
-                value: Self.signedPercent(change), lean: lean,
+                value: Self.signedPercent(change), number: change, lean: lean,
                 arithmetic: "\(Self.money(price)) now ÷ \(Self.money(then)) \(Self.quarter) sessions ago − 1 = \(Self.signedPercent(change))",
                 scale: Self.scale(change, fullScale: 0.15), method: .move(sessions: Self.quarter)
             ))
@@ -224,7 +229,7 @@ public struct TechnicalRead: Equatable, Sendable {
                     reading: lean == .neutral
                         ? "It has moved in line with the S&P 500 over three months."
                         : "It has \(excess > 0 ? "beaten" : "lagged") the S&P 500 by \(String(format: "%.1f", abs(excess) * 100)) points over three months.",
-                    value: String(format: "%+.1f pts", excess * 100), lean: lean,
+                    value: String(format: "%+.1f pts", excess * 100), number: excess, lean: lean,
                     arithmetic: "\(Self.signedPercent(change)) for the stock − (\(Self.signedPercent(marketChange))) for the S&P 500 = \(String(format: "%+.1f", excess * 100)) points",
                     scale: Self.scale(excess, fullScale: 0.12), method: .relative
                 ))
@@ -237,7 +242,7 @@ public struct TechnicalRead: Equatable, Sendable {
             signals.append(.init(
                 id: "range", title: "52-week range",
                 reading: "It is \(place) of its range for the past year, \(Self.percent(abs(price / high52Week - 1))) below the high.",
-                value: "\(Int((position * 100).rounded()))%", lean: lean,
+                value: "\(Int((position * 100).rounded()))%", number: position, lean: lean,
                 arithmetic: "(\(Self.money(price)) − low \(Self.money(low52Week))) ÷ (high \(Self.money(high52Week)) − low \(Self.money(low52Week))) = \(Int((position * 100).rounded()))%",
                 scale: min(max(position, 0), 1), method: .range
             ))
@@ -265,7 +270,7 @@ public struct TechnicalRead: Equatable, Sendable {
             short.append(.init(
                 id: "move5", title: "Five-day move",
                 reading: "It is \(change >= 0 ? "up" : "down") \(Self.percent(abs(change))) over the last five sessions.",
-                value: Self.signedPercent(change), lean: lean,
+                value: Self.signedPercent(change), number: change, lean: lean,
                 arithmetic: "\(Self.money(price)) now ÷ \(Self.money(then)) five sessions ago − 1 = \(Self.signedPercent(change))",
                 scale: Self.scale(change, fullScale: 0.08), method: .move(sessions: Self.week)
             ))
@@ -289,7 +294,7 @@ public struct TechnicalRead: Equatable, Sendable {
             }
             short.append(.init(
                 id: "rsi", title: "How stretched · RSI", reading: reading,
-                value: String(format: "%.0f", rsi),
+                value: String(format: "%.0f", rsi), number: rsi,
                 lean: stretch == .overbought ? .up : stretch == .oversold ? .down : .neutral,
                 arithmetic: sum, scale: min(max(rsi / 100, 0), 1), method: .rsi
             ))

@@ -72,8 +72,10 @@ def switch(monkeypatch):
     state = SimpleNamespace(trade_monitor_enabled=True, trade_monitor_max_symbols=60)
     monkeypatch.setattr(job, "get_settings", lambda: state)
     job._last_checked.clear()
+    job.signals.clear_caches()
     yield state
     job._last_checked.clear()
+    job.signals.clear_caches()
 
 
 @pytest.fixture
@@ -106,8 +108,18 @@ def make_trade(db: Session, user, **kw) -> TradePlan:
     return row
 
 
-def run(db, bars, now=NOW_UTC) -> dict:
-    return asyncio.run(job.run_trade_monitor(db=db, bar_service=bars, now_utc=now))
+class NoTopUp:
+    """Stands in for PriceDataService: the daily top-up, recorded."""
+
+    def __init__(self) -> None:
+        self.calls: List[str] = []
+
+    async def ensure_last_close(self, db, symbol):
+        self.calls.append(symbol)
+
+
+def run(db, bars, now=NOW_UTC, prices=None) -> dict:
+    return asyncio.run(job.run_trade_monitor(db=db, bar_service=bars, prices=prices or NoTopUp(), now_utc=now))
 
 
 def notices(db: Session) -> List[NotificationBannerEntry]:
@@ -127,7 +139,7 @@ def test_a_crossed_entry_sends_one_notice_and_one_email_and_a_second_run_sends_n
     stats = run(db, bars)
     assert (stats["fired"], stats["emails"]) == (1, 1)
     [notice] = notices(db)
-    assert notice.title == "NVDA reached your entry, $140.00, at 10:35 ET on Dec 7"
+    assert notice.title == "NVDA reached your entry, $140.00, around 10:35 ET on Dec 7"
     assert (notice.source_kind, notice.level, notice.strategy_slug, notice.symbol) == ("trade", "act", trade.id, "NVDA")
     assert "Livermore has placed nothing." in notice.body
     [email] = emails.sent
@@ -237,8 +249,8 @@ def test_shares_give_up_on_a_low_and_reach_the_target_on_a_high(db: Session, mak
     db.refresh(trade)
     assert set(trade.fired) == {"give_up", "target"}
     titles = sorted(n.title for n in notices(db))
-    assert titles == ["NVDA reached your give-up price, $124.30, at 10:45 ET on Dec 7",
-                      "NVDA reached your target, $171.22, at 10:30 ET on Dec 7"]
+    assert titles == ["NVDA reached your give-up price, $124.30, around 10:45 ET on Dec 7",
+                      "NVDA reached your target, $171.22, around 10:30 ET on Dec 7"]
 
 
 def test_a_put_gives_up_on_a_high_and_reaches_the_target_on_a_low(db: Session, make_user, switch, emails) -> None:
@@ -343,7 +355,7 @@ def test_after_the_clock_change_a_crossing_is_reported_in_new_york_time(
     run(db, bars, now=datetime(2026, 3, 9, 14, 30, tzinfo=timezone.utc))
     db.refresh(trade)
     assert trade.fired["entry"]["at"] == "2026-03-09T13:50:00+00:00"
-    assert notices(db)[0].title.endswith("at 9:50 ET on Mar 9")
+    assert notices(db)[0].title.endswith("around 9:50 ET on Mar 9")
 
 
 # ── the cap ──────────────────────────────────────────────────────────────────
