@@ -1,0 +1,3 @@
+# project_log.md takes one dated entry per PR at the same place, so two
+# PRs always conflict there. Keep both sides when git merges or rebases.
+project_log.md merge=union

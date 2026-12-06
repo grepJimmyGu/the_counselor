@@ -443,7 +443,10 @@ def test_R27_every_card_says_what_its_number_is() -> None:
             assert e.kind == catalogue.FUND
             assert not e.symbol.startswith("^")
             assert e.number_is == f"{e.symbol} fund price, in dollars" and e.unit == "usd"
-            assert e.symbol in e.short_name and "fund" in e.short_name
+            # Changed in E4: a fund's card name is "<what> · <ticker>", short
+            # enough for one line on a card (the planning session, 2026-12-06).
+            # The ticker and the dollar price say it is a fund (R27).
+            assert e.short_name.endswith(f" · {e.symbol}") and len(e.short_name) <= 16
             assert e.tracks
 
 
