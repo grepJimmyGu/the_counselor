@@ -11,6 +11,22 @@ public struct TechnicalSignal: Identifiable, Equatable, Sendable {
     /// The number behind it, formatted: "−23.5%", "below", "18%".
     public let value: String
     public let lean: Lean
+    /// The sum behind the value, with the real numbers:
+    /// "$49.10 ÷ $46.40 − 1 = +5.8%".
+    public let arithmetic: String
+    /// Where the value sits on the signal's own scale, 0 (far down) to 1
+    /// (far up); 0.5 is the middle.
+    public let scale: Double
+    /// What the term means, how it is worked out, and where it comes from.
+    public let method: MethodNote
+
+    public var leanWord: String {
+        switch lean {
+        case .up: "Up"
+        case .down: "Down"
+        case .neutral: "Neutral"
+        }
+    }
 }
 
 /// Where a stock's price stands: its trend, how stretched it is, and where it
@@ -27,7 +43,14 @@ public struct TechnicalRead: Equatable, Sendable {
     public let asOf: Date
     public let price: Double
     /// Direction signals, in the order a reader would ask about them.
+    ///
+    /// These six set `trend` and the tally. The 20-day average, the five-day
+    /// move and the RSI are not among them: see `allSignals`.
     public let signals: [TechnicalSignal]
+    /// Every signal the Price tab can show: the six in `signals`, and the
+    /// 20-day average, the five-day move and the RSI. `weighing(_:)` picks
+    /// from these by horizon.
+    public let allSignals: [TechnicalSignal]
     public let trend: Trend
     public let stretch: Stretch
     /// 14-day relative strength index, 0–100.
@@ -96,6 +119,7 @@ public struct TechnicalRead: Equatable, Sendable {
 
     static let tradingDaysPerYear = 252
     static let quarter = 63
+    static let week = 5
 
     /// Needs at least 50 closes; signals that need more history are left out
     /// rather than estimated.
@@ -128,18 +152,21 @@ public struct TechnicalRead: Equatable, Sendable {
 
         var signals: [TechnicalSignal] = []
 
-        func againstAverage(_ id: String, _ title: String, _ name: String, _ average: Double?) {
-            guard let average, average > 0 else { return }
+        func againstAverage(_ id: String, _ days: Int, _ average: Double?, fullScale: Double) -> TechnicalSignal? {
+            guard let average, average > 0 else { return nil }
             let gap = price / average - 1
             let lean: TechnicalSignal.Lean = gap > 0.01 ? .up : gap < -0.01 ? .down : .neutral
             let where_ = lean == .neutral ? "right at" : "\(Self.percent(abs(gap))) \(gap > 0 ? "above" : "below")"
-            signals.append(.init(
-                id: id, title: title, reading: "The price is \(where_) its \(name) average.",
-                value: Self.signedPercent(gap), lean: lean
-            ))
+            return .init(
+                id: id, title: "Price against the \(days)-day average",
+                reading: "The price is \(where_) its \(days)-day average.",
+                value: Self.signedPercent(gap), lean: lean,
+                arithmetic: "\(Self.money(price)) ÷ \(Self.money(average)) − 1 = \(Self.signedPercent(gap))",
+                scale: Self.scale(gap, fullScale: fullScale), method: .average(days: days)
+            )
         }
-        againstAverage("trend200", "Long-term trend", "200-day", ma200)
-        againstAverage("trend50", "Medium-term trend", "50-day", ma50)
+        if let signal = againstAverage("trend200", 200, ma200, fullScale: 0.20) { signals.append(signal) }
+        if let signal = againstAverage("trend50", 50, ma50, fullScale: 0.10) { signals.append(signal) }
 
         if let ma50, let ma200 {
             let above = ma50 > ma200
@@ -163,9 +190,12 @@ public struct TechnicalRead: Equatable, Sendable {
             } else {
                 reading = "\(relation)."
             }
+            let gap = ma50 / ma200 - 1
             signals.append(.init(
                 id: "cross", title: "50-day against 200-day",
-                reading: reading, value: above ? "above" : "below", lean: above ? .up : .down
+                reading: reading, value: Self.signedPercent(gap), lean: above ? .up : .down,
+                arithmetic: "50-day \(Self.money(ma50)) ÷ 200-day \(Self.money(ma200)) − 1 = \(Self.signedPercent(gap))",
+                scale: Self.scale(gap, fullScale: 0.10), method: .cross
             ))
         }
 
@@ -176,7 +206,9 @@ public struct TechnicalRead: Equatable, Sendable {
             signals.append(.init(
                 id: "momentum", title: "Three-month momentum",
                 reading: "It is \(change >= 0 ? "up" : "down") \(Self.percent(abs(change))) over the last three months.",
-                value: Self.signedPercent(change), lean: lean
+                value: Self.signedPercent(change), lean: lean,
+                arithmetic: "\(Self.money(price)) now ÷ \(Self.money(then)) \(Self.quarter) sessions ago − 1 = \(Self.signedPercent(change))",
+                scale: Self.scale(change, fullScale: 0.15), method: .move(sessions: Self.quarter)
             ))
 
             // Against the S&P 500 over the same days.
@@ -184,14 +216,17 @@ public struct TechnicalRead: Equatable, Sendable {
             let market = benchmark.filter { $0.close > 0 }
             if let base = market.last(where: { $0.date <= start }), let now = market.last(where: { $0.date <= last.date }),
                now.date > base.date {
-                let excess = change - (now.close / base.close - 1)
+                let marketChange = now.close / base.close - 1
+                let excess = change - marketChange
                 let lean: TechnicalSignal.Lean = excess > 0.03 ? .up : excess < -0.03 ? .down : .neutral
                 signals.append(.init(
                     id: "relative", title: "Against the market",
                     reading: lean == .neutral
                         ? "It has moved in line with the S&P 500 over three months."
                         : "It has \(excess > 0 ? "beaten" : "lagged") the S&P 500 by \(String(format: "%.1f", abs(excess) * 100)) points over three months.",
-                    value: Self.signedPercent(excess), lean: lean
+                    value: String(format: "%+.1f pts", excess * 100), lean: lean,
+                    arithmetic: "\(Self.signedPercent(change)) for the stock − (\(Self.signedPercent(marketChange))) for the S&P 500 = \(String(format: "%+.1f", excess * 100)) points",
+                    scale: Self.scale(excess, fullScale: 0.12), method: .relative
                 ))
             }
         }
@@ -202,7 +237,9 @@ public struct TechnicalRead: Equatable, Sendable {
             signals.append(.init(
                 id: "range", title: "52-week range",
                 reading: "It is \(place) of its range for the past year, \(Self.percent(abs(price / high52Week - 1))) below the high.",
-                value: "\(Int((position * 100).rounded()))%", lean: lean
+                value: "\(Int((position * 100).rounded()))%", lean: lean,
+                arithmetic: "(\(Self.money(price)) − low \(Self.money(low52Week))) ÷ (high \(Self.money(high52Week)) − low \(Self.money(low52Week))) = \(Int((position * 100).rounded()))%",
+                scale: min(max(position, 0), 1), method: .range
             ))
         }
         self.signals = signals
@@ -211,9 +248,53 @@ public struct TechnicalRead: Equatable, Sendable {
         let needed = Int((Double(signals.count) / 2).rounded(.up))
         trend = signals.isEmpty ? .mixed : net >= needed ? .up : net <= -needed ? .down : .mixed
 
-        let rsi = Self.rsi(prices, period: 14)
+        let strength = Self.rsiAverages(prices, period: 14).last ?? nil
+        let rsi = strength.map(Self.rsi(gain:loss:))
         self.rsi = rsi
-        stretch = rsi.map { $0 < 30 ? .oversold : $0 > 70 ? .overbought : .normal } ?? .normal
+        let stretch: Stretch = rsi.map { $0 < 30 ? .oversold : $0 > 70 ? .overbought : .normal } ?? .normal
+        self.stretch = stretch
+
+        // The short-term three. They sit outside `signals`, so the tally and
+        // the trend above are what they were before these existed.
+        var short: [TechnicalSignal] = []
+        if let signal = againstAverage("trend20", 20, average(20, endingAt: lastIndex), fullScale: 0.06) { short.append(signal) }
+        if prices.count > Self.week {
+            let then = prices[lastIndex - Self.week]
+            let change = price / then - 1
+            let lean: TechnicalSignal.Lean = change > 0.02 ? .up : change < -0.02 ? .down : .neutral
+            short.append(.init(
+                id: "move5", title: "Five-day move",
+                reading: "It is \(change >= 0 ? "up" : "down") \(Self.percent(abs(change))) over the last five sessions.",
+                value: Self.signedPercent(change), lean: lean,
+                arithmetic: "\(Self.money(price)) now ÷ \(Self.money(then)) five sessions ago − 1 = \(Self.signedPercent(change))",
+                scale: Self.scale(change, fullScale: 0.08), method: .move(sessions: Self.week)
+            ))
+        }
+        if let rsi, let strength {
+            let reading: String
+            switch stretch {
+            case .oversold: reading = "Below 30: it has fallen fast enough to count as oversold."
+            case .overbought: reading = "Above 70: it has risen fast enough to count as overbought."
+            case .normal: reading = "Between 30 and 70: neither oversold nor overbought."
+            }
+            let sum: String
+            if strength.loss == 0 {
+                sum = strength.gain == 0
+                    ? "No change on any of the last 14 days, which is read as 50."
+                    : "No falling day in the average, which is read as 100."
+            } else {
+                let ratio = strength.gain / strength.loss
+                sum = "Average gain \(Self.money(strength.gain)) ÷ average loss \(Self.money(strength.loss)) = \(String(format: "%.2f", ratio)). "
+                    + "100 − 100 ÷ (1 + \(String(format: "%.2f", ratio))) = \(String(format: "%.0f", rsi))"
+            }
+            short.append(.init(
+                id: "rsi", title: "How stretched · RSI", reading: reading,
+                value: String(format: "%.0f", rsi),
+                lean: stretch == .overbought ? .up : stretch == .oversold ? .down : .neutral,
+                arithmetic: sum, scale: min(max(rsi / 100, 0), 1), method: .rsi
+            ))
+        }
+        allSignals = short + signals
 
         if prices.count > 20 {
             let recent = Array(prices.suffix(21))
@@ -228,7 +309,19 @@ public struct TechnicalRead: Equatable, Sendable {
 
     /// Wilder's relative strength index.
     static func rsi(_ prices: [Double], period: Int) -> Double? {
-        guard prices.count > period else { return nil }
+        (rsiAverages(prices, period: period).last ?? nil).map(rsi(gain:loss:))
+    }
+
+    static func rsi(gain: Double, loss: Double) -> Double {
+        if loss == 0 { return gain == 0 ? 50 : 100 }
+        return 100 - 100 / (1 + gain / loss)
+    }
+
+    /// Wilder's smoothed average gain and average loss for each day, nil
+    /// until `period` changes have been seen.
+    static func rsiAverages(_ prices: [Double], period: Int) -> [(gain: Double, loss: Double)?] {
+        guard prices.count > period else { return Array(repeating: nil, count: prices.count) }
+        var result: [(gain: Double, loss: Double)?] = Array(repeating: nil, count: period)
         var gain = 0.0, loss = 0.0
         for index in 1...period {
             let change = prices[index] - prices[index - 1]
@@ -236,15 +329,26 @@ public struct TechnicalRead: Equatable, Sendable {
         }
         gain /= Double(period)
         loss /= Double(period)
+        result.append((gain, loss))
         if prices.count > period + 1 {
             for index in (period + 1)..<prices.count {
                 let change = prices[index] - prices[index - 1]
                 gain = (gain * Double(period - 1) + max(change, 0)) / Double(period)
                 loss = (loss * Double(period - 1) + max(-change, 0)) / Double(period)
+                result.append((gain, loss))
             }
         }
-        if loss == 0 { return gain == 0 ? 50 : 100 }
-        return 100 - 100 / (1 + gain / loss)
+        return result
+    }
+
+    /// A signed fraction placed on a scale that runs from −fullScale (0) to
+    /// +fullScale (1).
+    private static func scale(_ value: Double, fullScale: Double) -> Double {
+        min(max(0.5 + value / fullScale / 2, 0), 1)
+    }
+
+    private static func money(_ value: Double) -> String {
+        String(format: "$%.2f", value)
     }
 
     private static func percent(_ fraction: Double) -> String {
