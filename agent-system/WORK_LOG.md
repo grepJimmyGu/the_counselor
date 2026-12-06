@@ -86,8 +86,9 @@ From the finished build:
    (which proves `trade_plans` exists in production), a real account value, a
    reminder, a real Ask answer, the photo picker.
 2. Reminders: `TRADE_MONITOR_ENABLED=true` on Railway, then redeploy.
-3. Ask: read `LLM_MODEL` on Railway (it sets the cost), then
-   `ASK_ENABLED=true`; `ASK_MODEL` if a cheaper model is wanted.
+3. Ask: `ASK_ENABLED=true` when he wants it on. `LLM_MODEL` on Railway is
+   gpt-4o-mini (read 2026-12-06), so about $0.0004 an answer and $1.60 on the
+   worst possible day.
 4. Name PR #399 (the plan and these records).
 5. Two wording fixes on Ask, his word needed before the builder touches them:
    the privacy line does not say the server keeps each question and answer;
@@ -102,8 +103,8 @@ From the finished build:
 For Slice E:
 
 8. (Settled 2026-12-06: the planning session merges the Slice E PRs.)
-9. Run `railway login` once, so the planning session can run the
-   index-history backfill (handed to it on 2026-12-06).
+9. (Done 2026-12-06: he signed the Railway tool in; the planning session
+   runs the index-history backfill.)
 10. Only if he wants real industry index numbers rather than their funds:
     choose a paid data source.
 
