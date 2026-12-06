@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp B4b: Watch, "I placed it", and Plans in the app
+
+The trade screen's bar gains Watch beside Trade now (same height); "Take it
+to your broker" gains "I placed it" (entered price and size, prefilled,
+editable). Plans sits at the top of the Actions tab: "Needs you" when a trade
+has an unread reminder, then every trade; one line with none. Each trade
+opens to its prices, its reminders as sent, and move / I placed it / close
+(watched: "other" only) / delete; opening it marks its reminders read. The
+Actions badge counts exits plus trades with unread reminders from launch. The
+app says only what `GET /api/trades/reminders` reports. Sizing reads
+"Reading your account value…" until the broker link loads, and an account in
+another currency gives no size and says why. No order request anywhere.
+---
+
 ## 2026-12-06 — Revamp B4a: whether trade reminders are being sent
 
 `GET /api/trades/reminders` (signed in): `sending` (= `TRADE_MONITOR_ENABLED`),

@@ -25,18 +25,24 @@ struct ActionsView: View {
             .navigationTitle("Actions")
             .navigationDestination(for: UnresolvedExit.self) { ExitDecisionView(exit: $0) }
             .navigationDestination(for: NoticeGroup.self) { NoticeSourceView(group: $0) }
+            .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
         }
         .task(id: session.isSignedIn) {
             guard session.isSignedIn else { return }
             async let inboxLoad: Void = inbox.refresh()
             async let linkLoad: Void = link.refresh()
-            _ = await (inboxLoad, linkLoad)
+            async let plansLoad: Void = session.plans.refresh()
+            _ = await (inboxLoad, linkLoad, plansLoad)
         }
     }
 
     private var list: some View {
         List {
             if session.isDemo { SampleDataNotice() }
+
+            // Revamp B4: Plans, above what was here. One quiet line with no
+            // trades, so the tab reads as before for someone who has none.
+            PlansSection()
 
             Section {
                 if inbox.exits.isEmpty {
@@ -85,6 +91,7 @@ struct ActionsView: View {
         .refreshable {
             await inbox.refresh()
             await link.refresh()
+            await session.plans.refresh()
         }
     }
 

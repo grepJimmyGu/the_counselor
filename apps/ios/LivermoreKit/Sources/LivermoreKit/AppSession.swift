@@ -112,6 +112,9 @@ public final class AppSession {
     /// The linked brokerage, as last read.
     public let brokerageLink: BrokerageLink
 
+    /// The user's trades: watched, entered, closed (revamp B4).
+    public let plans: TradePlans
+
     /// The portfolio agent: its settings and what it has found.
     public let agent: AgentStore
 
@@ -160,6 +163,7 @@ public final class AppSession {
         }
         self.inbox = ActionInbox(service: ActionService(client: client))
         self.brokerageLink = BrokerageLink(service: BrokerageService(client: client))
+        self.plans = TradePlans(service: TradeService(client: client), notices: ActionService(client: client))
         self.agent = AgentStore(service: AgentService(client: client))
         self.serverURL = serverURL
         if let saved = store.load() {
@@ -172,6 +176,7 @@ public final class AppSession {
         // is discovered, rather than leaving every screen to fail on its own.
         inbox.onSessionExpired = { [weak self] in self?.signOut() }
         brokerageLink.onSessionExpired = { [weak self] in self?.signOut() }
+        plans.onSessionExpired = { [weak self] in self?.signOut() }
         agent.onSessionExpired = { [weak self] in self?.signOut() }
     }
 
@@ -208,7 +213,7 @@ public final class AppSession {
     /// What a trade is sized against: the linked accounts' total, read when
     /// the brokerage link loads (revamp A2b). The sample account answers
     /// with a made-up account through the same call.
-    public var tradeSizing: TradeSizing { brokerageLink.tradeSizing }
+    public var tradeSizing: TradeSizing { isSignedIn ? brokerageLink.tradeSizing : .notLinked }
 
     public func signIn(email: String, password: String) async throws(SignInError) {
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -446,6 +451,20 @@ public final class AppSession {
         state = .signedIn(session)
     }
 
+    /// What is waiting on the user, for the Actions tab's badge: exits and
+    /// notices, and trades with unread reminders. Loaded at launch and at
+    /// sign-in, before the tab is ever opened (revamp B4).
+    public func refreshWaiting() async {
+        guard isSignedIn else { return }
+        async let inboxLoad: Void = inbox.refresh()
+        async let plansLoad: Void = plans.refresh()
+        _ = await (inboxLoad, plansLoad)
+    }
+
+    /// The Actions tab's badge: exits waiting on a decision, and trades with
+    /// a reminder the user has not read.
+    public var actionsBadge: Int { inbox.waitingCount + plans.waitingCount }
+
     public func signOut() {
         store.clear()
         tokens.set(nil)
@@ -453,6 +472,7 @@ public final class AppSession {
         biometricOffer = nil
         inbox.reset()
         brokerageLink.reset()
+        plans.reset()
         agent.reset()
         forgetRecentResearch()
         state = .signedOut

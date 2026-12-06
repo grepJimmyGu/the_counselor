@@ -22,9 +22,10 @@ struct ConsiderTradeView: View {
     /// The live price, or the last close when there is none.
     let priceNow: Double
     let isLive: Bool
-    /// What the trade is sized against (revamp A2b). With no total the
-    /// payoff is per share and no size is given.
-    let sizing: TradeSizing
+    /// What the trade is sized against (revamp A2b), read from the session
+    /// so the open screen updates when the broker link lands (B4). An
+    /// account in another currency gives no size and says why.
+    private var sizing: TradeSizing { session.tradeSizing.pricing(symbol) }
 
     private var accountValue: Double? { sizing.account?.total }
 
@@ -37,6 +38,13 @@ struct ConsiderTradeView: View {
     /// What the user is typing into a price box, until it is a number.
     @State private var typed: [Field: String] = [:]
     @FocusState private var focus: Field?
+    /// Said after Watch: saved, or why not (revamp B4).
+    @State private var watchNote: WatchNote?
+
+    enum WatchNote: Equatable {
+        case saved
+        case problem(String)
+    }
 
     enum Reference: String, CaseIterable, Identifiable {
         case timing, odds, duration, wind
@@ -52,7 +60,7 @@ struct ConsiderTradeView: View {
 
     init(
         symbol: String, closes: [DailyClose], benchmark: [DailyClose], levels: PriceLevels?,
-        priceNow: Double, isLive: Bool, sizing: TradeSizing, starting: TradeIdea? = nil
+        priceNow: Double, isLive: Bool, starting: TradeIdea? = nil
     ) {
         self.symbol = symbol
         self.closes = closes
@@ -60,7 +68,6 @@ struct ConsiderTradeView: View {
         self.levels = levels
         self.priceNow = priceNow
         self.isLive = isLive
-        self.sizing = sizing
         _idea = State(initialValue: starting ?? TradeIdea.starting(.shares, price: priceNow, levels: levels))
     }
 
@@ -123,8 +130,32 @@ struct ConsiderTradeView: View {
                 withAnimation { proxy.scrollTo("clip", anchor: .top) }
             }
         }
-        // Revamp A3b: the way out to the broker. "Watch" joins it in B4.
-        .bottomBar { tradeNowButton }
+        // What Watch did, said above the bar and gone by itself: it never
+        // changes the page's height, so the screen still fits (R20). The
+        // lasting confirmation is the button ("Watching ✓").
+        .overlay(alignment: .bottom) {
+            if let watchNote {
+                watchNotice(watchNote)
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onTapGesture { withAnimation { self.watchNote = nil } }
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: watchNote)
+        .task(id: watchNote) {
+            guard watchNote != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { watchNote = nil }
+        }
+        // Revamp A3b: the way out to the broker; B4: Watch beside it, in
+        // the same bar height.
+        .bottomBar {
+            HStack(spacing: 8) {
+                watchButton
+                tradeNowButton
+            }
+        }
         .screenBackground()
         .navigationTitle("Consider a trade")
         #if os(iOS)
@@ -138,8 +169,105 @@ struct ConsiderTradeView: View {
         }
         .sheet(item: $note) { MethodSheet(note: $0) }
         .task(id: idea.instrument) { await loadOption() }
+        .task { await loadAccountAndPlans() }
+        .onChange(of: draft) { _, _ in
+            // A changed price or instrument is a different trade.
+            if case .problem = watchNote { watchNote = nil }
+            if case .saved = watchNote, let draft, session.plans.saved(draft) == nil { watchNote = nil }
+        }
         .onChange(of: focus) { _, _ in typed = [:] }
         .sensoryFeedback(.selection, trigger: idea.instrument)
+    }
+
+    /// The trade as it would be kept: nil while it cannot be (the prices
+    /// are in the wrong order, or an option has no contract yet).
+    private var draft: TradeDraft? {
+        guard idea.isValid, !idea.instrument.isOption || option != nil else { return nil }
+        let quantity: Int?
+        switch payoff?.size {
+        case .shares(let count)?: quantity = count
+        case .contracts(let count)? where count > 0: quantity = count
+        default: quantity = nil
+        }
+        return TradeDraft(
+            symbol: symbol, instrument: idea.instrument, entry: idea.entry, giveUp: idea.giveUp, target: idea.target,
+            riskPercent: accountValue == nil ? nil : idea.riskPercent, quantity: quantity,
+            horizon: SignalHorizon(rawValue: horizonRaw) ?? .short, option: option, priceAtSave: priceNow
+        )
+    }
+
+    /// Watch: keep the trade, watching. Once kept it reads as what it is
+    /// now and opens it, until a price or the instrument changes; a second
+    /// tap while the first is out does nothing.
+    @ViewBuilder private var watchButton: some View {
+        if let draft, let saved = session.plans.saved(draft) {
+            NavigationLink {
+                TradeDetailView(tradeID: saved.id)
+            } label: {
+                Label(saved.stateTitle, systemImage: "checkmark")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("trade-watching")
+        } else {
+            let saving = draft.map { session.plans.isSaving($0) } ?? false
+            Button {
+                watch()
+            } label: {
+                if saving {
+                    ProgressView()
+                } else {
+                    Label("Watch", systemImage: "binoculars")
+                }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(draft == nil || saving)
+            .accessibilityIdentifier("trade-watch")
+        }
+    }
+
+    private func watch() {
+        guard let draft else { return }
+        guard session.isSignedIn else {
+            watchNote = .problem("Sign in from the Account tab to keep this trade.")
+            return
+        }
+        Task {
+            do throws(APIFailure) {
+                if try await session.plans.save(draft, as: .watching) != nil { watchNote = .saved }
+            } catch {
+                watchNote = .problem(error == .notSignedIn ? "Sign in from the Account tab to keep this trade." : error.message)
+            }
+        }
+    }
+
+    private func watchNotice(_ note: WatchNote) -> some View {
+        switch note {
+        case .saved:
+            // The reminder terms live on the trade's page; here only what
+            // would be wrong to leave unsaid.
+            let line: String
+            switch session.plans.sending {
+            case .notSending, .unreadable: line = " " + (session.plans.sending.line ?? "")
+            default: line = ""
+            }
+            return Notice(text: "Saved to Plans.\(line)", systemImage: "checkmark.circle.fill", tint: .brand)
+                .background(.bar, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                .accessibilityIdentifier("trade-watch-note")
+        case .problem(let text):
+            return Notice(text: text, systemImage: "exclamationmark.triangle.fill", tint: .caution)
+                .background(.bar, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                .accessibilityIdentifier("trade-watch-note")
+        }
+    }
+
+    /// The broker link (for the size) and the trades (for "already kept"
+    /// and what reminders are sent), when nothing has loaded them yet.
+    private func loadAccountAndPlans() async {
+        guard session.isSignedIn else { return }
+        if session.brokerageLink.loadedAt == nil, !session.brokerageLink.isLoading {
+            await session.brokerageLink.refresh()
+        }
+        if session.plans.loadedAt == nil { await session.plans.refresh() }
     }
 
     /// Disabled while the trade cannot be entered as it stands; the line
@@ -148,7 +276,7 @@ struct ConsiderTradeView: View {
         let ticket = TradeTicket(idea: idea, symbol: symbol, priceNow: priceNow, account: accountValue, option: option)
         return NavigationLink {
             if let ticket {
-                TradeNowView(ticket: ticket, priceNow: priceNow, isLive: isLive)
+                TradeNowView(ticket: ticket, priceNow: priceNow, isLive: isLive, draft: draft)
             }
         } label: {
             Label("Trade now", systemImage: "arrow.up.forward.app")
@@ -416,8 +544,11 @@ struct ConsiderTradeView: View {
     }
 
     private var unsizedReason: String? {
-        if case .unsized(let reason) = sizing { return reason }
-        return nil
+        switch sizing {
+        case .unsized(let reason): reason
+        case .loading: TradeSizing.loadingLine
+        default: nil
+        }
     }
 
     /// Whole units of the account's own currency.
