@@ -73,10 +73,13 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   data against an outside source; three known differences are recorded. E2
   (#420, top and bottom 3 stocks) is merged and its arithmetic matches an
   independent ranking of all 522 members; a guard against stale tickers (E2b,
-  #421) is merged. **Open defect:** from a cold quote cache the ranking falls
-  back to stale stored prices, and a burst of requests can exhaust the quote
-  provider's rate limit; E2c is asked for before E3. Do not hammer
-  `/api/today/markets/sp500/movers` in production until then. Then E3 and E4
+  #421) and E2c (#423) are merged. **Open, waiting on Jimmy:** neither quote
+  provider serves more than one quote per call on our plans (checked with the
+  key on 2026-12-06), so a live ranking of 522 stocks costs 522 calls per
+  refresh. The movers route answers from stored closes only (stale and
+  unscreened) until he chooses: a paid plan with bulk quotes, a daily price
+  job with the ranking as of the last close, or paced single calls. Do not
+  hammer `/api/today/markets/sp500/movers` in production. Then E3 and E4
   on the phone. Details in `REVAMP_BUILD_WATCH.md`.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own

@@ -373,6 +373,40 @@ largest companies although it has holdings; SPAXX, a cash fund, is treated as
 a stock; the keyboard stays on the search field after a stock is chosen;
 "-0.0%" in Where money moved.
 
+### E2c, PR #423 at af3e893: merged as db989b7 (2026-12-06); the real cause found after deploy
+
+99 tests pass on my checkout. The design (one set of member quotes, fetched
+with the provider's path batch only, one fetch at a time, served from the
+last set) is sound, but in production every request still answered from
+stored closes with "Latest prices couldn't be fetched".
+
+**Cause, checked against the provider with the key (read-only, nine calls):
+neither provider serves more than one quote per call on our plans.**
+
+| Request | Answer |
+|---|---|
+| FMP `/stable/quote/AAPL,MSFT,NVDA` (path batch), and with 100 symbols | 404 |
+| FMP `/stable/quote?symbol=AAPL,MSFT,NVDA` | 200, empty list |
+| FMP `/stable/batch-quote`, `/stable/batch-quote-short` | 402 |
+| FMP `/stable/quote?symbol=AAPL` | one row, with market value, previous close and time |
+| Alpha Vantage `REALTIME_BULK_QUOTES`, real-time and delayed | "key is not entitled", sample data discarded |
+
+So `FMPClient.get_quotes_batch`'s first phase has been failing for every
+chunk, and every quote in the app has arrived one symbol per call. 522 members
+is 522 calls per refresh. That explains the 20-second cold fetch and the rate
+limit earlier; the comments in `fmp_client.py` describing a working batch of
+100 are out of date.
+
+**State of the movers route now:** it always ranks from stored closes (through
+Dec 2, unscreened, so PARA and ANSS are in Bottom 3) and each request makes
+six failing provider calls. Nothing in the app calls it. Left as it is.
+
+**A decision for Jimmy**, put to him 2026-12-06: (1) pay for a provider plan
+with bulk quotes; (2) rank from daily closes kept current by a daily job
+(issue 33), so the ranking is as of the last close; (3) 522 single calls
+paced under a rate limit we do not know. The builder is told to build none of
+them yet. E3 and E4's chart do not depend on this.
+
 ## Stops
 
 None.

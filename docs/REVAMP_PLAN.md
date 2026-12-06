@@ -541,6 +541,7 @@ and Watchlist sections at the bottom go away.
 | "× a normal day" | Missing for MDY, EFA, EEM, IBIT: not enough stored daily prices |
 | Member lists | S&P 500 (`SP500_TICKERS`, with 33 dead tickers) and Russell 3000 only. No Dow 30, Nasdaq 100, Russell 2000 or industry lists. The provider's own lists (`/sp500-constituent`, `/nasdaq-constituent`, `/dowjones-constituent`) return 402 on our plan (asked 2026-12-06) |
 | Member prices | Stored daily prices lag for most large stocks (issue 33): 264 of 410 read were two sessions behind |
+| Bulk quotes | Not available on either plan (asked with the key, 2026-12-06): FMP's path batch is 404, its comma-separated query returns nothing, `/batch-quote` is 402; Alpha Vantage's bulk quotes say the key is not entitled. Every quote is one call per symbol |
 
 **Corrected on 2026-12-06 by the builder's own read.** The first version of
 this table said the funds had 4,257 rows from 2010; that was the planning
