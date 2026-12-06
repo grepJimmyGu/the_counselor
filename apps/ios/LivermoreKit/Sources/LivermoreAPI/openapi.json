@@ -5399,6 +5399,11 @@
        "price_basis_unsure": 0
       }
      },
+     "prices_pending": {
+      "default": false,
+      "title": "Prices Pending",
+      "type": "boolean"
+     },
      "quotes_as_of": {
       "format": "date-time",
       "title": "Quotes As Of",
