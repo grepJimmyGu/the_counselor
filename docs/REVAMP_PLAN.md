@@ -462,7 +462,11 @@ and Watchlist sections at the bottom go away.
   as the index, a fund's price as the fund, a futures price as futures.
 - **R28.** The change shown for a range is the last value in the range ÷ the
   first value − 1, on the same instrument as the card. For 1D the first value
-  is the previous close. The dashed line is that first value.
+  is the previous close. The dashed line is that first value. The last value
+  is the latest price when that is newer than the last stored close, marked
+  with its time, so the panel's number is the card's number; the stored points
+  are never altered, and a gap of more than one session between the last
+  stored close and the latest price is stated.
 - **R29.** A date read off the chart shows the stored value for that date, on
   a stated basis (actual close, or adjusted, said once in the method card).
   Dates are New York trading dates.
@@ -484,6 +488,7 @@ and Watchlist sections at the bottom go away.
 | PR | Tag | What | Done when |
 |---|---|---|---|
 | E1 | backend | The catalogue (id, name, kind, instrument, what its number is, whether it has members) and, per entry, the series for each range | Every catalogue entry is priced in production and its series for each offered range matches the stored daily or intraday prices; R27–R30 hold for three entries checked by hand |
+| E1b | backend | The daily job keeps the catalogue's index and fund series current (a new scheduled write, so its own PR, after Jimmy has run the backfill) | The day after it deploys, every catalogue series ends on the last completed session |
 | E2 | backend | Member lists with their source and date, and the top and bottom movers of an entry between two dates | For one index and two date pairs the six stocks and their moves match a hand calculation from stored prices; R31 holds |
 | E3 | iOS | Today's layout: Market today on top with short cards and the search sheet; Markets and Watchlist sections removed; followed stocks and watched prices in Prices you care about; Add on both sections | R27, R33, R34 pass; screenshots before and after, signed in and out, new user and returning user |
 | E4 | iOS | The panel: chart, ranges, read-out, select and zoom, Top 3 and Bottom 3 | R28–R32, R35 pass on the simulator against production |
@@ -510,13 +515,28 @@ and Watchlist sections at the bottom go away.
 |---|---|
 | Index levels, live | S&P 500 (`^GSPC`), Dow (`^DJI`), Nasdaq Composite (`^IXIC`), Russell 2000 (`^RUT`), VIX (`^VIX`) are served by `/api/live/quotes`. Nasdaq 100 (`^NDX`), `^SOX`, `^BKX`, `^NBI`, `^DJT` return nothing |
 | Index levels, daily history | Only `^GSPC` is stored, from 2022-05-23 (1,139 rows). `^DJI`, `^IXIC`, `^RUT`, `^VIX` have none |
-| Funds, daily history | SPY, SOXX, GLD, USO each have 4,257 rows from 2010, so every range to 10Y is covered |
-| Intraday | `/api/data/intraday/{symbol}` serves `1d` (5-minute) and `1w` (30-minute) |
-| Industry funds | SOXX, KBE, XBI, XOP are priced |
-| Commodities | Gold futures (`GCUSD`) and GLD are priced live; `GCUSD` has no stored daily history. `CLUSD` returns nothing; USO is priced. `BTCUSD` has daily history from 2010 |
+| Funds, daily history | SPY 6,815 rows from 1999-11-01, SOXX from 2001-07-13, GLD from 2004-11-18, USO from 2006-04-10, TLT from 2002-07-26: every range to 10Y is covered. Some series lag: QQQ, DIA, IWM end 2026-12-03, XLE 2026-12-02, IAU 2026-09-09 |
+| Intraday | `/api/data/intraday/{symbol}` serves `1d` (5-minute) for indexes and funds. `1w` (30-minute) works for funds and returns 502 for the index symbols |
+| Industry funds | SOXX, KBE, XBI, XOP are priced live. KBE, KRE, XBI, IBB, XOP, SMH, SOXQ, IGV have no stored daily rows |
+| Commodities | Gold futures (`GCUSD`) and GLD are priced live; `GCUSD` has no stored daily history and trades outside stock hours. `CLUSD` returns nothing; USO is priced. `BTCUSD` trades around the clock, which the intraday code does not handle |
+| Reading daily prices | `GET /api/data/daily/{symbol}` is **not** read-only: it fetches, tops up and reconciles the symbol as a chart view does. Use `/api/data/status/{symbol}`, `/api/live/quotes` and `/api/data/intraday/{symbol}` for checks |
 | "× a normal day" | Missing for MDY, EFA, EEM, IBIT: not enough stored daily prices |
 | Member lists | S&P 500 (`SP500_TICKERS`, with 33 dead tickers) and Russell 3000 only. No Dow 30, Nasdaq 100, Russell 2000 or industry lists |
 | Member prices | Stored daily prices lag for most large stocks (issue 33): 264 of 410 read were two sessions behind |
+
+**Corrected on 2026-12-06 by the builder's own read.** The first version of
+this table said the funds had 4,257 rows from 2010; that was the planning
+session's `start=2010-01-01` filter, not the stored depth. The planning session
+had also used `/api/data/daily` as if it were a read: at 18:13 and 18:24 UTC it
+caused SOXX, GLD and USO to be fetched and reconciled, 5,987 `BTCUSD` rows to
+be stored, and failed fetches to be logged for `^DJI`, `^IXIC`, `^RUT`, `^VIX`
+and `GCUSD`. Jimmy was told the same day.
+
+**Settled with the builder while planning E1 (2026-12-06).** Indexes are shown
+at their level; funds at the close as traded, adjusted for splits only,
+dividends not added back. Shown by default: S&P 500, Nasdaq Composite, Dow,
+Russell 2000. YTD starts at the last close of the previous year. A range the
+stored history does not reach returns no points and says where history starts.
 
 **Only Jimmy can do.** Run any backfill of index history (the builder prepares
 the script on the pattern of `apps/api/scripts/backfill_gspc.py`; until it has
