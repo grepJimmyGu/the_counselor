@@ -9,7 +9,12 @@ convoluted. Nothing is built.
 version, with its own plan. Backend work here is written to serve both.
 
 **How it is built:** backend PRs first, then one iOS building session, one
-small PR per item in §6. Jimmy merges by naming the PR.
+small PR per item in §6. On 2026-12-05 Jimmy made the planning session the
+build's reviewer and merger: it signs off and merges a revamp-build PR that
+checks out, collects small issues without blocking, and stops the build if it
+leaves this plan. The log is
+[`agent-system/REVAMP_BUILD_WATCH.md`](../agent-system/REVAMP_BUILD_WATCH.md).
+PRs outside the revamp are still merged only when Jimmy names them.
 
 **Prototype Jimmy approved:** <https://claude.ai/artifact/CXHPLCmLEfaJQxMokfz5W5>
 (private to his account). Its source is

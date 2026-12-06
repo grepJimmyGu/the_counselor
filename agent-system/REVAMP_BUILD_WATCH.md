@@ -11,8 +11,16 @@ build on 2026-12-05. The plan is [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md)
 > need to block. 3. stop the execution if the building derail from our
 > existing plan
 
-Merging is not covered by that as written; Jimmy merges by naming the PR
-unless he says otherwise.
+**Merging, also 2026-12-05.** Asked "Do you want my sign-off to include
+merging the PR once it checks out?", Jimmy answered: "Yes, merge too". So the
+reviewer merges revamp-build PRs (rows of the plan's section 6) without
+per-PR naming, as the standing merger CLAUDE.md allows him to appoint. It does
+not cover the reviewer's own docs PR (#399) or anything outside the revamp.
+
+A PR is merged only when: its diff matches its title and its row, with no
+unrelated files; CI is green, or a red check is shown to be unrelated; the
+row's "Done when" is met with evidence in the PR; and nothing in it leaves the
+plan. Squash merge, delete the branch, confirm it is on `main`.
 
 ## Who is building what
 
