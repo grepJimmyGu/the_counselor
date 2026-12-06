@@ -175,6 +175,35 @@ All fifteen rows of the plan's section 6 are merged: #400 to #416, less #399
   the public routes (issue 30).
 - The website, which was to follow only after he has seen this.
 
+## Slice E (Today, second pass), from 2026-12-06
+
+Jimmy approved Slice E on 2026-12-06, then handed the planning session the
+merges ("you can merge the Slice E PRs") and the backfill ("you take over
+backfill and merge as well, as long as you can confirm data quality and
+calculation accuracy"), and added loading speed as a rule (R36 to R38).
+
+### E1, PR #417 at 43b74cd: sent back, not merged
+
+Ran: the 29 new tests and 48 related existing tests pass on my checkout
+(Python 3.9); the app imports (210 routes); no 3.10-only syntax. Production:
+live quotes carry the trade time for index symbols; responses are compressed.
+
+**Held for one defect (R28, R30).** A stored series that has gone stale is
+measured and drawn as if current. With EEM's shape in production (stored
+through 2026-05-01, live quote from 12-04) the function returned 1M as
+"covered", first value the May 1 close, two points, +10.61%. Asked for: a
+range is covered only when its first value is within 5 sessions of the range's
+start and the stored series is at most 3 sessions behind the latest session;
+the same in the week fallback and in the catalogue's list of offered ranges;
+tests for each.
+
+Also asked, same push: bound the quote lookup so a slow provider cannot stall a
+chart; cache the catalogue's date spans; the backfill script's dry-run quality
+report.
+
+To check after deploy: whether a fund's quote after the close equals its
+stored close (if not, the panel and the card differ by cents).
+
 ## Stops
 
 None.
