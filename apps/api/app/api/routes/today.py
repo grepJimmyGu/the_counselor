@@ -500,8 +500,12 @@ class MoverView(BaseModel):
 class NotRankedView(BaseModel):
     no_start_close: int = 0
     no_end_close: int = 0
-    # The quote is missing or from an older session (a ticker that no longer trades).
+    # The quote is missing, or from a session other than the one most quotes
+    # share (a ticker that no longer trades, or an odd timestamp).
     no_current_price: int = 0
+    # The latest price is more than 40% from the last stored close, which is
+    # older than the quote: a split may not be stored yet.
+    price_basis_unsure: int = 0
 
 
 class MoversView(BaseModel):
@@ -584,8 +588,8 @@ async def market_movers(
         key = ("live_inputs", start)
         inputs = _movers_cache.peek(key)
         if inputs is None:
-            inputs = (movers_svc.closes_on(db, members, [start]), movers_svc.splits_after(db, members, start, None)) \
-                if start else ({}, {})
+            inputs = (movers_svc.closes_on(db, members, [start]), movers_svc.splits_after(db, members, start, None),
+                      movers_svc.last_stored(db, members)) if start else ({}, {}, {})
             _movers_cache.put(key, inputs)
         db.close()  # trap 13: no connection held while the quotes come
         try:

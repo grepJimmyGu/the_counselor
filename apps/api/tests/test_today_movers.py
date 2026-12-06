@@ -166,7 +166,7 @@ def test_a_past_range_ranks_stored_closes_on_one_basis(api) -> None:
     assert body["members_label"] == "Livermore's large-company list"
     assert body["members_as_of"] == "2026-05-20"
     assert (body["member_count"], body["ranked"]) == (10, 8)
-    assert body["not_ranked"] == {"no_start_close": 1, "no_end_close": 1, "no_current_price": 0}
+    assert body["not_ranked"] == {"no_start_close": 1, "no_end_close": 1, "no_current_price": 0, "price_basis_unsure": 0}
     assert (body["start"], body["end_requested"], body["end_used"], body["end_is_live"]) == (
         "2026-11-02", "2026-12-04", "2026-12-04", False)
     assert picks(body["top"]) == [("A", 0.1), ("B", 0.05), ("J", 0.03)]
@@ -207,7 +207,7 @@ def test_a_range_ending_now_ranks_each_members_live_quote(api) -> None:
     assert body["end_is_live"] is True
     assert body["end_used"] == "2026-12-07" and body["end_requested"] is None
     assert body["quotes_as_of"].startswith("2026-12-07T14:55")
-    assert (body["ranked"], body["not_ranked"]) == (9, {"no_start_close": 0, "no_end_close": 0, "no_current_price": 1})
+    assert (body["ranked"], body["not_ranked"]) == (9, {"no_start_close": 0, "no_end_close": 0, "no_current_price": 1, "price_basis_unsure": 0})
     assert picks(body["top"]) == [("H", 0.3), ("A", 0.21), ("J", 0.05)]
     assert picks(body["bottom"]) == [("F", -0.2), ("E", -0.06), ("D", -0.02)]
     assert body["top"][2]["start_close"] == 200.0 and body["top"][2]["end_close"] == 210.0
@@ -307,3 +307,69 @@ def test_a_repeated_stored_ranking_comes_from_the_cache(api, engine) -> None:
     movers(api, start=NOV2, end=DEC4)
     # Only the names of the six shown are read again.
     assert len(statements) == 1
+
+
+# ── the live path's two guards (review of 692a391) ───────────────────────────
+
+from app.services import today_movers_service as movers_svc  # noqa: E402
+
+SEVEN = ["P", "Q", "R", "S", "T", "U", "SPL"]
+DEC7 = date(2026, 12, 7)
+
+
+def at(session: date):
+    return datetime.combine(session, datetime.min.time()).replace(hour=20, tzinfo=timezone.utc)
+
+
+def seven(prices: Dict[str, float], sessions: Dict[str, date] = None):
+    sessions = sessions or {}
+    return {s: quote(p, 0.0, at(sessions.get(s, DEC4))) for s, p in prices.items()}
+
+
+START = {(s, NOV2): 100.0 for s in SEVEN}
+
+
+def test_an_unstored_split_is_left_out_not_ranked_as_a_fall() -> None:
+    # SPL split 2-for-1 after its last stored day (Dec 3, 102): no split row,
+    # its quote is 51. Before the guard: Bottom 3 opened with SPL −49%.
+    quotes = seven({"P": 110, "Q": 105, "R": 101, "S": 99, "T": 96, "U": 93, "SPL": 51})
+    last = {s: (DEC3, 100.0) for s in SEVEN}
+    last["SPL"] = (DEC3, 102.0)
+    r = movers_svc.live_ranking(SEVEN, NOV2, quotes, START, {}, last)
+    assert r.not_ranked.price_basis_unsure == 1 and r.ranked == 6
+    assert [m.symbol for m in r.bottom] == ["U", "T", "S"]
+    assert r.warnings == ["1 member left out: its latest price is more than 40% from the last stored close, "
+                          "so a split may not be stored yet."]
+
+
+def test_a_real_30_percent_move_after_a_one_session_lag_is_still_ranked() -> None:
+    quotes = seven({"P": 130, "Q": 105, "R": 101, "S": 99, "T": 96, "U": 93, "SPL": 100})
+    last = {s: (DEC3, 100.0) for s in SEVEN}
+    r = movers_svc.live_ranking(SEVEN, NOV2, quotes, START, {}, last)
+    assert r.not_ranked.price_basis_unsure == 0
+    assert (r.top[0].symbol, round(r.top[0].change_pct, 6)) == ("P", 0.3)
+
+
+def test_a_member_whose_stored_prices_are_current_is_never_guarded() -> None:
+    # Its last stored day is the quotes' session: any split is already stored.
+    quotes = seven({"P": 110, "Q": 105, "R": 101, "S": 99, "T": 96, "U": 93, "SPL": 51})
+    last = {s: (DEC4, 100.0) for s in SEVEN}
+    r = movers_svc.live_ranking(SEVEN, NOV2, quotes, START, {}, last)
+    assert r.not_ranked.price_basis_unsure == 0
+    assert (r.bottom[0].symbol, round(r.bottom[0].change_pct, 6)) == ("SPL", -0.49)
+
+
+def test_one_quote_dated_ahead_does_not_blank_the_panel() -> None:
+    # Six quotes from Dec 4, one from Dec 7. Before: "ranked 1 of 7".
+    quotes = seven({"P": 110, "Q": 105, "R": 101, "S": 99, "T": 96, "U": 93, "SPL": 120}, {"SPL": DEC7})
+    r = movers_svc.live_ranking(SEVEN, NOV2, quotes, START, {}, {})
+    assert r.end_used == DEC4 and r.ranked == 6 and r.reason is None
+    assert r.not_ranked.no_current_price == 1
+    assert [m.symbol for m in r.top] == ["P", "Q", "R"]
+
+
+def test_the_newest_session_half_the_quotes_share_wins() -> None:
+    assert movers_svc.newest_session([DEC4, DEC4, DEC7, DEC7]) == DEC7
+    assert movers_svc.newest_session([DEC4, DEC4, DEC4, DEC7]) == DEC4
+    assert movers_svc.newest_session([None, DEC3]) == DEC3
+    assert movers_svc.newest_session([]) is None

@@ -38,7 +38,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.models.price_bar import PriceBar
@@ -51,6 +51,9 @@ END_SHARE = 0.90            # of members with a stored close, for end_used
 MAX_END_LAG = 3             # sessions end_used may fall short of end
 MIN_RANKED_SHARE = 0.5      # of members ranked, or no stocks
 END_LOOKBACK_DAYS = 14      # calendar days searched back for end_used
+# A live price this far from the member's last stored close, when that close
+# is older than the quote, may be a split not stored yet (E1's JUMP_GUARD).
+SPLIT_GUARD = 0.40
 
 BASIS_TEXT = "Price change as traded, adjusted for splits. Dividends are not included."
 LIST_LABEL = "Livermore's large-company list"
@@ -72,6 +75,7 @@ class NotRanked:
     no_start_close: int = 0
     no_end_close: int = 0
     no_current_price: int = 0
+    price_basis_unsure: int = 0
 
 
 @dataclass
@@ -137,6 +141,17 @@ def splits_after(db: Session, members: Sequence[str], start: date, through: Opti
     for symbol, split in db.execute(query).all():
         out[symbol] = out.get(symbol, 1.0) * float(split)
     return out
+
+
+def last_stored(db: Session, members: Sequence[str]) -> Dict[str, Tuple[date, float]]:
+    """Each member's last stored day and close: one grouped query."""
+    newest = (select(PriceBar.symbol.label("symbol"), func.max(PriceBar.trading_date).label("day"))
+              .where(PriceBar.symbol.in_(list(members))).group_by(PriceBar.symbol).subquery())
+    rows = db.execute(
+        select(PriceBar.symbol, PriceBar.trading_date, PriceBar.close)
+        .join(newest, and_(PriceBar.symbol == newest.c.symbol, PriceBar.trading_date == newest.c.day))
+    ).all()
+    return {r[0]: (r[1], float(r[2])) for r in rows}
 
 
 def names(db: Session, symbols: Iterable[str]) -> Dict[str, Optional[str]]:
@@ -209,18 +224,46 @@ def quote_session(quote) -> Optional[date]:
     return datetime.fromtimestamp(float(at), tz=timezone.utc).astimezone(ET).date()
 
 
+def newest_session(sessions: Iterable[Optional[date]]) -> Optional[date]:
+    """The latest session that at least half the priced quotes share. One
+    quote dated ahead of the rest (an odd timestamp, the first minute after
+    the open) doesn't make every other member look stale."""
+    counts: Dict[date, int] = {}
+    total = 0
+    for d in sessions:
+        if d is not None:
+            counts[d] = counts.get(d, 0) + 1
+            total += 1
+    if not counts:
+        return None
+    shared = [d for d, n in counts.items() if n * 2 >= total]
+    return max(shared) if shared else max(counts, key=lambda d: (counts[d], d))
+
+
 def live_ranking(
     members: Sequence[str], start: Optional[date], quotes: Dict[str, object],
     closes: Dict[Tuple[str, date], float], splits: Dict[str, float],
+    stored_last: Optional[Dict[str, Tuple[date, float]]] = None,
 ) -> Ranking:
     """End on each member's live quote. `start` None: the quote's own change
-    on the day (1D)."""
+    on the day (1D), which needs no split guard: the provider's previous
+    close already carries a split.
+
+    A quote from a session other than the shared newest one counts as no
+    current price, older (a ticker that stopped trading) or newer (ranked
+    against the others it would mix two sessions).
+
+    With a `start`, a member whose last stored close is older than the
+    quote and more than 40% from it is not ranked (price_basis_unsure): a
+    split after its last stored day isn't recorded yet, and its change would
+    read as the split ratio."""
     r = Ranking(member_count=len(members), start=start, end_is_live=True)
     sessions = {s: quote_session(q) for s, q in quotes.items() if getattr(q, "price", None)}
-    newest = max((d for d in sessions.values() if d is not None), default=None)
+    newest = newest_session(sessions.values())
     r.end_used = newest
     times = [float(q.as_of) for s, q in quotes.items() if sessions.get(s) == newest and getattr(q, "as_of", None)]
     r.quotes_as_of = datetime.fromtimestamp(max(times), tz=timezone.utc) if times else None
+    stored_last = stored_last or {}
     movers: List[Mover] = []
     for s in members:
         q = quotes.get(s)
@@ -240,7 +283,17 @@ def live_ranking(
         if first is None or first <= 0:
             r.not_ranked.no_start_close += 1
             continue
+        last = stored_last.get(s)
+        if last is not None and last[0] < newest and last[1] > 0 and abs(price / last[1] - 1) > SPLIT_GUARD:
+            r.not_ranked.price_basis_unsure += 1
+            continue
         adjusted_first = first / splits.get(s, 1.0)
         movers.append(Mover(symbol=s, name=None, start_close=adjusted_first, end_close=price,
                             change_pct=price / adjusted_first - 1))
+    if r.not_ranked.price_basis_unsure:
+        n = r.not_ranked.price_basis_unsure
+        r.warnings.append(
+            f"{n} member{'s' if n > 1 else ''} left out: {'their' if n > 1 else 'its'} latest price is more "
+            "than 40% from the last stored close, so a split may not be stored yet."
+        )
     return _finish(r, movers)

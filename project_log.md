@@ -22,6 +22,9 @@ change. A past `end` ranks stored closes through the latest day 90% of
 members have; too stale or too few ranked shows no stocks, with the reason.
 Four grouped queries whatever the member count; the quote lookup waits at
 most 2 s, then ranks stored closes and says so. Writes nothing.
+
+---
+
 ## 2026-12-06 — Revamp E1b: Market today's series kept current; two speed fixes
 
 The daily market-data job (17:40 New York, weekdays) now also refreshes
