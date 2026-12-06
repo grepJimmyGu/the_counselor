@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
@@ -850,6 +850,170 @@ def get_balance_history(
         except Exception:  # noqa: BLE001
             _log.exception("snaptrade: balance history failed for %s", account_id)
     return out
+
+
+# ── account value (revamp A2) ───────────────────────────────────────────────
+#
+# What a trade is sized against. One provider call — the value is already on
+# the account record `list_user_accounts` returns, so no per-account request.
+#
+# `balance.total` is, in the SDK's own words (type/account_balance.py,
+# snaptrade-python-sdk 13.0.3): "Total market value of this account (includes
+# cash, equity, fixed income, etc). This value is directly obtained from the
+# brokerage and should reflect the most accurate value of the account." Its
+# model (model/account_balance.py) gives it `amount` and `currency`.
+#
+# A missing value is None, never 0: a zero would size every trade to nothing
+# and read as "your account is empty".
+
+# Accounts that hold money a trade is not sized against.
+_NOT_COUNTED_STATUS = {"closed", "archived", "unavailable"}
+_NOT_COUNTED_CATEGORY = {"DEPOSIT", "LOC"}
+
+
+@dataclass(frozen=True)
+class AccountValue:
+    account_id: str
+    name: Optional[str]
+    institution_name: Optional[str]
+    number: Optional[str]
+    value: Optional[float]
+    currency: Optional[str]
+    # When the broker last synced the holdings the value comes from.
+    as_of: Optional[str]
+    counted: bool
+    not_counted_because: Optional[str]
+
+
+@dataclass(frozen=True)
+class AccountValues:
+    linked: bool
+    # Why not linked: "not_configured" | "not_registered" | "no_accounts".
+    reason: Optional[str]
+    accounts: List[AccountValue]
+    total: Optional[float]
+    currency: Optional[str]
+    # The stalest counted account's `as_of`: the total is only as fresh as
+    # that. None when any counted account has no date.
+    as_of: Optional[str]
+    note: Optional[str]
+
+
+def _not_counted_because(account: Dict[str, Any]) -> Optional[str]:
+    if account.get("is_paper") is True:
+        return "A paper (simulated) account"
+    status = account.get("status")
+    if isinstance(status, str) and status.lower() in _NOT_COUNTED_STATUS:
+        return f"The broker reports this account as {status.lower()}"
+    category = account.get("account_category")
+    if isinstance(category, str) and category.upper() in _NOT_COUNTED_CATEGORY:
+        return "A bank deposit account" if category.upper() == "DEPOSIT" else "A line of credit"
+    return None
+
+
+def _iso(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.isoformat()
+    text = str(value).strip()
+    return text or None
+
+
+def _oldest(stamps: List[Optional[str]]) -> Optional[str]:
+    """The earliest of ISO timestamps, compared as times (offsets differ
+    between brokers, so the strings do not sort). None when the list is
+    empty or any stamp is missing or unreadable."""
+    if not stamps:
+        return None
+    parsed: List[Tuple[datetime, str]] = []
+    for stamp in stamps:
+        if not stamp:
+            return None
+        try:
+            moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        parsed.append((moment, stamp))
+    return min(parsed)[1]
+
+
+def _account_value(account: Dict[str, Any]) -> AccountValue:
+    balance = account.get("balance")
+    total = balance.get("total") if isinstance(balance, dict) else None
+    amount: Optional[float] = None
+    currency: Optional[str] = None
+    if isinstance(total, dict):
+        amount = _maybe_float(total.get("amount"))
+        cur = total.get("currency")
+        currency = cur.strip().upper() if isinstance(cur, str) and cur.strip() else None
+    sync = account.get("sync_status")
+    holdings = sync.get("holdings") if isinstance(sync, dict) else None
+    as_of = _iso(holdings.get("last_successful_sync")) if isinstance(holdings, dict) else None
+    inst = account.get("institution_name")
+    if isinstance(inst, dict):
+        inst = inst.get("name")
+    excluded = _not_counted_because(account)
+    return AccountValue(
+        account_id=str(account.get("id") or ""),
+        name=account.get("name") or account.get("nickname"),
+        institution_name=inst if isinstance(inst, str) else None,
+        number=account.get("number") if isinstance(account.get("number"), str) else None,
+        value=amount,
+        currency=currency,
+        as_of=as_of,
+        counted=excluded is None,
+        not_counted_because=excluded,
+    )
+
+
+def account_values(db: Session, user_id: str, *, client: Any = None) -> AccountValues:
+    """The user's linked accounts with their values, and a total to size a
+    trade against. Raises on a provider failure; never returns a zero for
+    a value it did not get."""
+    if not is_configured():
+        return AccountValues(False, "not_configured", [], None, None, None, None)
+    if get_registration(db, user_id) is None:
+        return AccountValues(False, "not_registered", [], None, None, None, None)
+    rows = [r for r in list_accounts(db, user_id, client=client) if isinstance(r, dict) and r.get("id")]
+    if not rows:
+        return AccountValues(False, "no_accounts", [], None, None, None, None)
+
+    accounts = [_account_value(r) for r in rows]
+    counted = [a for a in accounts if a.counted]
+    valued = [a for a in counted if a.value is not None]
+    notes: List[str] = []
+    missing = len(counted) - len(valued)
+    if missing:
+        notes.append(f"{missing} account{'s' if missing != 1 else ''} had no value from the broker.")
+
+    currencies = sorted({a.currency or "?" for a in valued})
+    total: Optional[float] = None
+    currency: Optional[str] = None
+    if len(currencies) > 1:
+        notes.append(f"Accounts are in {' and '.join(currencies)}; there is no single total.")
+    elif valued:
+        total = round(sum(a.value for a in valued if a.value is not None), 2)
+        currency = None if currencies[0] == "?" else currencies[0]
+    elif counted:
+        notes.append("No account had a value from the broker.")
+    else:
+        notes.append("No account counts toward a total; each says why.")
+
+    # The accounts in the total, not every counted one: an account with no
+    # value is not part of the total, so its date says nothing about it.
+    as_of = _oldest([a.as_of for a in valued])
+
+    _log.info(
+        "snaptrade: account value read accounts=%d counted=%d valued=%d currencies=%d",
+        len(accounts), len(counted), len(valued), len(currencies),
+    )
+    return AccountValues(
+        linked=True, reason=None, accounts=accounts, total=total, currency=currency,
+        as_of=as_of if total is not None else None, note=" ".join(notes) or None,
+    )
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────
