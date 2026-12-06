@@ -33,6 +33,70 @@ input{font:inherit}
 
 <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 12px">
+<div>
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Market today · tap an index</span><button onClick="{{ openIdx }}" style="min-height: 44px; margin: -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Edit</button><button onClick="{{ iMarket }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 8px -16px 0 -16px; padding: 0 16px 4px 16px">
+<sc-for list="{{ idxCards }}" as="x" hint-placeholder-count="4">
+<button onClick="{{ x.pick }}" aria-label="{{x.aria}}" style="flex: 0 0 132px; box-sizing: border-box; min-height: 60px; scroll-snap-align: start; scroll-margin-left: 16px; background: {{x.bg}}; border: {{x.bd}}; border-radius: 12px; padding: 8px 10px; text-align: left; color: #10161A">
+<span style="display: flex; align-items: baseline; gap: 6px"><span style="flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #4A5158; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.name}}</span><span style="font-size: 13px; font-weight: 700; color: {{x.c}}">{{x.chg}}</span></span>
+<span style="display: block; font-size: 17px; font-weight: 700; margin-top: 2px">{{x.num}}</span>
+</button>
+</sc-for>
+<button onClick="{{ openIdx }}" style="flex: 0 0 96px; box-sizing: border-box; min-height: 60px; scroll-snap-align: start; border: 1px dashed #8A929A; border-radius: 12px; background: transparent; color: #0063D7; font-size: 13px; font-weight: 600; padding: 8px">Add an index</button>
+</div>
+<sc-if value="{{ hasClip }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #0063D7; border-radius: 14px; padding: 6px 14px 12px 14px; margin-top: 8px">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 17px; font-weight: 700">{{clipName}}</span><button onClick="{{ closeClip }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Close</button></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 24px; font-weight: 700">{{clipNum}}</span><span style="font-size: 16px; font-weight: 700; color: {{clipC}}">{{clipChg}}</span></div>
+<div style="font-size: 13px; color: #4A5158; min-height: 18px">{{clipWhen}}</div>
+<div style="position: relative; height: 150px; margin-top: 8px">
+<svg role="img" aria-label="{{clipAria}}" viewBox="0 0 328 150" width="100%" height="150" preserveAspectRatio="none" fill="none" style="display: block">
+<rect x="{{selX}}" y="0" width="{{selW}}" height="150" fill="#0063D7" opacity="0.16"></rect>
+<line x1="0" y1="{{clipBaseY}}" x2="328" y2="{{clipBaseY}}" stroke="#8A929A" stroke-width="1" stroke-dasharray="4 4"></line>
+<polygon points="{{clipArea}}" fill="{{clipLineC}}" opacity="0.10"></polygon>
+<polyline points="{{clipPts}}" stroke="{{clipLineC}}" stroke-width="2"></polyline>
+<g opacity="{{hovO}}"><line x1="{{hovX}}" y1="0" x2="{{hovX}}" y2="150" stroke="#10161A" stroke-width="1"></line><circle cx="{{hovX}}" cy="{{hovY}}" r="4" fill="#10161A"></circle></g>
+</svg>
+<div aria-hidden="true" onPointerDown="{{ cDown }}" onPointerMove="{{ cMove }}" onPointerUp="{{ cUp }}" onPointerCancel="{{ cUp }}" onPointerLeave="{{ cLeave }}" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair"></div>
+</div>
+<div style="display: flex; font-size: 11px; color: #636A71; margin-top: 2px"><span style="flex: 1">{{axL}}</span><span>{{axR}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; margin-top: 6px; background: #EFF2F4; border-radius: 10px; padding: 2px">
+<sc-for list="{{ rgTabs }}" as="g" hint-placeholder-count="9">
+<button onClick="{{ g.pick }}" style="min-height: 40px; border: 0; border-radius: 8px; background: {{g.bg}}; color: {{g.fg}}; font-size: 12px; font-weight: 700; padding: 0">{{g.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 8px; margin-top: 8px"><button onClick="{{ zoomIn }}" style="flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: #0063D7; color: #FFFFFF; font-weight: 700">Zoom in to this range</button><button onClick="{{ clearSel }}" style="min-height: 44px; border: 1px solid #8A929A; border-radius: 10px; background: #FFFFFF; color: #10161A; font-weight: 600; padding: 0 14px">Clear</button></div>
+</sc-if>
+<sc-if value="{{ isZoomed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px"><span style="flex: 1; color: #4A5158">{{zoomLine}}</span><button onClick="{{ resetZoom }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Reset zoom</button></div>
+</sc-if>
+<div style="font-size: 12px; color: #636A71; margin-top: 6px">Move across the chart to read a date. Press and drag to select a range.</div>
+<sc-if value="{{ clipHasStocks }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71; margin-top: 12px">{{moversLabel}}</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; margin-top: 6px">
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #4A5158">Top 3</div>
+<sc-for list="{{ clipUp }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" aria-label="{{k.aria}}" style="display: flex; width: 100%; min-height: 44px; align-items: center; gap: 6px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A"><span style="flex: 1; font-weight: 700">{{k.sym}}</span><span style="font-weight: 700; color: {{k.c}}">{{k.chg}}</span></button>
+</sc-for>
+</div>
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #4A5158">Bottom 3</div>
+<sc-for list="{{ clipDown }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" aria-label="{{k.aria}}" style="display: flex; width: 100%; min-height: 44px; align-items: center; gap: 6px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A"><span style="flex: 1; font-weight: 700">{{k.sym}}</span><span style="font-weight: 700; color: {{k.c}}">{{k.chg}}</span></button>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ clipNoStocks }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #4A5158; margin-top: 10px">{{clipNote}}</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
 <button onClick="{{ goChat }}" style="display: flex; align-items: center; gap: 10px; min-height: 48px; border: 1px solid #0063D7; border-radius: 24px; background: #FFFFFF; padding: 0 16px; text-align: left; color: #636A71">
 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#0063D7" stroke-width="1.8"><path d="M3 4h12v8H8l-3 3v-3H3z"></path></svg>
 <span style="flex: 1">Ask about today's market and news</span>
@@ -45,7 +109,7 @@ input{font:inherit}
 </div>
 
 <div>
-<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Your stocks today · bigger means further from a normal day</span><button onClick="{{ iUnusual }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Your stocks today · bigger means further from a normal day</span><button onClick="{{ openAddStock }}" style="min-height: 44px; margin: -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Add</button><button onClick="{{ iUnusual }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
 <div style="position: relative; height: 270px; margin-top: 8px; border-radius: 14px; overflow: hidden; background: #F6F9FB">
 <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="6">
 <button onClick="{{ t.open }}" aria-label="{{t.aria}}" style="position: absolute; left: {{t.x}}; top: {{t.y}}; width: {{t.w}}; height: {{t.h}}; box-sizing: border-box; border: 2px solid #F6F9FB; border-radius: 8px; background: {{t.bg}}; color: {{t.fg}}; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden">
@@ -58,7 +122,7 @@ input{font:inherit}
 </div>
 
 <div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
-<div style="padding: 10px 0 2px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Prices you care about</div>
+<div style="display: flex; align-items: center; padding: 10px 0 2px 0"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Prices you care about</span><button onClick="{{ openAddPrice }}" style="min-height: 44px; margin: -12px -12px -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Add</button></div>
 <sc-for list="{{ care }}" as="w" hint-placeholder-count="3">
 <button onClick="{{ w.open }}" style="display: block; width: 100%; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 10px 0; text-align: left; color: #10161A">
 <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-weight: 700">{{w.sym}}</span><span style="flex: 1; font-size: 13px">{{w.note}}</span></span>
@@ -70,6 +134,14 @@ input{font:inherit}
 <span style="display: flex; font-size: 11px; color: #636A71"><span style="flex: 1">{{w.from}}</span><span>{{w.to}}</span></span>
 </button>
 </sc-for>
+<sc-for list="{{ follow }}" as="f" hint-placeholder-count="3">
+<button onClick="{{ f.open }}" style="display: flex; width: 100%; min-height: 52px; align-items: center; gap: 10px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 6px 0; text-align: left; color: #10161A">
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">{{f.sym}}</span><span style="display: block; font-size: 12px; color: #636A71; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.name}}</span></span>
+<svg aria-hidden="true" viewBox="0 0 64 24" width="64" height="24" fill="none"><polyline points="{{f.spark}}" stroke="#0063D7" stroke-width="1.5"></polyline></svg>
+<span style="width: 78px; text-align: right"><span style="display: block; font-weight: 600">{{f.price}}</span><span style="display: block; font-size: 12px; font-weight: 600; color: {{f.c}}">{{f.chg}}</span></span>
+</button>
+</sc-for>
+<button onClick="{{ toggleFollow }}" style="display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; color: #0063D7; font-weight: 600; padding: 0; text-align: left">{{followLabel}}</button>
 </div>
 
 <div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 12px 14px 4px 14px">
@@ -440,13 +512,49 @@ input{font:inherit}
 </div>
 </sc-if>
 
+<sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{ closeSheet }}" aria-label="Close" style="flex: 1 0 70px; border: 0; background: rgba(16, 22, 26, 0.45); padding: 0"></button>
+<div style="background: #FFFFFF; border-radius: 18px 18px 0 0; padding: 16px 16px 20px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 19px; font-weight: 700">{{sheetTitle}}</span><button onClick="{{ closeSheet }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Done</button></div>
+<div style="font-size: 13px; color: #4A5158">{{sheetLead}}</div>
+<sc-if value="{{ sheetSearch }}" hint-placeholder-val="{{ false }}">
+<input aria-label="{{qHint}}" placeholder="{{qHint}}" value="{{ q }}" onChange="{{ qChange }}" style="height: 44px; box-sizing: border-box; border: 1px solid #8A929A; border-radius: 10px; background: #F6F9FB; color: #10161A; padding: 0 12px; font-size: 16px">
+</sc-if>
+<div style="overflow-y: auto; min-height: 0">
+<sc-for list="{{ sheetRows }}" as="r" hint-placeholder-count="5">
+<button onClick="{{ r.pick }}" style="display: flex; width: 100%; min-height: 48px; align-items: center; gap: 10px; border: 0; border-top: 1px solid #EFF2F4; background: {{r.bg}}; padding: 0 8px; text-align: left; color: #10161A">
+<span style="flex: 1; min-width: 0"><span style="font-weight: 700">{{r.k}}</span> <span style="font-size: 13px; color: #4A5158">{{r.sub}}</span></span>
+<span style="font-size: 13px; font-weight: 700; color: {{r.c}}">{{r.tag}}</span>
+</button>
+</sc-for>
+<sc-if value="{{ sheetEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px 8px; font-size: 13px; color: #4A5158">No match in the sample list.</div>
+</sc-if>
+</div>
+<sc-if value="{{ sheetPrice }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px">
+<label for="f-watch" style="flex: 1; font-size: 13px">{{pxLabel}}</label>
+<input id="f-watch" value="{{ pxTxt }}" onChange="{{ pxChange }}" inputMode="decimal" placeholder="42.50" style="width: 110px; height: 44px; box-sizing: border-box; border: 1px solid #8A929A; border-radius: 10px; background: #F6F9FB; color: #10161A; text-align: center; font-size: 17px; font-weight: 700; padding: 0">
+</div>
+<sc-if value="{{ hasAddErr }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #C90019">{{addErr}}</div>
+</sc-if>
+<button onClick="{{ addPrice }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #0063D7; color: #FFFFFF; font-weight: 700">Add price</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"brokerLinked":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
 renderVals() {
 var self = this;
-var D = { screen: 'home', sym: 'NWT', coTab: 'price', hz: 'short', sig: null, chatQ: null, all: false, sel: null, info: null, inst: 'shares', lv: null, txt: {}, risk: 1, range: 12, ref: null, plan: null, opened: false, fromAlert: false };
+var D = { screen: 'home', sym: 'NWT', coTab: 'price', hz: 'short', sig: null, chatQ: null, all: false, allCare: false, added: [], prices: {}, idx: null, ix: null, rg: '1D', hov: null, sA: null, sB: null, drag: false, zm: null, sheet: null, q: '', pick: null, pxTxt: '', addErr: '', sel: null, info: null, inst: 'shares', lv: null, txt: {}, risk: 1, range: 12, ref: null, plan: null, opened: false, fromAlert: false };
 var s = Object.assign({}, D, this.state || {});
 var linked = this.props.brokerLinked !== false;
 var set = function (o) { self.setState(o); };
@@ -464,7 +572,12 @@ var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
 var cos = { NWT: ['Northwind Tools', 'Industrials', 4.2, 1.6], HLX: ['Helix Systems', 'Technology', 3.6, 2.4], BRK9: ['Birchline Bank', 'Financials', 2.9, 1.9], QRY: ['Quarry Devices', 'Technology', 2.4, 2.2], GRD: ['Girder Freight', 'Industrials', 1.1, 1.4], SLT: ['Saltmarsh Software', 'Technology', -1.2, 2.0], DRF: ['Driftwood Oil', 'Energy', -2.2, 2.1], PNE: ['Pinegate Health', 'Health care', -2.7, 1.5], VLT: ['Voltway Power', 'Utilities', -3.1, 1.3], EMB: ['Ember Energy', 'Energy', -3.8, 2.6] };
 var openCo = function (k) { return go('company', { sym: k, sig: null, lv: null, txt: {}, inst: 'shares', ref: null }); };
-var ranked = Object.keys(cos).map(function (k) { return { k: k, x: Math.abs(cos[k][2]) / cos[k][3] }; }).sort(function (p, q) { return q.x - p.x; });
+var BASE = Object.keys(cos);
+var NEWCO = { KLN: ['Kiln Robotics', 'Industrials', 1.8, 2.3], MRD: ['Meridian Foods', 'Consumer staples', -0.4, 1.0], OSP: ['Osprey Air', 'Industrials', 2.6, 2.8], TRV: ['Trove Retail', 'Consumer disc.', 0.9, 1.7], ALD: ['Alder Biotech', 'Health care', -4.4, 3.1] };
+Object.keys(NEWCO).forEach(function (k) { cos[k] = NEWCO[k]; });
+var PX = { BRK9: 41.2, QRY: 87.65, GRD: 63.1, SLT: 112.4, DRF: 58.3, VLT: 36.75, EMB: 24.9, KLN: 74.2, MRD: 52.6, OSP: 31.45, TRV: 96.1, ALD: 18.75 };
+var mine = BASE.concat(s.added.filter(function (k) { return !!NEWCO[k]; }));
+var ranked = mine.map(function (k) { return { k: k, x: Math.abs(cos[k][2]) / cos[k][3] }; }).sort(function (p, q) { return q.x - p.x; });
 var shown = ranked.slice(0, s.all ? ranked.length : 6);
 var rects = [];
 var split = function (items, x, y, w, h) {
@@ -484,6 +597,98 @@ bg: upv ? (strong ? '#0B7A3B' : mid ? '#8FD0A8' : '#DDF1E4') : (strong ? '#B3001
 fs: area >= 0.16 ? '24px' : area >= 0.07 ? '17px' : '13px', fs2: area >= 0.16 ? '17px' : area >= 0.07 ? '13px' : '11px', open: openCo(r.it.k) };
 });
 var care = [['NWT', '$0.90 below your entry at $50.00', 64, '10-day low', 'your entry'], ['PNE', '$0.90 above your alert at $48.20', 82, 'last week', 'your alert'], ['HLX', 'In a trade: $2.10 above your give-up price', 34, 'give-up', 'target']].map(function (w) { return { sym: w[0], note: w[1], pos: w[2] + '%', from: w[3], to: w[4], open: openCo(w[0]) }; });
+var spark = function (k) { var h = 0, i, y = 12, pts = []; for (i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 9973; for (i = 0; i < 12; i++) { h = (h * 73 + 41) % 9973; y = clamp(y + (h % 9) - 4, 3, 21); pts.push(Math.round(i * 64 / 11) + ',' + y); } return pts.join(' '); };
+var traded0 = care.map(function (w) { return w.sym; });
+care = care.concat(mine.filter(function (k) { return s.prices[k] != null && traded0.indexOf(k) < 0; }).map(function (k) { var p = PX[k], lvl = s.prices[k], gap = cents(lvl - p); return { sym: k, note: gap === 0 ? 'At your price of ' + usd(lvl) : usd(Math.abs(gap)) + (gap > 0 ? ' below' : ' above') + ' your price at ' + usd(lvl), pos: clamp(Math.round(100 - Math.abs(gap) / p * 800), 6, 94) + '%', from: 'now ' + usd(p), to: 'your price', open: openCo(k) }; }));
+var traded = care.map(function (w) { return w.sym; });
+var followAll = ranked.filter(function (r) { return traded.indexOf(r.k) < 0; });
+var follow = followAll.slice(0, s.allCare ? followAll.length : 3).map(function (r) { var c = cos[r.k]; return { sym: r.k, name: c[0], price: usd(PX[r.k]), chg: pct(c[2]), c: sign(c[2]), spark: spark(r.k), open: openCo(r.k) }; });
+var MOVERS = { ORX: ['Orchard Semis', 'Technology', 6.8, 2.9], TLN: ['Talon Aero', 'Industrials', 5.1, 2.2], CRV: ['Corvid Media', 'Communication', -3.5, 2.0], ZNT: ['Zenith Cloud', 'Technology', -2.1, 2.4], HRB: ['Harbor Homes', 'Consumer disc.', -2.9, 2.1], MCA: ['Mica Circuits', 'Technology', 1.9, 2.5], LDG: ['Ledger Trust', 'Financials', 1.2, 1.4], CPR: ['Copper State Bank', 'Financials', -0.6, 1.5], QAY: ['Quay Capital', 'Financials', 0.4, 1.8], FEN: ['Fenwick Mutual', 'Financials', -1.1, 1.3], TLL: ['Tollgate Financial', 'Financials', 2.0, 1.7], GSR: ['Gusher Resources', 'Energy', -2.9, 2.4], PPL: ['Pipeline North', 'Energy', -0.8, 1.2], RFN: ['Refinery Row', 'Energy', -1.7, 1.9], SHL: ['Shale Basin', 'Energy', 0.3, 2.6], HLO: ['Halo Genomics', 'Health care', 2.2, 3.0], VCT: ['Vector Pharma', 'Health care', -0.9, 1.6], MND: ['Mend Devices', 'Health care', 0.5, 1.4], CYT: ['Cytos Labs', 'Health care', -3.3, 3.4], RLW: ['Railway West', 'Industrials', 1.5, 1.6] };
+Object.keys(MOVERS).forEach(function (k) { cos[k] = MOVERS[k]; });
+var IDXALL = [['spx', 'S&P 500', 'SPX', 6124.4, 0.6, 0.5, 'us', '', 'Broad market'], ['ndx', 'Nasdaq 100', 'NDX', 21870.15, 1.1, 0.8, 'us', '', 'Broad market'], ['dow', 'Dow 30', 'DJI', 44310.6, 0.3, 0.3, 'us', '', 'Broad market'], ['rut', 'Small caps', 'RUT', 2284.75, -0.2, 0.1, 'us', '', 'Broad market'], ['mid', 'Mid caps', 'MID', 3105.2, 0.2, 0.2, 'us', '', 'Broad market'],
+['sox', 'PHLX Semiconductor', 'SOX', 5210.3, 1.9, 0.9, 'us', '', 'Industry'], ['bkx', 'KBW Bank', 'BKX', 128.45, 0.8, 0.6, 'us', '', 'Industry'], ['nbi', 'Nasdaq Biotechnology', 'NBI', 4630.8, -0.7, 0.5, 'us', '', 'Industry'], ['oilgas', 'Oil and gas producers', 'SPSIOP', 5480.6, -1.4, 0.7, 'us', '', 'Industry'], ['djt', 'Dow Jones Transportation', 'DJT', 16840.25, 1.0, 0.7, 'us', '', 'Industry'],
+['wti', 'Oil price (WTI crude)', 'WTI', 71.15, -1.6, 0.7, 'other', '$', 'Commodity'], ['gold', 'Gold price', 'XAU', 2684.4, -0.4, 0.4, 'other', '$', 'Commodity'], ['gld', 'Gold ETF', 'GLD', 247.9, -0.4, 0.4, 'other', '$', 'Fund'], ['silver', 'Silver price', 'XAG', 31.2, -0.9, 0.5, 'other', '$', 'Commodity'], ['natgas', 'Natural gas price', 'NG', 3.12, 2.4, 0.8, 'other', '$', 'Commodity'], ['bond', 'Long Treasuries ETF', 'TLT', 88.9, 0.3, 0.3, 'other', '$', 'Fund'], ['btc', 'Bitcoin', 'BTC', 97240, 2.1, 0.6, 'other', '$', 'Crypto'], ['vix', 'Volatility index', 'VIX', 15.8, -3.2, 0.4, 'other', '', 'Volatility'],
+['dev', 'Developed markets', 'EAFE', 2410.35, 0.4, 0.4, 'intl', '', 'International'], ['em', 'Emerging markets', 'EM', 1128.9, -0.5, 0.4, 'intl', '', 'International'], ['cn', 'China', 'CSI 300', 4015.6, -0.9, 0.5, 'intl', '', 'International']];
+var idxOn = s.idx || ['spx', 'ndx', 'dow', 'rut'];
+var num = function (x, n) { return x[7] + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+var idxCards = IDXALL.filter(function (x) { return idxOn.indexOf(x[0]) >= 0; }).map(function (x) { var on = s.ix === x[0]; return { name: x[1], num: num(x, x[3]), chg: pct(x[4]), c: sign(x[4]), bg: on ? '#E6F0FC' : '#FFFFFF', bd: on ? '2px solid #0063D7' : '1px solid #D6DBE0', aria: x[1] + ', ' + num(x, x[3]) + ', ' + pct(x[4]) + ' today', pick: function () { set({ ix: on ? null : x[0], rg: '1D', hov: null, sA: null, sB: null, drag: false, zm: null }); } }; });
+var POOL = { spx: ['ORX', 'TLN', 'NWT', 'HLX', 'BRK9', 'QRY', 'ALD', 'EMB', 'CRV', 'VLT', 'PNE', 'DRF', 'LDG', 'GSR', 'HLO'], ndx: ['ORX', 'HLX', 'QRY', 'SLT', 'CRV', 'ZNT', 'MCA', 'KLN'], dow: ['TLN', 'NWT', 'BRK9', 'GRD', 'VLT', 'PNE', 'DRF', 'MRD', 'LDG'], rut: ['OSP', 'KLN', 'TRV', 'ALD', 'HRB', 'MRD', 'GRD', 'SHL', 'CYT'], mid: ['OSP', 'GRD', 'TRV', 'HRB', 'DRF', 'SLT', 'KLN', 'QAY', 'MND'], sox: ['ORX', 'HLX', 'QRY', 'SLT', 'ZNT', 'MCA'], bkx: ['BRK9', 'LDG', 'CPR', 'QAY', 'FEN', 'TLL'], nbi: ['PNE', 'ALD', 'HLO', 'VCT', 'MND', 'CYT'], oilgas: ['DRF', 'EMB', 'GSR', 'PPL', 'RFN', 'SHL'], djt: ['NWT', 'GRD', 'TLN', 'KLN', 'OSP', 'RLW'] };
+var DRV = { spx: [0.13, 0.16], ndx: [0.17, 0.2], dow: [0.09, 0.14], rut: [0.06, 0.21], sox: [0.22, 0.3], oilgas: [0.03, 0.3], wti: [-0.02, 0.34], gold: [0.11, 0.15], gld: [0.11, 0.15], btc: [0.45, 0.6], vix: [0, 0.7], natgas: [-0.04, 0.5] };
+var NOW = new Date(2026, 11, 4), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var wd = [], wdd = new Date(NOW.getTime());
+while (wd.length < 260) { if (wdd.getDay() % 6 !== 0) wd.push(new Date(wdd.getTime())); wdd.setDate(wdd.getDate() - 1); }
+var NYTD = wd.filter(function (d) { return d.getFullYear() === NOW.getFullYear(); }).length;
+var RG = { '1D': [78, 1 / 252], '1W': [65, 5 / 252], '1M': [22, 1 / 12], '3M': [63, 0.25], '6M': [126, 0.5], 'YTD': [NYTD, NYTD / 252], '1Y': [252, 1], '5Y': [260, 5], '10Y': [120, 10] };
+var RGWORD = { '1D': 'Today', '1W': 'Past week', '1M': 'Past month', '3M': 'Past 3 months', '6M': 'Past 6 months', 'YTD': 'Year to date', '1Y': 'Past year', '5Y': 'Past 5 years', '10Y': 'Past 10 years' };
+var hash = function (str) { var h = 7, i; for (i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 9973; return h; };
+var series = function (key, rg, end, r1d, drift, vol) {
+var N = RG[rg][0], yrs = RG[rg][1], h = hash(key + rg), i, c = [0], out = [];
+var u = function () { h = (h * 73 + 41) % 9973; return h / 9973 * 2 - 1; };
+var R = rg === '1D' ? r1d : Math.max(Math.pow(1 + drift, yrs) - 1 + u() * vol * Math.sqrt(yrs) * 0.15, -0.6);
+for (i = 1; i < N; i++) c.push(c[i - 1] + u());
+var amp = vol * Math.sqrt(yrs) / Math.sqrt(N) * 0.9, start = end / (1 + R);
+for (i = 0; i < N; i++) { var f = i / (N - 1); out.push(start * Math.pow(end / start, f) * (1 + (c[i] - c[N - 1] * f) * amp)); }
+return out;
+};
+var day = function (d, yr) { return MON[d.getMonth()] + ' ' + d.getDate() + (yr || d.getFullYear() !== NOW.getFullYear() ? ', ' + d.getFullYear() : ''); };
+var clock = function (m) { var hr = Math.floor(m / 60), mi = m % 60; return (hr > 12 ? hr - 12 : hr) + ':' + (mi < 10 ? '0' : '') + mi + (hr >= 12 ? ' PM' : ' AM'); };
+var lab = function (rg, i, N) {
+if (rg === '1D') return day(wd[0]) + ', ' + clock(570 + i * 5);
+if (rg === '1W') return day(wd[4 - Math.floor(i / 13)]) + ', ' + clock(570 + (i % 13) * 30);
+if (rg === '5Y') { var w = new Date(NOW.getTime()); w.setDate(w.getDate() - 7 * (N - 1 - i)); return day(w, true); }
+if (rg === '10Y') { var m = new Date(NOW.getFullYear(), NOW.getMonth() - (N - 1 - i), 1); return MON[m.getMonth()] + ' ' + m.getFullYear(); }
+return day(wd[N - 1 - i]);
+};
+var clip = idxOn.indexOf(s.ix) >= 0 ? IDXALL.filter(function (x) { return x[0] === s.ix; })[0] : null;
+var clipUS = !!clip && clip[6] === 'us';
+var CLIPNOTE = { intl: 'Livermore covers US stocks, so there are no top and bottom stocks to show for this index.', other: 'This is not a stock index, so there are no top and bottom stocks to show.' };
+var cv = { num: '', chg: '', c: INK, when: '', pts: '', area: '', lineC: INK, baseY: 0, selX: 0, selW: 0, hovX: 0, hovY: 0, hovO: 0, axL: '', axR: '', hasSel: false, zoomLine: '', up: [], down: [], label: '', aria: '' };
+var cDown = function () {}, cMove = function () {}, cUp = function () {}, cLeave = function () {}, zoomIn = function () {};
+if (clip) {
+var rg = s.rg, dv = DRV[clip[0]] || [0.08, 0.18], full = series(clip[0], rg, clip[3], clip[4] / 100, dv[0], dv[1]), N = full.length;
+var v0 = s.zm ? s.zm[0] : 0, v1 = s.zm ? s.zm[1] : N - 1;
+var marked = s.sA !== null && s.sB !== null, hasSel = marked && s.sA !== s.sB;
+var a0 = hasSel ? Math.min(s.sA, s.sB) : v0, a1 = hasSel ? Math.max(s.sA, s.sB) : v1;
+var lo = Infinity, hi = -Infinity, ii;
+for (ii = v0; ii <= v1; ii++) { lo = Math.min(lo, full[ii]); hi = Math.max(hi, full[ii]); }
+var X = function (i) { return cents((i - v0) / Math.max(v1 - v0, 1) * 328); }, Y = function (v) { return cents(10 + (hi - v) / Math.max(hi - lo, 1e-9) * 130); };
+var pp = [];
+for (ii = v0; ii <= v1; ii++) pp.push(X(ii) + ',' + Y(full[ii]));
+var hovI = !marked && s.hov !== null && s.hov >= v0 && s.hov <= v1 ? s.hov : null;
+var readI = hasSel ? a1 : hovI !== null ? hovI : v1, baseI = hasSel ? a0 : v0;
+var ch = (full[readI] / full[baseI] - 1) * 100, viewCh = full[v1] / full[v0] - 1;
+var L = function (i) { return lab(rg, i, N); };
+cv = { num: num(clip, full[readI]), chg: pct(ch), c: sign(ch),
+when: hasSel ? L(a0) + ' → ' + L(a1) : hovI !== null ? L(hovI) : s.zm ? L(v0) + ' – ' + L(v1) : RGWORD[rg] + (rg === '1D' ? ' · ' + clip[5].toFixed(1) + '× a normal day' : ''),
+pts: pp.join(' '), area: pp.join(' ') + ' 328,150 0,150', lineC: sign(viewCh), baseY: Y(full[v0]),
+selX: marked ? X(Math.min(s.sA, s.sB)) : 0, selW: marked ? cents(X(Math.max(s.sA, s.sB)) - X(Math.min(s.sA, s.sB))) : 0,
+hovX: hovI !== null ? X(hovI) : 0, hovY: hovI !== null ? Y(full[hovI]) : 0, hovO: hovI !== null ? 1 : 0,
+axL: L(v0), axR: L(v1), hasSel: hasSel, zoomLine: s.zm ? 'Zoomed to ' + L(v0) + ' – ' + L(v1) : '', up: [], down: [],
+label: 'Moving most · ' + (hasSel ? L(a0) + ' → ' + L(a1) : s.zm ? L(v0) + ' – ' + L(v1) : RGWORD[rg]),
+aria: clip[1] + ', ' + RGWORD[rg].toLowerCase() + ', ' + pct(viewCh * 100) };
+if (clipUS) {
+var rows = POOL[clip[0]].map(function (k) { var c = cos[k], ser = series(k, rg, 100, c[2] / 100, (hash(k) % 25) / 100 - 0.05, 0.3); return { k: k, r: (ser[a1] / ser[a0] - 1) * 100 }; }).sort(function (p, q) { return q.r - p.r; });
+var mv = function (o) { return { sym: o.k, chg: pct(o.r), c: sign(o.r), aria: cos[o.k][0] + ', ' + pct(o.r), open: openCo(o.k) }; };
+cv.up = rows.slice(0, 3).map(mv); cv.down = rows.slice(-3).reverse().map(mv);
+}
+var at = function (ev) { var r = ev.currentTarget.getBoundingClientRect(); return v0 + Math.round(clamp((ev.clientX - r.left) / Math.max(r.width, 1), 0, 1) * (v1 - v0)); };
+cDown = function (ev) { try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} var i = at(ev); set({ drag: true, sA: i, sB: i, hov: null }); };
+cMove = function (ev) { var i = at(ev); if (s.drag) { if (i !== s.sB) set({ sB: i }); } else if (!marked && ev.pointerType !== 'touch' && i !== s.hov) set({ hov: i }); };
+cUp = function () { if (!s.drag) return; if (s.sA === s.sB) set({ drag: false, sA: null, sB: null, hov: s.sA }); else set({ drag: false }); };
+cLeave = function () { if (!s.drag && s.hov !== null) set({ hov: null }); };
+zoomIn = function () { if (hasSel) set({ zm: [a0, a1], sA: null, sB: null, hov: null, drag: false }); };
+}
+var rgTabs = Object.keys(RG).map(function (r) { var on = s.rg === r; return { label: r, bg: on ? '#10161A' : 'transparent', fg: on ? '#FFFFFF' : '#10161A', pick: function () { set({ rg: r, zm: null, sA: null, sB: null, hov: null, drag: false }); } }; });
+var closeSheet = function () { set({ sheet: null, q: '', pick: null, pxTxt: '', addErr: '' }); };
+var openSheet = function (k) { return function () { set({ sheet: k, q: '', pick: null, pxTxt: '', addErr: '' }); }; };
+var qq = (s.q || '').trim().toUpperCase();
+var match = function (k) { return !qq || k.indexOf(qq) >= 0 || cos[k][0].toUpperCase().indexOf(qq) >= 0; };
+var sheetRows = [];
+if (s.sheet === 'idx') sheetRows = IDXALL.filter(function (x) { return !qq || (x[1] + ' ' + x[2] + ' ' + x[8]).toUpperCase().indexOf(qq) >= 0; }).map(function (x) { var on = idxOn.indexOf(x[0]) >= 0; return { k: x[1], sub: x[8] + ' · ' + x[2], tag: on ? 'Showing' : 'Add', c: on ? GAIN : BRAND, bg: 'transparent', pick: function () { var next = idxOn.filter(function (id) { return id !== x[0]; }); if (!on) next.push(x[0]); if (next.length) set({ idx: next }); } }; });
+if (s.sheet === 'stock') sheetRows = Object.keys(NEWCO).filter(match).map(function (k) { var on = mine.indexOf(k) >= 0; return { k: k, sub: cos[k][0], tag: on ? 'Added' : 'Add', c: on ? GAIN : BRAND, bg: 'transparent', pick: function () { set({ added: on ? s.added.filter(function (a) { return a !== k; }) : s.added.concat([k]) }); } }; });
+if (s.sheet === 'price') sheetRows = mine.concat(Object.keys(NEWCO).filter(function (k) { return mine.indexOf(k) < 0; })).filter(function (k) { return traded0.indexOf(k) < 0; }).filter(match).map(function (k) { var on = s.pick === k, has = s.prices[k] != null && mine.indexOf(k) >= 0; return { k: k, sub: cos[k][0] + ' · ' + usd(PX[k]), tag: on ? 'Selected' : has ? 'At ' + usd(s.prices[k]) : mine.indexOf(k) < 0 ? 'New' : '', c: on ? BRAND : '#4A5158', bg: on ? '#E6F0FC' : 'transparent', pick: function () { set({ pick: k, addErr: '' }); } }; });
+var addPrice = function () { var n = parseFloat(s.pxTxt); if (!s.pick) { set({ addErr: 'Pick a stock first.' }); return; } if (!isFinite(n) || n <= 0) { set({ addErr: 'Enter a price, such as ' + PX[s.pick].toFixed(2) + '.' }); return; } var p = Object.assign({}, s.prices); p[s.pick] = cents(n); set({ prices: p, added: mine.indexOf(s.pick) < 0 ? s.added.concat([s.pick]) : s.added, sheet: null, q: '', pick: null, pxTxt: '', addErr: '' }); };
+var SHEET = { idx: ['Add to Market today', 'Search an index, an industry, a commodity or a fund. Tap to show or hide; at least one stays on.'], stock: ['Add a stock', 'It appears as a tile in Your stocks today and as a row in Prices you care about.'], price: ['Add a price to watch', 'Pick a stock and the price you care about. Its row shows how far away that price is.'] };
 var SECT = [['Technology', 3.2], ['Industrials', 2.1], ['Financials', 1.6], ['Health care', -0.6], ['Energy', -1.9], ['Utilities', -2.4]];
 var FLOW = { Technology: [-0.08, 0.02, 0.10, 0.17, 0.21], Industrials: [0.03, 0.06, 0.09, 0.12, 0.14], Financials: [0.16, 0.12, 0.06, 0.00, -0.05], 'Health care': [-0.14, -0.10, -0.04, 0.03, 0.09], Energy: [0.12, 0.05, -0.02, -0.08, -0.11], Utilities: [-0.02, -0.07, -0.12, -0.15, -0.17] };
 var cellBg = function (v) { return v > 0.15 ? '#0B4FA8' : v > 0.05 ? '#6FA3E0' : v >= -0.05 ? '#E3E8EC' : v >= -0.15 ? '#F0B47A' : '#C2630A'; };
@@ -492,6 +697,7 @@ var HOT = { HLX: 'Trending on Reddit and X', EMB: 'Trending on Reddit and X' };
 var lanes = SECT.map(function (x) { var name = x[0], on = s.sel === name; return { name: name, d5: pct(x[1]), c5: sign(x[1]), cells: FLOW[name].map(function (v) { return { bg: cellBg(v) }; }), open: on, read: READ[name], pick: function () { set({ sel: on ? null : name }); },
 stocks: ranked.filter(function (r) { return cos[r.k][1] === name; }).map(function (r) { var c = cos[r.k]; return { sym: r.k, name: c[0], chg: pct(c[2]), c: sign(c[2]), note: r.x.toFixed(1) + '× a normal day' + (HOT[r.k] ? ' · ' + HOT[r.k] : ''), open: openCo(r.k) }; }) }; });
 var INFO = {
+market: ['Market today', 'How the indexes you chose moved in the latest session. Tap one for its trend over any range and the three stocks up most and down most over that range.', 'Move = level at the end of the range ÷ level at its start − 1; the dashed line is the starting level, which for 1D is the previous close. The × figure compares today’s move with the average daily range, over the last 14 trading days, of the fund that tracks the index. Top 3 and Bottom 3 rank the stocks in the index by their move over the range shown or selected.', 'Index levels and the fund that tracks each index. Average True Range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (1978).'],
 unusual: ['Further from a normal day', 'How big today’s move is compared with what this stock usually does in a day. 2.6× means today’s move is 2.6 times its usual size.', 'Today’s percentage move ÷ the stock’s average daily range over the last 14 trading days.', 'Average True Range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (1978).'],
 flow: ['Money in and out', 'Whether buyers or sellers were the keener side. Money in means more volume traded near the day’s highs than its lows.', 'Chaikin Money Flow over 20 trading days: the sum of each day’s volume, weighted by where the close sat in the day’s range, ÷ total volume.', 'Chaikin Money Flow, developed by Marc Chaikin.'],
 levels: ['Key levels', 'Prices where this stock has turned or stalled before. Traders set an entry, a give-up price or a target against them.', 'The highest high and lowest low of the last 10 and 20 trading days, the 50-day and 200-day averages, and the 52-week high and low.', 'Standard chart definitions. No single source; each is plain arithmetic on daily prices.'],
@@ -654,6 +860,14 @@ riskVal: s.risk, riskText: s.risk.toFixed(2) + '% · ' + whole(budget), riskChan
 title: titles[s.screen], canBack: !!backTo[s.screen], back: go(backTo[s.screen] || 'home'), goAccount: go('account'),
 isHome: s.screen === 'home', isChat: s.screen === 'chat', isCompany: s.screen === 'company', isTrade: s.screen === 'trade', isNow: s.screen === 'now', isLater: s.screen === 'later', isPlans: s.screen === 'plans', isAccount: s.screen === 'account',
 goChat: go('chat'), tiles: tiles, care: care, lanes: lanes,
+iMarket: info('market'), idxCards: idxCards, openIdx: openSheet('idx'), openAddStock: openSheet('stock'), openAddPrice: openSheet('price'),
+hasClip: !!clip, closeClip: function () { set({ ix: null }); }, clipName: clip ? clip[1] : '', clipNum: cv.num, clipChg: cv.chg, clipC: cv.c, clipWhen: cv.when, clipPts: cv.pts, clipArea: cv.area, clipLineC: cv.lineC, clipBaseY: cv.baseY, clipAria: cv.aria,
+selX: cv.selX, selW: cv.selW, hovX: cv.hovX, hovY: cv.hovY, hovO: cv.hovO, axL: cv.axL, axR: cv.axR, cDown: cDown, cMove: cMove, cUp: cUp, cLeave: cLeave, rgTabs: rgTabs,
+hasSel: cv.hasSel, zoomIn: zoomIn, clearSel: function () { set({ sA: null, sB: null, drag: false }); }, isZoomed: !!clip && !!s.zm, zoomLine: cv.zoomLine, resetZoom: function () { set({ zm: null, sA: null, sB: null, hov: null, drag: false }); },
+clipHasStocks: clipUS, clipNoStocks: !!clip && !clipUS, clipNote: clip && !clipUS ? CLIPNOTE[clip[6]] : '', clipUp: cv.up, clipDown: cv.down, moversLabel: cv.label,
+hasSheet: !!s.sheet, closeSheet: closeSheet, sheetTitle: s.sheet ? SHEET[s.sheet][0] : '', sheetLead: s.sheet ? SHEET[s.sheet][1] : '', sheetSearch: !!s.sheet, qHint: s.sheet === 'idx' ? 'Index, industry or commodity' : 'Ticker or company', sheetPrice: s.sheet === 'price', sheetRows: sheetRows, sheetEmpty: !!s.sheet && sheetRows.length === 0,
+q: s.q, qChange: function (ev) { set({ q: ev && ev.target ? ev.target.value : '' }); }, pxTxt: s.pxTxt, pxChange: function (ev) { set({ pxTxt: ev && ev.target ? ev.target.value : '', addErr: '' }); }, pxLabel: s.pick ? 'Price to watch for ' + s.pick + ' (now ' + usd(PX[s.pick]) + ')' : 'Price to watch', hasAddErr: !!s.addErr, addErr: s.addErr, addPrice: addPrice,
+follow: follow, toggleFollow: function () { set({ allCare: !s.allCare }); }, followLabel: s.allCare ? 'Show fewer' : 'Showing 3 of ' + followAll.length + ' without a trade · show all',
 toggleAll: function () { set({ all: !s.all }); }, allLabel: s.all ? 'Show the 6 most unusual' : 'Showing 6 of ' + ranked.length + ' · show all',
 trendChips: TREND.map(function (t) { return { k: t[0], pick: pickQ(t[4]) }; }),
 trendRows: TREND.map(function (t) { return { k: t[0], kind: t[1], n: t[2] + ' on Reddit and X', chg: t[3], pick: pickQ(t[4]) }; }),

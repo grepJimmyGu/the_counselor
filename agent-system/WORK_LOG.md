@@ -53,6 +53,16 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
 
 ### Next
 
+- **Slice E, Today's second pass, approved by Jimmy on 2026-12-06** and handed
+  to the "IOS: Livermore" session: rows E1 to E4 in
+  [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6. Market today moves to the
+  top as a row of short index cards the user chooses by search; tapping one
+  opens a trend chart (1D to 10Y, read a date, select and zoom a range) with
+  the top and bottom 3 stocks for that range; the Watchlist section folds into
+  "Prices you care about", with Add on both sections. The planning session
+  reviews each row and, once E4 is in, recomputes the numbers against
+  production. Each PR merges when Jimmy names it. Backfills of index history
+  are his to run.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no

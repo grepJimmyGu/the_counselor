@@ -11,6 +11,10 @@ on, and what nobody could check are in
 [`agent-system/REVAMP_BUILD_WATCH.md`](../agent-system/REVAMP_BUILD_WATCH.md)
 under "Delivery".
 
+**Next, approved 2026-12-06:** Slice E, a second pass on Today (§6): the market
+row on top with a trend panel per index, and followed stocks inside "Prices you
+care about". Four rows, E1 to E4, not started.
+
 **Scope:** the iOS app. The website follows only after Jimmy has seen the iOS
 version, with its own plan. Backend work here is written to serve both.
 
@@ -415,7 +419,120 @@ no longer do in the app and where each is still possible.
 Trending on Reddit and X is not in these slices. It is a backlog item until a
 data source is chosen (`docs/PROJECT_BACKLOG.md` §4).
 
-**Order: A → B → C → D.** A has started.
+### Slice E — Today, second pass
+
+**Approved by Jimmy on 2026-12-06** from the prototype
+(`docs/revamp-prototype/Main.dc.html`, published at
+https://claude.ai/artifact/CXHPLCmLEfaJQxMokfz5W5), after he had seen the built
+Today screen. His words on the final prototype: "this is what I meant, you can
+ask IOS:livermore to deliver it; after everything is pulled together, ensure
+data and calculation accuracy."
+
+**What changes on Today.** Order on the screen: Market today, Ask, Your stocks
+today, Prices you care about, Where money moved, Recently viewed. The Markets
+and Watchlist sections at the bottom go away.
+
+1. **Market today** is first on the screen: a row of short cards that scrolls
+   left and right. A card shows only the name, the number and the day's move.
+   "Edit", or the last card, opens a search over a catalogue (broad indexes,
+   industry indexes such as PHLX Semiconductor, the oil price, gold, a gold
+   ETF, and so on); the user shows or hides entries, at least one stays on, and
+   the chosen set is kept on the device.
+2. **Tapping a card opens a panel under the row** (tap again or "Close" shuts
+   it). The panel has:
+   - the number, the change and what they refer to;
+   - a trend chart with 1D, 1W, 1M, 3M, 6M, YTD, 1Y, 5Y and 10Y;
+   - reading a date: sliding across the chart shows the number on that date
+     and the change from the start of the range shown;
+   - selecting a range: press-and-hold then slide; the read-out shows the two
+     dates and the change between them, and "Zoom in to this range" redraws the
+     chart on that range; "Reset zoom" returns;
+   - Top 3 and Bottom 3 stocks in the index, ranked by their move over the
+     range shown, selected or zoomed. No sector section.
+3. **Your stocks today** and **Prices you care about** each get an "Add"
+   button. Adding a stock from either puts it in both.
+4. **Prices you care about** lists every followed stock: rows with a trade or
+   a watched price first (the level and the distance to it, as now), then the
+   rest (name, month line, price, day's move), three shown with "show all".
+   "Add" there takes a stock and a price to watch.
+
+**Requirements.**
+
+- **R27.** A card never names a number it is not: an index level is labelled
+  as the index, a fund's price as the fund, a futures price as futures.
+- **R28.** The change shown for a range is the last value in the range ÷ the
+  first value − 1, on the same instrument as the card. For 1D the first value
+  is the previous close. The dashed line is that first value.
+- **R29.** A date read off the chart shows the stored value for that date, on
+  a stated basis (actual close, or adjusted, said once in the method card).
+  Dates are New York trading dates.
+- **R30.** A range the stored history does not cover is not offered as if it
+  were: the chart says where the history starts.
+- **R31.** Top 3 and Bottom 3 rank only members with a stored price on both
+  ends of the range, on one basis, and the panel says how many of how many
+  were ranked and through which date. An index without a member list shows no
+  stocks and says why.
+- **R32.** Inside 1D and 1W a selection changes the index read-out only; the
+  stocks stay ranked for the whole day or week, and the label says so (stored
+  member prices are daily).
+- **R33.** Nothing here promises a reminder. A watched price is a row that
+  shows distance, not an alert.
+- **R34.** The watchlist's functions survive the section's removal: add
+  (search, screenshot import), remove (swipe a row), open a stock.
+- **R35.** Every number on the panel carries its date or time, visible.
+
+| PR | Tag | What | Done when |
+|---|---|---|---|
+| E1 | backend | The catalogue (id, name, kind, instrument, what its number is, whether it has members) and, per entry, the series for each range | Every catalogue entry is priced in production and its series for each offered range matches the stored daily or intraday prices; R27–R30 hold for three entries checked by hand |
+| E2 | backend | Member lists with their source and date, and the top and bottom movers of an entry between two dates | For one index and two date pairs the six stocks and their moves match a hand calculation from stored prices; R31 holds |
+| E3 | iOS | Today's layout: Market today on top with short cards and the search sheet; Markets and Watchlist sections removed; followed stocks and watched prices in Prices you care about; Add on both sections | R27, R33, R34 pass; screenshots before and after, signed in and out, new user and returning user |
+| E4 | iOS | The panel: chart, ranges, read-out, select and zoom, Top 3 and Bottom 3 | R28–R32, R35 pass on the simulator against production |
+
+**Defaults, settled without asking Jimmy; each can be changed.**
+
+- A watched price lives on the device, like the watchlist. No backend, no
+  reminder. (A reminder would need the monitor and a server record: a later
+  decision.)
+- The catalogue is a curated list in the backend; search runs on the device
+  over it. An entry is added only if production prices it.
+- Where production serves an index level, the card shows it; where it does
+  not, the card is the tracking fund and is named as the fund.
+- On the phone: slide to read a date; press-and-hold then slide to select.
+- Order of the plain rows in Prices you care about: most unusual move first.
+  Reordering by hand and the Edit button go away. Broker holdings are
+  included, as in the tiles. A new user's untouched starter list is not shown.
+- The "× a normal day" figure appears on the panel for 1D only, and only where
+  `/api/today/moves` returns one for the instrument.
+
+**What production has, read on 2026-12-06.**
+
+| Thing | State |
+|---|---|
+| Index levels, live | S&P 500 (`^GSPC`), Dow (`^DJI`), Nasdaq Composite (`^IXIC`), Russell 2000 (`^RUT`), VIX (`^VIX`) are served by `/api/live/quotes`. Nasdaq 100 (`^NDX`), `^SOX`, `^BKX`, `^NBI`, `^DJT` return nothing |
+| Index levels, daily history | Only `^GSPC` is stored, from 2022-05-23 (1,139 rows). `^DJI`, `^IXIC`, `^RUT`, `^VIX` have none |
+| Funds, daily history | SPY, SOXX, GLD, USO each have 4,257 rows from 2010, so every range to 10Y is covered |
+| Intraday | `/api/data/intraday/{symbol}` serves `1d` (5-minute) and `1w` (30-minute) |
+| Industry funds | SOXX, KBE, XBI, XOP are priced |
+| Commodities | Gold futures (`GCUSD`) and GLD are priced live; `GCUSD` has no stored daily history. `CLUSD` returns nothing; USO is priced. `BTCUSD` has daily history from 2010 |
+| "× a normal day" | Missing for MDY, EFA, EEM, IBIT: not enough stored daily prices |
+| Member lists | S&P 500 (`SP500_TICKERS`, with 33 dead tickers) and Russell 3000 only. No Dow 30, Nasdaq 100, Russell 2000 or industry lists |
+| Member prices | Stored daily prices lag for most large stocks (issue 33): 264 of 410 read were two sessions behind |
+
+**Only Jimmy can do.** Run any backfill of index history (the builder prepares
+the script on the pattern of `apps/api/scripts/backfill_gspc.py`; until it has
+run, R30 applies). Decide a paid data source if he wants industry index
+levels rather than their funds. Decide the daily price refresh (issue 33),
+which the stock ranking depends on. Name each PR to merge, unless he appoints a
+merger again.
+
+**After E4: the accuracy pass.** The planning session recomputes, against
+production and independently of the builder's code: each card's number and
+move; the change for every range on three entries; five dates read off a chart
+against the stored series; a selected range's change; and Top 3 and Bottom 3
+for one index over three ranges, from the stored member prices. It reports what
+matched, what did not, and what could not be checked.
+
+**Order: A → B → C → D → E.** A to D are merged.
 
 **Who builds:** the "IOS: Livermore" session carries every row, backend and
 iOS, one PR at a time and in this order: A2, A2b, B1, B2, B3, B4, C1, C2, C3,
