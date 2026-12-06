@@ -35,8 +35,8 @@ with IOS:Livermore, hand off work when needed."
 
 | Rows | Session | State |
 |---|---|---|
-| A1, A3, A3b, A4 (iOS) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403 |
-| A2, A2b, B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Told to send the A2 plan |
+| A1, A3, A3b, A4 (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404 |
+| A2b, B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building A2b; B1 plan to follow |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -52,6 +52,8 @@ sides is simpler.
 | 2026-12-05 | PR #401, A3 the trade screen | Reviewed, on plan and on the prototype. Read: the replay changes line by line, the structure of the new arithmetic, the hand-check table (screen = independent replay = old test). Seen on an iPhone 17e (390 × 844) in sample-account mode: the way in, the whole screen with the slider, the Odds clip. R20 holds there with about 12 pt to spare once a 70 pt bottom bar is added. iOS tests (326) and the simulator build passed; the Swift scan was not waited for. **Merged 2026-12-05 as ff0af25.** Two fixes sent to A3b: the odds denominator, and an upper bound on the prefilled give-up distance |
 | 2026-12-05 | PR #402, A3b Trade now | Reviewed, on plan. The ticket is text and the clipboard only; no network call. Odds now read 3 of 73 (4%) on NVDA with "167 of 240 ran out" beside it. Seen on an iPhone 17e in sample-account mode: R20 holds with about 30 pt clear with the bar in place. iOS tests (332) and the build passed. **Merged 2026-12-05 as 9571c77.** A4 given the go-ahead with its five changes spelled out |
 | 2026-12-05 | PR #403, A4 company-page entry points | Reviewed, on plan. Every changed line read: the five entries removed or repointed, nothing else on the page touched, the screens behind them kept. After-screenshots seen: the page ends at its disclaimer with one "Consider a trade" button; NVDA opens from it at 138.81 / 124.30 / 171.22. The decision card had ended both tabs, not only Price as the plan said; removed from both. iOS tests (332) and the build passed. **Merged 2026-12-05 as 4ba382b.** Slice A's iOS rows are complete |
+| 2026-12-05 | A2 plan from IOS: Livermore (account value, backend) | Go-ahead. One new read-only endpoint over the provider's existing account record; no table, no job, no write. Confirmed which accounts count toward the total. Added: a date for the total's freshness, the provider's definition of the value quoted in the PR, no values or account numbers in logs |
+| 2026-12-05 | PR #404, A2 account value (backend) | Reviewed, on plan. Every changed line of the service and route read: one provider call (`list_user_accounts`), nothing written, no trading call; a missing value is null, never zero. 19 new tests. The backend suite, the Postgres smoke test, the API-contract check and the iOS tests and build passed. **Merged 2026-12-05 as 2ccb76c.** Production, read a few minutes later: health 200 and `/api/snaptrade/account-value` present in the live API description. Not checkable by any session: a real value, which needs a signed-in user with a linked broker |
 
 ## Issues collected (not blocking)
 
