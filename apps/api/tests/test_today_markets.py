@@ -102,6 +102,13 @@ def db() -> Session:
         bar(session, "GLD", d, GLD_SPECIAL.get(d, 200.0))
     for i, d in enumerate(weekdays(date(2026, 11, 2), date(2026, 12, 4))):
         bar(session, "^GSPC", d, 7010.0 + 10 * i)
+    # EEM as production has it: stored prices stop on 2026-05-01.
+    for d in weekdays(date(2025, 11, 3), date(2026, 5, 1)):
+        bar(session, "EEM", d, 50.0)
+    # KBE: current, with a hole from Oct 15 to Nov 13.
+    for d in weekdays(date(2025, 11, 3), date(2026, 12, 4)):
+        if not (date(2026, 10, 15) <= d <= date(2026, 11, 13)):
+            bar(session, "KBE", d, 60.0)
     session.commit()
     svc._stored.clear()
     try:
@@ -147,7 +154,8 @@ def gspc_day_chart() -> IntradayChart:
 @pytest.fixture
 def api(db: Session, monkeypatch):
     state = SimpleNamespace(
-        quotes={"GLD": quote(330.0, TODAY_QUOTE), "^GSPC": quote(7297.07, TODAY_QUOTE)},
+        quotes={"GLD": quote(330.0, TODAY_QUOTE), "^GSPC": quote(7297.07, TODAY_QUOTE),
+                "EEM": quote(55.3, TODAY_QUOTE), "KBE": quote(61.7, TODAY_QUOTE)},
         intraday=Intraday(chart=gspc_day_chart()),
     )
     monkeypatch.setattr(routes, "_quotes", lambda: Quotes(state.quotes, db))
@@ -202,8 +210,54 @@ def test_ytd_is_labelled_as_the_last_close_of_the_previous_year(api) -> None:
 def test_a_lagging_series_says_how_many_sessions_have_no_stored_close(api) -> None:
     s = series(api, "gld", "1M")
     assert s["warnings"] == [
-        "1 session between Dec 3, 2026 and Dec 7, 2026 has no stored close; the line joins across them."
+        "1 session after Dec 3, 2026 has no stored close; the line joins across them to the latest price."
     ]
+
+
+@pytest.mark.parametrize("range_key", ["1M", "3M", "6M", "YTD", "1Y"])
+def test_a_series_that_stopped_months_ago_is_not_drawn_as_current(api, range_key) -> None:
+    # EEM: stored to May 1, quote from Dec 7. Before the fix 1M was "Close on
+    # May 1, 2026" to Dec 4: a seven-month move labelled 1M.
+    s = series(api, "eem", range_key)
+    assert s["covered"] is False and s["points"] == [] and s["change_pct"] is None
+    assert s["reason"] == "Stored daily prices stop on May 1, 2026."
+    assert s["through"] == "2026-05-01"
+
+
+def test_the_week_is_not_drawn_from_a_series_that_stopped(api) -> None:
+    api.intraday = Intraday(error=IntradayUnavailable("EEM"))
+    s = series(api, "eem", "1W")
+    assert s["covered"] is False
+    assert s["reason"] == ("Prices through the day aren't available for this week. "
+                           "Stored daily prices stop on May 1, 2026.")
+
+
+def test_a_gap_where_the_range_begins_refuses_the_range(api) -> None:
+    # KBE has no rows Oct 15 – Nov 13. 1M starts Nov 7: the last close on or
+    # before it is Oct 14, 17 sessions earlier.
+    s = series(api, "kbe", "1M")
+    assert s["covered"] is False
+    assert s["reason"] == "Stored daily prices have a gap where this range begins."
+
+
+def test_a_gap_inside_the_range_is_said(api) -> None:
+    s = series(api, "kbe", "3M")
+    assert s["covered"] is True
+    assert "No stored closes for 22 sessions between Oct 14, 2026 and Nov 16, 2026; " \
+           "the line joins across them." in s["warnings"]
+
+
+def test_the_catalogue_offers_what_the_series_route_draws(api) -> None:
+    body = api.http.get("/api/today/markets").json()
+    by_id = {e["id"]: e for e in body["entries"]}
+    assert by_id["eem"]["ranges"] == ["1D", "1W"]
+    assert by_id["kbe"]["ranges"] == ["1D", "1W", "3M", "6M", "YTD", "1Y"]
+    for entry_id in ("gld", "eem", "kbe", "sp500", "dow"):
+        for r in by_id[entry_id]["ranges"]:
+            if r not in ("1D", "1W"):
+                assert series(api, entry_id, r)["covered"] is True, (entry_id, r)
+        for r in by_id[entry_id]["not_covered"]:
+            assert series(api, entry_id, r)["covered"] is False, (entry_id, r)
 
 
 def test_without_a_newer_quote_the_last_value_is_the_stored_close(api) -> None:
@@ -294,7 +348,10 @@ def test_a_slow_quote_provider_does_not_hold_the_series(api, db: Session, monkey
     s = series(api, "gld", "1M")
     assert _time.monotonic() - started < 1.0
     assert s["last"] == {"t": "2026-12-03", "v": 200.0} and s["last_is_live"] is False
-    assert s["warnings"] == ["The latest price took too long to fetch; the range ends on its last stored close or bar."]
+    assert s["warnings"] == [
+        "1 session after Dec 3, 2026 has no stored close, and the latest price isn't available.",
+        "The latest price took too long to fetch; the range ends on its last stored close or bar.",
+    ]
 
 
 def test_a_failing_quote_provider_is_said(api, monkeypatch) -> None:
@@ -305,7 +362,7 @@ def test_a_failing_quote_provider_is_said(api, monkeypatch) -> None:
     monkeypatch.setattr(routes, "_quotes", lambda: Down())
     s = series(api, "gld", "1M")
     assert s["last_is_live"] is False
-    assert s["warnings"] == ["The latest price couldn't be fetched; the range ends on its last stored close or bar."]
+    assert s["warnings"][-1] == "The latest price couldn't be fetched; the range ends on its last stored close or bar."
 
 
 # ── nothing is written ───────────────────────────────────────────────────────
@@ -395,11 +452,12 @@ def test_months_before(day, months, expected) -> None:
     assert svc.months_before(day, months) == expected
 
 
-def test_missing_sessions_use_the_market_days_then_weekdays() -> None:
-    # Stored market days stop on Dec 2; Dec 3 and 4 are counted as weekdays.
-    assert svc.missing_sessions(date(2026, 11, 30), date(2026, 12, 7),
-                                [date(2026, 12, 1), date(2026, 12, 2)]) == 4
-    assert svc.missing_sessions(date(2026, 12, 4), date(2026, 12, 7), []) == 0
+def test_market_days_are_the_stored_sessions_then_weekdays() -> None:
+    days = svc.MarketDays(days=frozenset({date(2026, 12, 1), date(2026, 12, 2)}),
+                          first=date(2026, 12, 1), last=date(2026, 12, 2))
+    # Nov 30 is before the known days (a weekday, counted); Dec 3 and 4 after them.
+    assert days.count(date(2026, 11, 27), date(2026, 12, 4)) == 5
+    assert svc.missing_sessions(date(2026, 12, 4), date(2026, 12, 7), days) == 0
 
 
 # ── 1W for indexes: 5-minute bars merged ─────────────────────────────────────
@@ -544,3 +602,20 @@ def test_known_closures_and_big_moves(script) -> None:
 def test_the_script_takes_only_its_own_symbols(script) -> None:
     with pytest.raises(SystemExit):
         script.main(["--symbols", "AAPL"])
+
+
+def test_the_script_never_prints_an_error_that_could_hold_a_key(script, db: Session, caplog) -> None:
+    import logging as _logging
+
+    from app.services.fmp_client import FMPError
+    secret = "https://financialmodelingprep.com/stable/historical-price-eod/full?apikey=SECRET123"
+
+    async def boom(symbol):
+        raise RuntimeError(f"Client error for url {secret}")
+
+    caplog.set_level(_logging.INFO)
+    [r] = asyncio.run(script.run(["^DJI"], write=False, years=11, fetchers={"index": boom, "fund": None}))
+    assert r.failures == ["error: RuntimeError"]
+    assert "SECRET123" not in caplog.text
+    assert script.describe(FMPError("FMP rate limit exceeded.")) == "FMPError: FMP rate limit exceeded."
+    assert _logging.getLogger("httpx").level == _logging.WARNING

@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from app.core.concurrency import TTLCache
-from app.services.fmp_client import FMPClient, FMPNoDataError
+from app.services.fmp_client import FMPClient, FMPError, FMPNoDataError
 
 _log = logging.getLogger(__name__)
 
@@ -268,12 +268,13 @@ class IntradayChartService:
             raise NoIntradayPrices(symbol) from exc
         except Exception as exc:
             _log.warning("intraday chart: FMP bars failed for %s %s (%s), and 5-minute bars too: %s",
-                         symbol, range_key, first_error, exc)
+                         symbol, range_key, type(first_error).__name__, type(exc).__name__)
             raise IntradayUnavailable(symbol) from exc
         merged = merge_bars(raw, spec.minutes)
         # Logged at INFO until a production cycle shows the sizes (trap 14).
-        _log.info("intraday chart: %s %s from 5-minute bars (%s): %d bars -> %d",
-                  symbol, range_key, first_error, len(raw), len(merged))
+        _log.info("intraday chart: %s %s from 5-minute bars (%s: %s): %d bars -> %d",
+                  symbol, range_key, type(first_error).__name__,
+                  first_error if isinstance(first_error, FMPError) else "", len(raw), len(merged))
         return merged
 
     async def _official_closes(self, symbol: str, today: date) -> Dict[date, float]:

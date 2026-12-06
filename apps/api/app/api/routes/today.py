@@ -232,6 +232,7 @@ async def largest(
 
 from app.data import today_markets as catalogue  # noqa: E402
 from app.services import today_markets_service as markets_svc  # noqa: E402
+from app.services.price_data_service import last_completed_session  # noqa: E402
 from app.services.intraday_chart_service import (  # noqa: E402
     IntradayUnavailable,
     NoIntradayPrices,
@@ -345,15 +346,37 @@ async def _bounded_live(symbol: str):
     return markets_svc.live_of(quotes.get(symbol)), None
 
 
+def _catalogue_spans(db: Session, latest: date):
+    """Per symbol: (first stored, last stored, {range: last stored date on or
+    before the range's start}). One grouped query for the spans and one per
+    daily range; kept five minutes (R38)."""
+    key = ("catalogue_spans", latest)
+    cached = markets_svc._stored.peek(key)
+    if cached is not None:
+        return cached
+    symbols = [e.symbol for e in catalogue.CATALOGUE]
+    spans = markets_svc.stored_spans(db, symbols)
+    starts = {r: markets_svc.last_on_or_before(db, symbols, markets_svc.anchor(r, latest))
+              for r in markets_svc.DAILY}
+    days = markets_svc.market_days(db)
+    found = (spans, starts, days)
+    markets_svc._stored.put(key, found)
+    return found
+
+
 @router.get("/markets", response_model=MarketsView)
 def markets(db: Session = Depends(get_db)) -> MarketsView:
     """The catalogue Market today's cards and search are drawn from. Live
-    numbers come from /api/live/quotes with each entry's `symbol`."""
-    spans = markets_svc.stored_spans(db, [e.symbol for e in catalogue.CATALOGUE])
+    numbers come from /api/live/quotes with each entry's `symbol`. A daily
+    range is offered only when the series route would draw it, judged
+    against the last completed session."""
+    latest = last_completed_session(_now())
+    spans, starts, days = _catalogue_spans(db, latest)
     out: List[MarketEntryView] = []
     for e in catalogue.CATALOGUE:
         first, last = spans.get(e.symbol, (None, None))
-        daily = [r for r in markets_svc.DAILY if markets_svc.daily_covered(r, first, last)]
+        daily = [r for r in markets_svc.DAILY
+                 if markets_svc.coverage(r, first, starts[r].get(e.symbol), last, latest, latest, days) is None]
         offered = [r for r in markets_svc.RANGES if r in markets_svc.INTRADAY or r in daily]
         out.append(MarketEntryView(
             id=e.id, symbol=e.symbol, name=e.name, short_name=e.short_name, kind=e.kind,
@@ -378,12 +401,12 @@ async def market_series(
     if entry is None:
         raise HTTPException(status_code=404, detail="Not in the Market today catalogue.")
     now = _now()
+    latest = last_completed_session(now)
     closes: List[markets_svc.Close] = []
-    market_days: List[date] = []
+    days = markets_svc.MarketDays()
     if range_key != "1D":
         closes = markets_svc.load_closes(db, entry.symbol)
-        if closes and range_key != "1W":
-            market_days = markets_svc.calendar_after(db, closes[-1].day)
+        days = markets_svc.market_days(db)
         history_starts = closes[0].day if closes else None
     else:
         history_starts = markets_svc.stored_spans(db, [entry.symbol]).get(entry.symbol, (None, None))[0]
@@ -396,7 +419,8 @@ async def market_series(
         except (NoIntradayPrices, IntradayUnavailable):
             if range_key == "1W":
                 series = markets_svc.weekly_from_daily(
-                    entry, closes, live, now, "Prices through the day aren't available for this week.")
+                    entry, closes, live, days, latest, now,
+                    "Prices through the day aren't available for this week.")
             else:
                 basis, text = markets_svc.BASIS[entry.kind]
                 series = markets_svc.Series(
@@ -406,7 +430,7 @@ async def market_series(
             series = markets_svc.intraday_series(entry, range_key, chart, live, now)
         series.history_starts = history_starts
     else:
-        series = markets_svc.daily_series(entry, range_key, closes, live, market_days, now)
+        series = markets_svc.daily_series(entry, range_key, closes, live, days, latest, now)
     if quote_note and series.covered:
         series.warnings.append(quote_note)
     return _series_view(series)

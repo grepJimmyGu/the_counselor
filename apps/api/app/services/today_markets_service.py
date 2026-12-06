@@ -161,13 +161,49 @@ def stored_spans(db: Session, symbols: Iterable[str]) -> Dict[str, Tuple[date, d
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
-def calendar_after(db: Session, since: date) -> List[date]:
+def last_on_or_before(db: Session, symbols: Iterable[str], day: date) -> Dict[str, date]:
+    """Each symbol's last stored date on or before `day`: one grouped query."""
     rows = db.execute(
-        select(PriceBar.trading_date)
-        .where(PriceBar.symbol == CALENDAR_SYMBOL, PriceBar.trading_date > since)
-        .order_by(PriceBar.trading_date.asc())
+        select(PriceBar.symbol, func.max(PriceBar.trading_date))
+        .where(PriceBar.symbol.in_(list(symbols)), PriceBar.trading_date <= day)
+        .group_by(PriceBar.symbol)
     ).all()
-    return [r[0] for r in rows]
+    return {r[0]: r[1] for r in rows}
+
+
+@dataclass(frozen=True)
+class MarketDays:
+    """The market's sessions as far as they are known: ^GSPC's stored dates
+    between its first and last, weekdays outside them (no holiday table
+    exists in this codebase)."""
+    days: frozenset = frozenset()
+    first: Optional[date] = None
+    last: Optional[date] = None
+
+    def is_session(self, day: date) -> bool:
+        if self.first is not None and self.first <= day <= self.last:
+            return day in self.days
+        return day.weekday() < 5
+
+    def count(self, after: date, upto: date) -> int:
+        """Sessions d with after < d <= upto."""
+        n, day = 0, after + timedelta(days=1)
+        while day <= upto:
+            n += self.is_session(day)
+            day += timedelta(days=1)
+        return n
+
+
+def market_days(db: Session) -> MarketDays:
+    key = ("market_days",)
+    cached = _stored.peek(key)
+    if cached is not None:
+        return cached
+    rows = [r[0] for r in db.execute(
+        select(PriceBar.trading_date).where(PriceBar.symbol == CALENDAR_SYMBOL)).all()]
+    found = MarketDays(days=frozenset(rows), first=min(rows), last=max(rows)) if rows else MarketDays()
+    _stored.put(key, found)
+    return found
 
 
 # ── where a range starts ─────────────────────────────────────────────────────
@@ -188,22 +224,47 @@ def anchor(range_key: str, end: date) -> date:
     return months_before(end, DAILY_MONTHS[range_key])
 
 
-def daily_covered(range_key: str, first_stored: Optional[date], end: Optional[date]) -> bool:
-    return first_stored is not None and end is not None and first_stored <= anchor(range_key, end)
+# A daily range is offered only when its stored closes are close enough to be
+# what its label says (R28, R30):
+#   - the first value is at most 5 sessions before the range's start (a run
+#     of holidays is the reason for 5);
+#   - the last stored close is at most 3 sessions behind the latest session;
+#   - a run of more than 5 sessions with no stored close inside the range is
+#     said, not hidden.
+START_SLACK_SESSIONS = 5
+END_LAG_SESSIONS = 3
+GAP_SESSIONS = 5
 
 
-def missing_sessions(through: date, live_session: date, market_days: Sequence[date]) -> int:
-    """Sessions between the last stored close and the live quote's session,
-    both excluded: the market's stored dates where it has them, weekdays
-    after that."""
-    known = [d for d in market_days if through < d < live_session]
-    last_known = max(market_days) if market_days else through
-    day, extra = max(last_known, through) + timedelta(days=1), 0
-    while day < live_session:
-        if day.weekday() < 5 and day not in known:
-            extra += 1
-        day += timedelta(days=1)
-    return len(known) + extra
+def coverage(range_key: str, first_stored: Optional[date], at_or_before: Optional[date],
+             through: Optional[date], latest_session: date, end: date, days: MarketDays) -> Optional[str]:
+    """None when the range can be drawn, else the reason it can't.
+    `at_or_before`: the last stored date on or before the range's start."""
+    if through is None:
+        return "No daily prices are stored for this yet."
+    if days.count(through, latest_session) > END_LAG_SESSIONS:
+        return f"Stored daily prices stop on {_fmt(through)}."
+    start_on = anchor(range_key, end)
+    if at_or_before is None:
+        return f"Stored daily prices start on {_fmt(first_stored)}, after this range begins."
+    if days.count(at_or_before, start_on) > START_SLACK_SESSIONS:
+        return "Stored daily prices have a gap where this range begins."
+    return None
+
+
+def missing_sessions(through: date, live_session: date, days: MarketDays) -> int:
+    """Sessions strictly between the last stored close and the live quote's."""
+    return days.count(through, live_session - timedelta(days=1))
+
+
+def _gaps(closes: Sequence[Close], days: MarketDays) -> List[str]:
+    out: List[str] = []
+    for prev, cur in zip(closes, closes[1:]):
+        missing = days.count(prev.day, cur.day - timedelta(days=1))
+        if missing > GAP_SESSIONS:
+            out.append(f"No stored closes for {missing} sessions between {_fmt(prev.day)} and "
+                       f"{_fmt(cur.day)}; the line joins across them.")
+    return out
 
 
 def _jumps(closes: Sequence[Close]) -> List[str]:
@@ -228,8 +289,10 @@ def _fmt(day: date) -> str:
 
 def daily_series(
     entry: Entry, range_key: str, closes: Sequence[Close], live: Optional[Live],
-    market_days: Sequence[date], now: datetime,
+    days: MarketDays, latest_session: date, now: datetime,
 ) -> Series:
+    """`latest_session`: the live quote's session, or the last completed one
+    when there is no quote."""
     basis, text = BASIS[entry.kind]
     out = Series(id=entry.id, symbol=entry.symbol, range=range_key, covered=False,
                  basis=basis, basis_text=text, interval="1d", as_of=now)
@@ -241,10 +304,11 @@ def daily_series(
     out.through = through
     use_live = live is not None and live.session > through
     end = live.session if use_live else through
-    start_on = anchor(range_key, end)
-    before = [c for c in closes if c.day <= start_on]
-    if not before:
-        out.reason = f"Stored daily prices start on {_fmt(closes[0].day)}, after this range begins."
+    before = [c for c in closes if c.day <= anchor(range_key, end)]
+    newest = max(live.session, latest_session) if live is not None else latest_session
+    out.reason = coverage(range_key, closes[0].day, before[-1].day if before else None, through,
+                          newest, end, days)
+    if out.reason:
         return out
     first = before[-1]
     shown = [c for c in closes if c.day >= first.day]
@@ -252,29 +316,41 @@ def daily_series(
     out.points = [Point(t=c.day.isoformat(), v=c.value) for c in shown]
     out.first = Point(t=first.day.isoformat(), v=first.value)
     out.first_label = ("Last close of " + str(end.year - 1)) if range_key == "YTD" else f"Close on {_fmt(first.day)}"
+    out.warnings.extend(_gaps(shown, days))
     if use_live:
         out.last = Point(t=live.session.isoformat(), v=live.price)
         out.last_is_live, out.last_at = True, live.at
         out.points.append(out.last)
-        gap = missing_sessions(through, live.session, market_days)
-        if gap:
-            out.warnings.append(
-                f"{gap} session{'s' if gap > 1 else ''} between {_fmt(through)} and "
-                f"{_fmt(live.session)} {'have' if gap > 1 else 'has'} no stored close; "
-                "the line joins across them."
-            )
+        _say_lag(out, through, live.session, days)
     else:
         out.last = Point(t=through.isoformat(), v=closes[-1].value)
+        if live is None and through < latest_session:
+            _say_lag(out, through, latest_session + timedelta(days=1), days)
     out.change_pct = out.last.v / out.first.v - 1 if out.first.v else None
     if entry.kind == FUND:
         out.warnings.extend(_jumps(shown))
     return out
 
 
-def weekly_from_daily(entry: Entry, closes: Sequence[Close], live: Optional[Live], now: datetime,
-                      why: str) -> Series:
+def _say_lag(out: Series, through: date, next_shown: date, days: MarketDays) -> None:
+    """Sessions after the last stored close and before `next_shown` (the live
+    quote's session, or the day after the latest completed one)."""
+    gap = missing_sessions(through, next_shown, days)
+    if not gap:
+        return
+    sessions = f"{gap} session{'s' if gap > 1 else ''} after {_fmt(through)} {'have' if gap > 1 else 'has'}"
+    if out.last_is_live:
+        out.warnings.append(f"{sessions} no stored close; the line joins across them to the latest price.")
+    else:
+        out.warnings.append(f"{sessions} no stored close, and the latest price isn't available.")
+
+
+def weekly_from_daily(entry: Entry, closes: Sequence[Close], live: Optional[Live], days: MarketDays,
+                      latest_session: date, now: datetime, why: str) -> Series:
     """1W when no intraday prices can be had: the last five stored sessions'
-    closes, measured from the close before them, said as daily closes."""
+    closes, measured from the close before them, said as daily closes. The
+    same rules as the daily ranges: not drawn from a series that stops more
+    than 3 sessions ago or has a hole in the week."""
     basis, text = BASIS[entry.kind]
     out = Series(id=entry.id, symbol=entry.symbol, range="1W", covered=False, basis=basis,
                  basis_text=text, interval="1d", as_of=now)
@@ -283,21 +359,29 @@ def weekly_from_daily(entry: Entry, closes: Sequence[Close], live: Optional[Live
         out.reason = f"{why} Not enough stored daily prices to draw the week from daily closes."
         return out
     through = closes[-1].day
+    newest = max(live.session, latest_session) if live is not None else latest_session
+    if days.count(through, newest) > END_LAG_SESSIONS:
+        out.reason = f"{why} Stored daily prices stop on {_fmt(through)}."
+        return out
     use_live = live is not None and live.session > through
     tail = list(closes[-5:]) if use_live else list(closes[-6:])
+    if _gaps(tail, days):
+        out.reason = f"{why} Stored daily prices have a gap in the last week."
+        return out
     first = tail[0]
     out.covered, out.through = True, through
     out.points = [Point(t=c.day.isoformat(), v=c.value) for c in tail]
     out.first = Point(t=first.day.isoformat(), v=first.value)
     out.first_label = f"Close on {_fmt(first.day)}"
+    out.warnings.append(f"{why} Drawn from daily closes instead.")
     if use_live:
         out.last = Point(t=live.session.isoformat(), v=live.price)
         out.last_is_live, out.last_at = True, live.at
         out.points.append(out.last)
+        _say_lag(out, through, live.session, days)
     else:
         out.last = out.points[-1]
     out.change_pct = out.last.v / out.first.v - 1
-    out.warnings.append(f"{why} Drawn from daily closes instead.")
     return out
 
 

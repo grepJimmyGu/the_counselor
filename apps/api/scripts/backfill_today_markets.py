@@ -77,6 +77,10 @@ from app.db.session import SessionLocal  # noqa: E402
 from app.models.price_bar import PriceBar  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+# httpx logs every request's URL at INFO, and the providers' URLs carry the
+# API key: keep those loggers quiet so nothing secret reaches the terminal.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 log = logging.getLogger("backfill_today_markets")
 
 INDEX_SOURCE = "backfill_today_markets"
@@ -164,6 +168,17 @@ async def fetch_fund(symbol: str) -> List[Row]:
                        close=b["close"], adjusted_close=b["adjusted_close"], volume=b["volume"],
                        dividend=b.get("dividend_amount", 0.0), split=b.get("split_coefficient", 1.0))
                    for b in bars), key=lambda r: r.day)
+
+
+def describe(exc: Exception) -> str:
+    """What may be printed about a failure: our provider errors' own
+    messages, otherwise only the exception's type name."""
+    from app.services.alpha_vantage import AlphaVantageError
+    from app.services.fmp_client import FMPError
+
+    if isinstance(exc, (FMPError, AlphaVantageError)):
+        return f"{type(exc).__name__}: {exc}"
+    return type(exc).__name__
 
 
 # ── checks ───────────────────────────────────────────────────────────────────
@@ -298,8 +313,12 @@ async def run(symbols: Sequence[str], write: bool, years: int, fetchers=None) ->
         try:
             reports.append(await run_symbol(symbol, write, years, fetchers))
         except Exception as exc:
-            log.exception("%s: failed (%s); the others carry on", symbol, exc)
-            reports.append(Report(symbol=symbol, kind="?", failures=[f"error: {exc!r}"]))
+            # Never the exception's text, repr or traceback: an HTTP error's
+            # text holds the request URL, and with it the provider key. Our
+            # own provider errors carry only messages we wrote.
+            what = describe(exc)
+            log.info("%s: failed (%s); the others carry on", symbol, what)
+            reports.append(Report(symbol=symbol, kind="?", failures=[f"error: {what}"]))
     failed = [r.symbol for r in reports if not r.ok]
     log.info("%d symbols, %d rows %s; %s", len(reports), sum(r.to_insert for r in reports),
              "to insert (only those that passed were written)" if write else "would be inserted",
@@ -310,7 +329,7 @@ async def run(symbols: Sequence[str], write: bool, years: int, fetchers=None) ->
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Load Market today's stored daily history")
     parser.add_argument("--write", action="store_true", help="Insert the rows (default: dry run)")
-    parser.add_argument("--symbols", help="Comma-separated symbols from the lists above")
+    parser.add_argument("--symbols", "--only", dest="symbols", help="Comma-separated symbols from the lists above")
     parser.add_argument("--years", type=int, default=YEARS)
     args = parser.parse_args(argv)
     symbols = NEEDS_BACKFILL_INDEXES + NEEDS_BACKFILL_FUNDS
