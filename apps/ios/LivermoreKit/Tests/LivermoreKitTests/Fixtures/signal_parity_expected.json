@@ -1,0 +1,458 @@
+{
+  "cases" : [
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 3,
+        "up" : 0,
+        "weighted" : [
+          "trend200",
+          "cross",
+          "relative"
+        ]
+      },
+      "name" : "NVDA",
+      "short" : {
+        "down" : 2,
+        "up" : 0,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.11505314611195827
+        },
+        {
+          "id" : "move5",
+          "lean" : "down",
+          "number" : -0.07609324698821529
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 34.62637920194808
+        },
+        {
+          "id" : "trend200",
+          "lean" : "down",
+          "number" : -0.31010497182011565
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.2859780938745622
+        },
+        {
+          "id" : "cross",
+          "lean" : "down",
+          "number" : -0.03379010887281497
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.3957374871166408
+        },
+        {
+          "id" : "relative",
+          "lean" : "down",
+          "number" : -0.34340687796375435
+        },
+        {
+          "id" : "range",
+          "lean" : "down",
+          "number" : 0.11879981761272959
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 0,
+        "up" : 3,
+        "weighted" : [
+          "trend200",
+          "cross",
+          "relative"
+        ]
+      },
+      "name" : "AAPL",
+      "short" : {
+        "down" : 2,
+        "up" : 0,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.015091003062625563
+        },
+        {
+          "id" : "move5",
+          "lean" : "down",
+          "number" : -0.03533775868801259
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 46.86614689850782
+        },
+        {
+          "id" : "trend200",
+          "lean" : "up",
+          "number" : 0.1265022044668085
+        },
+        {
+          "id" : "trend50",
+          "lean" : "neutral",
+          "number" : 0.0034026976148002763
+        },
+        {
+          "id" : "cross",
+          "lean" : "up",
+          "number" : 0.12268205690958323
+        },
+        {
+          "id" : "momentum",
+          "lean" : "up",
+          "number" : 0.0809450886020564
+        },
+        {
+          "id" : "relative",
+          "lean" : "up",
+          "number" : 0.13327569775494286
+        },
+        {
+          "id" : "range",
+          "lean" : "up",
+          "number" : 0.8867840228755248
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 1,
+        "up" : 1,
+        "weighted" : [
+          "trend200",
+          "cross",
+          "relative"
+        ]
+      },
+      "name" : "MSFT",
+      "short" : {
+        "down" : 3,
+        "up" : 0,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.10161921042072708
+        },
+        {
+          "id" : "move5",
+          "lean" : "down",
+          "number" : -0.08694328903317439
+        },
+        {
+          "id" : "rsi",
+          "lean" : "down",
+          "number" : 27.067850775285223
+        },
+        {
+          "id" : "trend200",
+          "lean" : "neutral",
+          "number" : 0.006487065122421809
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.12909059170011172
+        },
+        {
+          "id" : "cross",
+          "lean" : "up",
+          "number" : 0.15567366195663923
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.09945967580548332
+        },
+        {
+          "id" : "relative",
+          "lean" : "down",
+          "number" : -0.04712906665259686
+        },
+        {
+          "id" : "range",
+          "lean" : "neutral",
+          "number" : 0.4787407005961474
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 0,
+        "up" : 2,
+        "weighted" : [
+          "trend200",
+          "cross",
+          "relative"
+        ]
+      },
+      "name" : "AMD",
+      "short" : {
+        "down" : 1,
+        "up" : 1,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.05861486134006555
+        },
+        {
+          "id" : "move5",
+          "lean" : "up",
+          "number" : 0.06265605125547635
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 45.56558881895015
+        },
+        {
+          "id" : "trend200",
+          "lean" : "up",
+          "number" : 0.0244581608337322
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.1502290467436176
+        },
+        {
+          "id" : "cross",
+          "lean" : "up",
+          "number" : 0.20556975607125194
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.0553426722784095
+        },
+        {
+          "id" : "relative",
+          "lean" : "neutral",
+          "number" : -0.0030120631255230457
+        },
+        {
+          "id" : "range",
+          "lean" : "neutral",
+          "number" : 0.5675180491635222
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 2,
+        "up" : 1,
+        "weighted" : [
+          "trend200",
+          "cross",
+          "relative"
+        ]
+      },
+      "name" : "JPM",
+      "short" : {
+        "down" : 1,
+        "up" : 0,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.030648110167911358
+        },
+        {
+          "id" : "move5",
+          "lean" : "neutral",
+          "number" : -0.01582239286598941
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 39.64646438876578
+        },
+        {
+          "id" : "trend200",
+          "lean" : "down",
+          "number" : -0.023116374547748952
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.04450729222655658
+        },
+        {
+          "id" : "cross",
+          "lean" : "up",
+          "number" : 0.02238731651720749
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.11373522194958718
+        },
+        {
+          "id" : "relative",
+          "lean" : "down",
+          "number" : -0.06140461279670073
+        },
+        {
+          "id" : "range",
+          "lean" : "neutral",
+          "number" : 0.4349919998385538
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 1,
+        "up" : 0,
+        "weighted" : [
+          "relative"
+        ]
+      },
+      "name" : "NVDA, last 100 sessions",
+      "short" : {
+        "down" : 2,
+        "up" : 0,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.11505314611195927
+        },
+        {
+          "id" : "move5",
+          "lean" : "down",
+          "number" : -0.07609324698821529
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 34.62257572134486
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.28597809387456274
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.3957374871166408
+        },
+        {
+          "id" : "relative",
+          "lean" : "down",
+          "number" : -0.34340687796375435
+        }
+      ]
+    },
+    {
+      "asOf" : "2026-12-04",
+      "long" : {
+        "down" : 0,
+        "up" : 0,
+        "weighted" : [
+          "relative"
+        ]
+      },
+      "name" : "AMD, last 130 sessions",
+      "short" : {
+        "down" : 1,
+        "up" : 1,
+        "weighted" : [
+          "trend20",
+          "move5",
+          "rsi"
+        ]
+      },
+      "signals" : [
+        {
+          "id" : "trend20",
+          "lean" : "down",
+          "number" : -0.058614861340066216
+        },
+        {
+          "id" : "move5",
+          "lean" : "up",
+          "number" : 0.06265605125547635
+        },
+        {
+          "id" : "rsi",
+          "lean" : "neutral",
+          "number" : 45.56468154964432
+        },
+        {
+          "id" : "trend50",
+          "lean" : "down",
+          "number" : -0.1502290467436187
+        },
+        {
+          "id" : "momentum",
+          "lean" : "down",
+          "number" : -0.0553426722784095
+        },
+        {
+          "id" : "relative",
+          "lean" : "neutral",
+          "number" : -0.0030120631255230457
+        },
+        {
+          "id" : "range",
+          "lean" : "down",
+          "number" : 0.19075993796424787
+        }
+      ]
+    }
+  ]
+}

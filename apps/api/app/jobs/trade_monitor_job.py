@@ -15,8 +15,9 @@ the user closes the trade.
 SWITCHED OFF BY DEFAULT (`trade_monitor_enabled`). While off, a run returns
 before reading anything: no price fetch, no write, no email.
 
-Signals turning against the trade (R23) are not here: they need the
-server-side signals of revamp B3, which adds a "signals_against" key.
+Signals turning against the trade (R23, revamp B3): `trade_signals.py`
+decides, once per turn, and this sends it under the "signals_against" key
+(level "changed", not "act").
 
 Prices are 5-minute bars from `IntradayBarService.get_bars`, which reads the
 `intraday_bars` cache and fetches from the provider only when the cache is
@@ -48,6 +49,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.jobs import trade_signals as signals
 from app.db.session import SessionLocal
 from app.models.trade_plan import TradePlan
 from app.models.user import User
@@ -69,7 +71,10 @@ LOOKBACK = timedelta(days=1)
 AT_PRICE = 0.005
 
 # Least recently checked first, across runs of this process. A plain dict:
-# no asyncio primitive (trap 22).
+# no asyncio primitive (trap 22). It lives in the process, so a deploy resets
+# the rotation; at this scale that costs nothing worth keeping state for.
+# A symbol is stamped whether its fetch worked or not, so symbols that keep
+# failing cannot hold the front of the queue and starve the rest.
 _last_checked: Dict[str, datetime] = {}
 
 
@@ -165,11 +170,13 @@ def monitor_trades() -> dict:
 
 
 async def run_trade_monitor(
-    *, db: Optional[Session] = None, bar_service=None, now_utc: Optional[datetime] = None,
+    *, db: Optional[Session] = None, bar_service=None, prices=None, now_utc: Optional[datetime] = None,
 ) -> dict:
-    """One run. `db`, `bar_service` and `now_utc` are seams for tests."""
+    """One run. `db`, `bar_service`, `prices` (the daily top-up) and
+    `now_utc` are seams for tests."""
     stats = {"enabled": True, "in_window": False, "symbols": 0, "deferred": 0,
-             "no_bars": 0, "trades": 0, "fired": 0, "emails": 0, "errors": 0}
+             "no_bars": 0, "trades": 0, "fired": 0, "emails": 0, "errors": 0,
+             "signals_fired": 0, "signals_skipped_behind": 0}
     if not get_settings().trade_monitor_enabled:
         stats["enabled"] = False
         return stats
@@ -184,6 +191,9 @@ async def run_trade_monitor(
     if bar_service is None:
         from app.services.intraday_bar_service import IntradayBarService
         bar_service = IntradayBarService()
+    if prices is None:
+        from app.services.price_data_service import PriceDataService
+        prices = PriceDataService()
     try:
         trades = db.execute(
             select(TradePlan).where(TradePlan.state.in_(("watching", "in_trade")))
@@ -193,6 +203,11 @@ async def run_trade_monitor(
             by_symbol.setdefault(trade.symbol, []).append(trade)
 
         cap = max(1, get_settings().trade_monitor_max_symbols)
+        # SPY's 5-minute bars, for "against the market", count as one symbol
+        # under the cap when a long-horizon trade is open.
+        needs_spy_today = any(t.horizon == "long" for t in trades) and cap > 1
+        if needs_spy_today:
+            cap -= 1
         never = datetime.min
         ordered = sorted(by_symbol, key=lambda s: (_last_checked.get(s, never), s))
         chosen, deferred = ordered[:cap], ordered[cap:]
@@ -200,10 +215,29 @@ async def run_trade_monitor(
         if deferred:
             _log.info("trade monitor: %d symbols over the cap of %d wait for the next run", len(deferred), cap)
 
+        # The market's daily closes: the benchmark, and the clock that says
+        # whether a symbol's closes are current.
+        market = None
+        spy_today = None
+        if chosen:
+            try:
+                market = await signals.load_series(db, signals.BENCHMARK, now, prices)
+                if needs_spy_today:
+                    spy_frame = await bar_service.get_bars(
+                        db, signals.BENCHMARK, RESOLUTION, now_et - LOOKBACK, now_et)
+                    db.commit()
+                    spy_today = _today(spy_frame, now_et)
+            except Exception:
+                db.rollback()
+                stats["errors"] += 1
+                _log.exception("trade monitor: market closes failed; signals skipped this run")
+                market = None
+
         for symbol in chosen:
             stats["symbols"] += 1
             symbol_trades = by_symbol[symbol]
             start = max(min(anchor_et(t) for t in symbol_trades), now_et - LOOKBACK)
+            _last_checked[symbol] = now.replace(tzinfo=None)
             try:
                 frame = await bar_service.get_bars(db, symbol, RESOLUTION, start, now_et)
                 db.commit()  # the bar cache rows the read wrote
@@ -212,12 +246,25 @@ async def run_trade_monitor(
                 stats["errors"] += 1
                 _log.exception("trade monitor: bars failed for %s", symbol)
                 continue
-            _last_checked[symbol] = now.replace(tzinfo=None)
             if frame is None or frame.empty:
                 stats["no_bars"] += 1
                 _log.info("trade monitor: no bars for %s; skipped", symbol)
                 continue
             bars = [(ts.to_pydatetime(), float(row["high"]), float(row["low"])) for ts, row in frame.iterrows()]
+            series = None
+            if market is not None:
+                try:
+                    series = await signals.load_series(db, symbol, now, prices)
+                except Exception:
+                    db.rollback()
+                    stats["errors"] += 1
+                    _log.exception("trade monitor: daily closes failed for %s", symbol)
+                if series is not None and not signals.is_current(series, market):
+                    stats["signals_skipped_behind"] += 1
+                    _log.info("trade monitor: %s daily closes end %s, behind the market's %s; signals skipped",
+                              symbol, series.last_date, market.last_date)
+                    series = None
+            today = _today(frame, now_et)
             for trade in symbol_trades:
                 stats["trades"] += 1
                 trade_id = trade.id
@@ -228,9 +275,16 @@ async def run_trade_monitor(
                         crossing = first_crossing(trade, key, bars)
                         if crossing is None:
                             continue
-                        if _claim(db, trade_id, key, crossing, now):
+                        if _claim(db, trade_id, key, crossing.bar_time_et, now):
                             stats["fired"] += 1
-                            if _notify(db, trade_id, crossing):
+                            if _notify(db, trade_id, key, crossing.level, crossing.bar_time_et):
+                                stats["emails"] += 1
+                    if series is not None:
+                        turn = signals.decide(db, trade, series, market, today, spy_today)
+                        if turn is not None and _claim(db, trade_id, signals.KEY, turn.at_et, now):
+                            stats["fired"] += 1
+                            stats["signals_fired"] += 1
+                            if _notify(db, trade_id, signals.KEY, 0.0, turn.bar_time_et, turn=turn):
                                 stats["emails"] += 1
                 except Exception:
                     db.rollback()
@@ -242,24 +296,42 @@ async def run_trade_monitor(
             db.close()
 
 
-def _claim(db: Session, trade_id: str, key: str, crossing: Crossing, now: datetime) -> bool:
+def _today(frame, now_et: datetime):
+    if frame is None or frame.empty:
+        return None
+    return signals.today_bar([(ts.to_pydatetime(), float(row["close"])) for ts, row in frame.iterrows()], now_et)
+
+
+def _claim(db: Session, trade_id: str, key: str, at_et: datetime, now: datetime) -> bool:
     """Record the reminder as sent, under a row lock, before sending it.
 
     Two runs at once (two processes during a deploy) cannot both claim the
     same key: the second waits on the lock and then finds it taken. A crash
     after this commit loses one reminder rather than sending two. SQLite
     ignores FOR UPDATE; tests run single-threaded.
+
+    A price key is claimed once. "signals_against" fires once per turn, so
+    it may be claimed again, but only for a later moment than the last.
     """
     row = db.execute(
         select(TradePlan).where(TradePlan.id == trade_id).with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
-    if row is None or row.state not in ("watching", "in_trade") or key in (row.fired or {}) or key not in keys_for(row):
+    existing = (row.fired or {}).get(key) if row is not None else None
+    at_utc = et_to_utc(at_et)
+    if key == signals.KEY:
+        taken = isinstance(existing, dict) and bool(existing.get("at")) and \
+            datetime.fromisoformat(existing["at"]) >= at_utc
+        allowed = row is not None and row.state in ("watching", "in_trade")
+    else:
+        taken = existing is not None
+        allowed = row is not None and key in keys_for(row)
+    if row is None or not allowed or taken:
         db.rollback()
         return False
     fired = dict(row.fired or {})
     fired[key] = {
-        "at": et_to_utc(crossing.bar_time_et).isoformat(),
+        "at": at_utc.isoformat(),
         "sent": now.astimezone(timezone.utc).isoformat(),
     }
     row.fired = fired
@@ -267,12 +339,15 @@ def _claim(db: Session, trade_id: str, key: str, crossing: Crossing, now: dateti
     return True
 
 
-def _notify(db: Session, trade_id: str, crossing: Crossing) -> bool:
+def _notify(
+    db: Session, trade_id: str, key: str, level: float, reached_at_et: Optional[datetime],
+    turn: Optional["signals.Turn"] = None,
+) -> bool:
     """The in-app notice, then the email. Best-effort: a failure is logged
     and never undoes the claim. Returns whether an email was sent."""
     from app.emails.trade_reminder import TradeReminder, body, render
     from app.models.notification_banner import NotificationBannerEntry
-    from app.services.notice_inbox import ACT, TRADE
+    from app.services.notice_inbox import ACT, CHANGED, TRADE
     from app.services.email_service import send_email
 
     trade = db.get(TradePlan, trade_id)
@@ -288,15 +363,21 @@ def _notify(db: Session, trade_id: str, crossing: Crossing) -> bool:
             expiry = str(opt.get("expiration"))
         option_label = f"${float(opt.get('strike', 0)):g} {opt.get('kind', '')}, {expiry}"
     reminder = TradeReminder(
-        symbol=trade.symbol, key=crossing.key, level=crossing.level, reached_at_et=crossing.bar_time_et,
+        symbol=trade.symbol, key=key, level=level, reached_at_et=reached_at_et,
         entry=trade.entry, give_up=trade.give_up, target=trade.target, quantity=trade.quantity,
         instrument=trade.instrument, option_label=option_label, entered=trade.state == "in_trade",
     )
+    if turn is not None:
+        reminder.horizon = trade.horizon
+        reminder.against_count = len(turn.against)
+        reminder.against = turn.details()
+        reminder.as_of_close = turn.as_of_close
     rendered = render(user, reminder)
     try:
         db.add(NotificationBannerEntry(
             user_id=user.id, title=rendered["subject"][:280], body=body(reminder)[:500],
-            strategy_slug=trade.id, source_kind=TRADE, level=ACT, symbol=trade.symbol,
+            strategy_slug=trade.id, source_kind=TRADE, level=CHANGED if turn is not None else ACT,
+            symbol=trade.symbol,
         ))
         db.commit()
     except Exception:
