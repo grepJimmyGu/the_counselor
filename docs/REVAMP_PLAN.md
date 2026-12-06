@@ -1,497 +1,433 @@
 # Revamp plan — iOS first
 
-**Status:** plan agreed with Jimmy across 2026-12-01 → 2026-12-03. Nothing is
-built. Written by the planning session; executing sessions build from it, one
-small PR per item in §6, and Jimmy merges by naming the PR.
+**Status:** this version approved by Jimmy on 2026-12-05 ("this is the version
+I want to build"). It replaces the plan first opened on 2026-12-03, which was
+built around named setups and a five-question screen; Jimmy rejected that as
+convoluted. Nothing is built.
 
-**Scope decided:** the iOS app first. The website follows only after Jimmy has
-seen the iOS version, and gets its own plan then. The backend work here is
-shared, so it is written to serve both.
+**Scope:** the iOS app. The website follows only after Jimmy has seen the iOS
+version, with its own plan. Backend work here is written to serve both.
 
-**What this is:** a restructure of what the product does and how you move
-through it. It is not a visual refresh. Jimmy's rule for the build: keep the
-existing UI/UX layout; add to existing screens before adding new ones.
+**How it is built:** backend PRs first, then one iOS building session, one
+small PR per item in §6. Jimmy merges by naming the PR.
 
-**Decided 2026-12-05, after the plan was opened:**
-
-- **Existing saved strategies are retired for now** (was Q1). The app stops
-  showing strategies saved from templates and the positions tracked on them.
-  Nothing is deleted on the backend.
-- **Push notifications wait** for the Apple Developer account (was Q4). The
-  first testable version reminds through the in-app "Needs you" list and
-  email, during regular market hours.
-- **Setup defaults must each come from a named, published trading method, and
-  stay configurable** (was Q5). The numbers in §4 do not all meet that yet;
-  §4 says which do.
-- **Priority: a workable version Jimmy can test**, ahead of completeness.
-
-**Prototype Jimmy validated:** <https://claude.ai/artifact/CXHPLCmLEfaJQxMokfz5W5>
-(private to Jimmy's account). Its source is in
-[`docs/revamp-prototype/Main.dc.html`](revamp-prototype/Main.dc.html): use it
-for copy, screen order and arithmetic. Every company and number in it is made
-up. It was never opened and checked by the session that wrote it.
+**Prototype Jimmy approved:** <https://claude.ai/artifact/CXHPLCmLEfaJQxMokfz5W5>
+(private to his account). Its source is
+[`docs/revamp-prototype/Main.dc.html`](revamp-prototype/Main.dc.html). Use it
+for screen order, copy and arithmetic. Every company and number in it is made
+up, and its odds and duration figures come from a formula written for the
+prototype, not from a replay of prices. Its logic was run across every screen
+and input without error; it was never looked at rendered by the session that
+wrote it.
 
 ---
 
-## 1. The goal, in Jimmy's words
+## 1. What the product is for
 
-> the user should be able to use app quickly check on stock profile, calculate
-> entry and exit price trigger based on proved methodology … and come up with
-> an automated trading strategy that user can turn on to receive notification
-> for execution in another app.
+Jimmy's words, 2026-12-05:
 
-Three standards for every loop:
+> our app is trying to make a user trade smarter. By smarter, it means we give
+> them more information. We help them conduct a quick calculated risk, and we
+> help them to monitor the status and track the momentum clearly.
 
-- **(a) Clear value.** Each loop has one goal, one path, guidance and the
-  right tools.
-- **(b) Lean.** Anything that does not serve the loop leaves the main paths.
-- **(c) Few, guided strategies.** A handful of setups split into short-term
-  and long-term, each walked through, instead of a gallery of 19 templates.
+**Who:** someone who trades from a phone and cannot sit at a PC drawing charts.
 
-And three for a setup:
+**The exchange:** broker apps hand over raw material (a chart with fifty
+indicators, a news feed) and leave the working to the user. Livermore hands
+over the worked answer: a sentence and a number in place of a chart to read, a
+calculator in place of a spreadsheet, a monitor in place of watching a screen.
 
-- **Provable on history.** Any setup can be backtested on the stock.
-- **Configurable and transparent.** The user sees the indicators used and
-  watched, and can change their numbers.
-- **Impact estimate.** A loss and a win estimate, in the user's own size.
+**Two rules for earning trust**, on every screen:
 
-"Proved" needs care. The source playbook
-(`General_Trading_Playbook.md`, in Jimmy's Downloads, not in the repo) says its
-own parameters are untested hypotheses. The app may say "from a named method,
-tested on this stock's history". It may not say "proven".
+1. **Show the working.** Every insight opens to its arithmetic.
+2. **Link the chart.** Wherever the app reads the price directly, the user can
+   see that read drawn on a chart.
 
-**Livermore never places an order.** A plan is saved, monitored and reminded.
-The trade happens in the user's broker app.
+And one for credibility: **every term and method has an explanation a tap
+away**, naming what it means, how it is calculated and where the method comes
+from. Where there is no outside source the card says so.
+
+**Livermore never places an order.** A trade is considered, watched and
+reminded. It is placed in the user's broker app.
 
 ---
 
-## 2. The four loops
+## 2. The factors behind a trade, and where each lives
 
-| Loop | Goal | Path |
+| Factor | The user's question | Where |
 |---|---|---|
-| **1. Browse** | Find stocks worth planning a trade on | Market: where money moved between sectors, top and bottom stocks, your own stocks nearest an entry → company page |
-| **2. Plan** | Leave with entry, wrong-at price, size and exits worked out by a named method | Company page → Plan a trade → direction, horizon, setup → the trade in numbers → backtest → save |
-| **3. Act** | Never miss the planned trade; execute it elsewhere | Trade now (numbers recalculated from the price now, open the broker app) or Trade later (turn on a monitor; get reminded) |
-| **4. Review** | One place for every plan and its state | Plans: reminders that need you on top, then each plan as draft / watching / in a trade / closed |
+| Attention | "Why am I looking at this?" | **Today** (home) |
+| Momentum | "Is it going my way, and is that changing?" | **Company page, Price tab** |
+| Timing | "Is this a good price?" | **Consider a trade** |
+| Odds | "Does this usually work?" | **Consider a trade** |
+| Payoff | "What do I make or lose?" | **Consider a trade**, as the headline |
+| Duration | "How long will it take?" | **Consider a trade** |
+| Wind | "Is momentum with this trade?" | **Consider a trade** |
+| Story | "Why would it move?" | Not worked on. The Financials tab stays as it is |
 
-### Navigation
-
-| Today (5 tabs) | After |
-|---|---|
-| Research · Strategies · Agent · Actions · Account | **Market · Plans**, plus an Account button at the top right of both |
-
-- Planning is a flow entered from a company page. It is not a tab.
-- Reminders sit at the top of Plans under "Needs you"; the Plans tab shows the
-  count. There is no separate alerts tab: Jimmy judged it and Account too thin
-  to be tabs.
-- Search, watchlist and recently viewed, today on the Research tab, move to
-  Market. **Not yet designed** — see open question Q9.
+Decided against for now: reach, noise, path and gap evidence; the user's own
+trading record; event risk (no earnings-date source was found in the backend).
 
 ---
 
-## 3. What each screen is
+## 3. The screens
 
-### 3.1 Market (new screen; replaces the Research tab's market strip)
+Two tabs, **Today** and **Plans**, and an Account button at the top right.
+
+### 3.1 Today
 
 Top to bottom:
 
-1. **For you / Whole market** switch. "For you" means followed sectors plus
-   the watchlist.
-2. **Ready to plan.** A sideways row of the user's stocks (watchlist and
-   followed sectors) ordered by distance to an entry trigger, each showing the
-   setup and the distance. Tapping opens the company page.
-3. **Where money moved, last 5 weeks.** One row per sector, one block per
-   week, coloured from money out to money in, with the 5-day return at the
-   end. Followed sectors first under "For you". Tapping a row opens a one-line
-   reading, that sector's stocks as tiles, and Follow / Stop following.
-4. **Today's movers** as bars: gains to the right, losses to the left, scoped
-   to "For you", the whole market, or the tapped sector.
-5. "How do I read this?" — one tap, plain words, and it says the view
-   describes the past.
+1. **Ask bar.** Opens the chat (§3.2).
+2. **Trending on Reddit and X.** A row of tickers and themes; tapping one asks
+   about it.
+3. **Your stocks today.** A packed block of tiles, one per stock on the user's
+   list. Size is how far today's move is from that stock's normal day; colour
+   is direction and strength. The block has a fixed height of about a third of
+   the first screen, never more than half, however many stocks it holds. It
+   shows the six most unusual, with "show all" fitting the rest into the same
+   block.
+4. **Prices you care about.** Each stock with a level the user set (an entry,
+   a give-up price, an alert) as a bar showing how close the price is.
+5. **Where money moved.** One row per sector, five weekly blocks from money
+   out to money in, and the 5-day return. Tapping a sector opens a one-line
+   reading and the stocks changing most in it today, with a mark on any that
+   are trending.
 
-Money flow is the existing Chaikin Money Flow (20 days) in
-`market_pulse_service.py`. The blue-to-orange scale is deliberate: the app's
-gain and loss colours are reserved for gains and losses (`Theme.swift`).
+**The user's list** is their watchlist plus what the linked broker shows they
+hold. Ways to add to it: from the broker, from a screenshot of the iPhone
+Stocks list read on the device, or typed. No public way was found for an app
+to read the iPhone Stocks watchlist directly; that was a web search, not a
+check of Apple's developer documentation.
 
-### 3.2 Company page — layout unchanged, five entry points changed
+**Not designed:** what a user with an empty list sees, and where ticker search
+goes. See Q3.
 
-Jimmy's instruction: keep the page exactly as it is. Only what leads into a
-removed or moved feature changes.
+### 3.2 Ask
 
-| # | Where | Today | Change |
-|---|---|---|---|
-| 1 | Bottom bar, main button | "Test a strategy" → template gallery | Becomes **"Plan a trade"** |
-| 2 | Bottom bar, second button | "Trade" → in-app order ticket | Removed |
-| 3 | "More on", third row | "Options" → options builder | Removed; options are chosen inside the plan |
-| 4 | Price tab, under the entry and exit test | "Backtest a strategy with this stop and target" and "Buy at your broker" | One button, **"Plan a trade with these levels"**, which opens the plan on "Your own levels" with the three prices carried over |
-| 5 | Price tab, last card | "Decide yourself" / "Let a rule decide" | Card removed |
+A basic chat that answers from the latest news collected and the market data
+in the app. Each answer is a short paragraph, a small picture, and a "What
+this used" list naming the news items, post counts and data behind it. The
+user can open the stock from the answer. Post counts are presented as
+attention, not direction.
 
-Everything else stays: header, price, day range, the Financials / Price tabs
-and every section in them, News & sentiment, Supply chain, the watchlist star.
+### 3.3 Company page
 
-### 3.3 Plan a trade — built on the three existing builder screens
+Layout unchanged. The Financials tab is untouched.
 
-The app already has set up → Settings → Backtest → save
-(`TemplateSetupView`, `StrategyCustomizeView`, `BacktestResultView`). The plan
-reuses that layout.
+**Price tab — signals weighted by horizon.** A Short-term / Long-term switch
+at the top. The three signals that matter most for that horizon are large
+cards, each with its value, its lean and a marker on a scale. The rest sit
+below as background. Tapping a card opens its arithmetic, a chart with the
+reference drawn, and "Method and source".
 
-**Screen 1, "Plan a trade"** (the set-up screen's shape: "How it works",
-"Set it up", Run backtest in the bottom bar)
+| Horizon | Weighed most | Background |
+|---|---|---|
+| Short-term | Price against the 20-day average · five-day move · RSI | Price against the 50-day average · three-month momentum · 52-week range |
+| Long-term | Price against the 200-day average · 50-day against 200-day · against the market | Three-month momentum · price against the 50-day average · 52-week range |
 
-- Two switches at the top, embedded, not steps: **I think it goes up / I think
-  it goes down**, and **Short-term / Long-term**.
-- **Setup list** for that pair. Each is checked against the stock today and
-  marked Available or Not set up, with the missing condition named. A setup
-  that is not set up cannot be chosen. "Your own levels" is always available.
-- **How it works**: the rule in a sentence, then "What Livermore watches" —
-  each indicator with its current value.
-- **The trade**: entry trigger, wrong-at price, risk per share (1R); Shares or
-  Call option (Put only, on the down side); size; the exits as prices.
-- **Set it up**: test period, and the Settings row.
+The 20-day average and the five-day move are new; the app computes the others
+today (`TechnicalRead.swift`). The weighting is the planning session's
+proposal, shown to Jimmy in the prototype and not argued.
 
-**Screen 2, "Settings"** (the existing sections, same order)
+**Trend model:** as today.
 
-- **Money**: account value from the linked broker; costs as today.
-- **The rule**: a stepper per indicator number. Changing one changes the entry
-  and wrong-at prices, shown underneath, and what the backtest runs. For "Your
-  own levels" the three prices are edited here.
-- **Risk level**: Lower / Medium / Higher, now meaning 0.5% / 1% / 2% of the
-  account at risk on the trade.
-- **Exit plan**: the exits as prices. For own levels, "My target" or
-  "30 / 30 / 40".
+**Key levels:** as today, with their purpose stated: prices where the stock
+has turned or stalled, against which an entry, a give-up price or a target is
+set. Each level says what it is commonly used for.
 
-**Screen 3, "Backtest"** (the existing result screen; Save in the bottom bar)
+**Entry points that change:**
 
-- **The numbers**: trades, winning trades with the break-even rate beside it,
-  average win and average loss in R, the result per trade.
-- **At your size**: loss if the stop is hit (arithmetic, known in advance; a
-  gap can make it larger), the average past winner and the per-trade result in
-  dollars (a record, not a forecast).
-- A plain warning when the trade count is small.
-- Year by year, the trade log and "Settings used", as today.
+| Where | Today | Change |
+|---|---|---|
+| Bottom bar, main button | "Test a strategy" → template gallery | Becomes **"Consider a trade"** |
+| Bottom bar, second button | "Trade" → in-app order ticket | Removed |
+| "More on", third row | "Options" → options builder | Removed; call and put are inside the trade screen |
+| Under the entry and exit test | "Backtest a strategy…" and "Buy at your broker" | Removed with the test itself, which becomes the trade screen |
+| Price tab, last card | "Decide yourself" / "Let a rule decide" | Removed |
 
-### 3.4 Act
+### 3.4 Consider a trade
 
-After save, "What next?" offers two things:
+One screen, built to fit without scrolling. Two users, no separate paths:
 
-- **Trade now.** The numbers are recalculated from the price now. A card shows
-  what to enter at the broker (buy, limit, stop, first target, at risk), an
-  "Open <broker>" button, "I placed it", and "Skip this trade, keep the plan".
-- **Trade later.** Turn on a monitor: remind when the stock reaches the entry
-  trigger, during regular hours or at any hour. The reminder carries entry,
-  size and the wrong-at price. After the user records the entry, each exit is
-  reminded too.
+- **Determined:** reads the payoff and goes to Trade now.
+- **Hesitant:** moves a price or the risk and watches the numbers change.
 
-### 3.5 Plans
+Top to bottom:
 
-"Needs you" (reminders waiting) on top, then every plan with its state and one
-line: draft, watching, in a trade, closed. Opening a plan returns to it.
+1. **Payoff card** (the headline). What is lost if the give-up price is hit
+   and what is made at the target, at the user's size. Under it one tag
+   (ahead of, about, or behind break-even) and one line with the ratio and the
+   odds.
+2. **Shares / Call / Put.** Put is how a fall is traded; there is no
+   short-selling.
+3. **Enter at, Give up at, Target.** Each a box the user can type into, with
+   − and + beside it. Prefilled from the key levels.
+4. **Risk on this trade.** A slider in its own tinted row, from 0.1% to 5% of
+   the account, showing the percentage and the dollars.
+5. **Four reference cards**, two by two: **Timing, Odds, Duration, Wind.** Each
+   shows a headline number, a line of detail and a small bar. Tapping one
+   opens a clip the user can check:
+   - Timing: the user's three prices on a ladder with the key levels and the
+     price now.
+   - Odds: a chart of the most recent winning example with the three prices
+     drawn on it, and the last 30 tries as dots.
+   - Duration: a histogram of trading days to settle.
+   - Wind: the three weighted signals, each marked with or against the trade.
+   Each clip ends with how it is worked out and "Method and source".
+6. **History bar:** 1M, 3M, 6M, 1Y, 2Y, 3Y. Sets the range the odds and
+   duration are drawn from.
+7. **Bottom bar:** Watch · Trade now.
 
-### 3.6 Account
+If the three prices are in the wrong order, the payoff blanks and a line says
+what to fix. With no broker linked, the payoff is per share and no size is
+shown.
 
-A short list behind the top-right button: brokerage (read-only link),
-followed sectors, reminders, password and sign-in (unchanged).
+### 3.5 Trade now, Watch, and Plans
+
+- **Trade now:** the order to enter at the broker (buy, limit, stop, target,
+  at risk), an "Open <broker>" button, and "I placed it".
+- **Watch:** reminders when the stock reaches the entry, then the give-up
+  price or the target, or when the weighted signals turn against the trade.
+  In-app and by email, during regular market hours.
+- **Plans:** reminders waiting ("Needs you") on top and counted on the tab,
+  then each trade with its state: watching, in a trade, closed.
 
 ---
 
-## 4. The setups
-
-Each setup is a condition, an entry trigger, a wrong-at level and an exit rule,
-all from the stock's own daily prices. Short-term reads 10 to 20 days;
-long-term reads the 50-day, 200-day and 12-month figures.
-
-Jimmy gave permission to propose these numbers for his review and saw them in
-the prototype. **They are defaults, adjustable in Settings, and none has been
-backtested as a set.**
-
-### Where the numbers came from
-
-Jimmy asked on 2026-12-05. The honest account:
-
-| Number | Source | Standing |
-|---|---|---|
-| Breakout: 20-day high in, 10-day low out | The repo's existing `trend-following` template, which cites Donchian and Covel's *Trend Following* | From a published method |
-| Rebound: 20-day bands, 2 deviations | The repo's existing `bollinger-mean-reversion` template, which cites Bollinger (2002) and Connors & Alvarez (2009). The template's own note says the evidence is mixed and parameter-sensitive | From a published method |
-| Trend: 12-month return positive | The repo's existing `time-series-momentum` template, which cites Moskowitz, Ooi & Pedersen (2012) | From a published method, but published as a monthly rule across many markets, not a single-stock entry |
-| Trend: close above the 50-day high | The planning session's choice | **No source** |
-| Stop at 3 × ATR(14) | The playbook, which offers it as "a candidate to test" | **Illustrative** |
-| 30 / 30 / 40 at 2R and 3R | The playbook, which calls it "illustrative … not a system attributed to any one practitioner" | **Illustrative** |
-| Pullback, Fade, Rally, and every down-side mirror | The planning session's choice | **No source** |
-
-So three of the numbers trace to a published method through templates already
-in the repo, and the rest do not. Jimmy's rule now: each default must name the
-published method it comes from. Replacing the unsourced rows with sourced ones
-is open work (Q5); until it is done, PR 2.1 builds the mechanism and the three
-sourced setups only.
-
-### Up side (shares or a call)
-
-| Setup | Condition and entry | Wrong at | Exit | In the engine today |
-|---|---|---|---|---|
-| Short · **Breakout** | First daily close above the highest high of 20 days | Lowest low of 10 days | 30% at 2R, 30% at 3R, trail the rest on a close below the 10-day average | Yes: `breakout`, `entry_window` 20, `exit_window` 10 |
-| Short · **Rebound** | After a close below the lower band (20 days, 2 deviations), the first close back above it | Low of the dip | Everything at the 20-day average | Bands yes: `bollinger_mean_reversion` 20 / 2. The stop and this exit are new |
-| Long · **Trend** | 12-month return positive, and a close above the highest high of 50 days | 3 × ATR(14) below entry | 30% at 2R, 30% at 3R, trail on the 50-day average | Partly: `time_series_momentum` (252 days) exists as a monthly multi-stock rule. The single-stock combination is new |
-| Long · **Pullback in an uptrend** | Above the 200-day average; touches the 50-day average and closes back above it | Low of the pullback | Same as Trend | No |
-
-### Down side (a put only — there is no short-selling)
-
-Mirror images: **Breakdown** (close below the 20-day low; wrong at the 10-day
-high), **Fade** (close back below the upper band), **Downtrend** (12-month
-return negative and a close below the 50-day low; wrong 3 × ATR above),
-**Rally in a downtrend** (below the 200-day, touches the 50-day and closes
-back below). None exists in the engine.
-
-### Your own levels (either side)
-
-The user sets entry, wrong-at and, optionally, a target. Exit by "My target"
-(everything at that price) or "30 / 30 / 40" (targets from the entry and
-wrong-at prices; trail on the 10-day average for short-term, the 50-day for
-long-term). Reached from the setup list or from the entry and exit test.
-
-### Arithmetic, from the playbook
+## 4. Arithmetic and methods
 
 ```text
-Risk budget          = account value × risk level
-1R (per share)       = |entry − wrong-at|
-Shares               = floor(risk budget ÷ 1R)
-Targets              = entry ± 2R, entry ± 3R
-30 / 30 / 40         = sell 30% of the original shares at 2R, 30% at 3R, trail 40%
+Unusual today        = today's % move ÷ the stock's average daily range (14 days), as a %
+Risk budget          = account value × risk %
+Shares               = floor(risk budget ÷ |entry − give-up|)
+Lose                 = shares × |entry − give-up|
+Make                 = shares × |target − entry|
 Contracts (option)   = floor(risk budget ÷ (premium × 100)); the premium is the whole risk
-Break-even win rate  = 1 ÷ (1 + average win in R)
-Per trade, past      = win rate × average win − loss rate × 1R
+Make (option)        = contracts × 100 × max(0, distance past the strike at the target − premium)
+Break-even           = give-up distance ÷ (give-up distance + target distance)
+Odds                 = share of past tries on which the target was reached before the give-up price
+Duration             = median trading days from entry to either outcome
+Wind                 = how many of the three weighted signals lean the way the trade needs
 ```
 
-R is fixed when the entry is recorded and is not reset when the stop tightens.
-A trailing stop only ever moves in the trade's favour.
+Odds and duration come from replaying the user's three prices, as distances
+from the price, from every trading day in the chosen range. The app already
+does this on the device (`BracketPlan` / `BracketResult` in
+`PriceModel.swift`), including the rule that a day touching both prices counts
+as a loss, and it already reports the median days.
+
+Methods and their sources, as shown on the explanation cards:
+
+| Term | Source named |
+|---|---|
+| RSI; average daily range (ATR) | J. Welles Wilder Jr., *New Concepts in Technical Trading Systems* (1978) |
+| Money flow | Chaikin Money Flow, developed by Marc Chaikin |
+| Risk per trade, break-even against payoff | Van K. Tharp, *Trade Your Way to Financial Freedom* |
+| Moving averages, rate of change, 52-week range, against the market | Standard definitions; the 20, 50 and 200-day lengths are convention |
+| Odds, duration, timing, wind | Livermore's own calculation; no outside source |
+
+These citations are from the planning session's memory. **Verify each before
+it ships in the app.**
 
 ---
 
 ## 5. Requirements
 
-Each is a behaviour a session can test. ⚑ marks one with an open question in
-§9.
+Each is a behaviour a session can test. ⚑ marks one with an open question.
 
-**Browse**
-- R1. Market shows one row per sector with five weekly money-flow blocks and
-  the 5-day return, and the date the data is from.
-- R2. "For you" puts followed sectors first and limits the movers to followed
-  sectors plus the watchlist; "Whole market" shows everything.
-- R3. Tapping a sector row shows a one-line reading, its stocks, and a Follow
-  control whose state survives a relaunch and a second device.
-- R4. Today's movers are shown as signed bars and open the company page.
-- R5. "Ready to plan" lists the user's stocks with an available setup, nearest
-  the entry trigger first, each with setup name and distance. Empty state says
-  why it is empty.
+**Today**
+- R1. The tile block shows the user's stocks sized by today's move ÷ normal
+  day and coloured by direction; its height is fixed and under half the first
+  screen for any number of stocks. ⚑ (empty list)
+- R2. Tapping a tile opens that company.
+- R3. "Prices you care about" lists each stock with a level the user set, and
+  how far the price is from it.
+- R4. The sector rows show five weekly money-flow values and the 5-day return,
+  with the date the data is from. Tapping a row shows the sector's stocks
+  ordered by how unusual today is.
+- R5. A trending row shows tickers and themes with post counts. ⚑ (source)
+- R6. The user's list combines the watchlist and linked-broker holdings, and
+  can be added to by typing and from a screenshot.
 
-**Company page**
-- R6. The page's layout and sections match today's except the five changes in
-  §3.2.
-- R7. "Plan a trade with these levels" opens the plan on "Your own levels"
-  with the test's three prices.
+**Ask**
+- R7. An answer names the news items, post counts and data it used.
+- R8. An answer can open the company it is about.
 
-**Plan**
-- R8. Direction and horizon are switches on the plan screen; changing either
-  re-lists the setups without leaving the screen.
-- R9. Each setup shows Available or Not set up from the stock's own data; a
-  setup that is not set up names the missing condition and cannot be chosen.
-- R10. For the chosen setup the screen shows the rule, every indicator with
-  its current value, the entry trigger, the wrong-at price and 1R.
-- R11. Each indicator number can be changed within a stated range; the entry
-  and wrong-at prices and the backtest follow the change.
-- R12. With a linked broker, the screen shows shares, dollars at risk and the
-  position as a share of the account, with the arithmetic in words. Without
-  one, no size is shown and the prices still are.
-- R13. Risk level offers 0.5%, 1% and 2%; the size follows it.
-- R14. On the up side the instrument is Shares or a Call; on the down side a
-  Put only. Contracts come from the same risk budget. If one contract costs
-  more than the budget, the screen says so.
-- R15. Exits are shown as prices with the shares at each: stop, 2R, 3R, trail
-  (or the setup's own exit). ⚑
-- R16. Own levels: the app refuses a wrong-at price on the winning side of the
-  entry or a target on the losing side, and says why.
-- R17. "Run backtest" runs these exact rules on this stock over the chosen
-  period and reports trades, win rate, break-even rate, average win and loss
-  in R, and the per-trade result.
-- R18. With a linked broker the result also shows the loss at the stop, the
-  average past winner and the per-trade result in dollars, the last two
-  labelled as a record of the past. For an option, only the maximum loss and
-  the breakeven are given in dollars.
-- R19. Fewer than 20 trades shows a small-sample warning. ⚑ (threshold)
-- R20. A plan can be saved; it then appears in Plans as a draft.
+**Price tab**
+- R9. Switching Short-term / Long-term changes which three signals are large
+  and which are background.
+- R10. Every signal opens to its arithmetic with the real numbers, a chart
+  with the reference drawn, and a method card.
 
-**Act**
-- R21. "Trade now" recalculates from the latest price and shows the order to
-  enter. No request that places an order is sent from the app.
-- R22. "Open <broker>" hands off to the broker's app where the app can; the
-  user returns and records "I placed it" or skips. A skip keeps the plan.
-- R23. "Trade later" turns on a monitor. When the entry trigger is met, one
-  reminder is produced, once, carrying entry, size and wrong-at price. ⚑
-  (hours, channel)
-- R24. After the entry is recorded, each exit produces one reminder with the
-  shares to sell; a closed plan produces none.
-- R25. A monitor can be turned off and the plan is kept.
+**Consider a trade**
+- R11. The payoff shows the loss at the give-up price and the gain at the
+  target, at the user's size, and updates when any input changes.
+- R12. Entry, give-up and target accept typed values and − / + steps.
+- R13. Risk is a slider from 0.1% to 5%; shares or contracts follow it.
+- R14. Prices in the wrong order blank the payoff and say what to fix.
+- R15. Call and Put size from the same risk budget; if one contract costs
+  more than the budget the screen says so.
+- R16. Odds and duration are computed from this stock's own prices over the
+  chosen range, 1 month to 3 years, and state how many days were tried.
+- R17. Each reference card opens a clip showing an example or a picture, its
+  arithmetic, and a method card.
+- R18. Wind counts the three signals weighted for the horizon chosen on the
+  Price tab.
+- R19. With no broker linked, payoff is per share and no size is shown.
+- R20. The screen fits a standard iPhone without scrolling until a clip is
+  opened.
 
-**Review**
-- R26. Plans lists every plan with its state and a one-line summary; waiting
-  reminders are on top and counted on the tab.
-- R27. Opening a plan shows its rules and numbers as saved.
+**Act and review**
+- R21. "Trade now" shows the order to enter. No request that places an order
+  is sent.
+- R22. "Watch" produces one reminder, once, when the entry is reached, and
+  after the user records an entry, one at the give-up price or the target.
+- R23. A reminder is also produced when the weighted signals turn against the
+  trade. ⚑ (definition)
+- R24. Plans lists every trade with its state; waiting reminders are on top
+  and counted on the tab.
 
-**Lean**
-- R28. The app has two tabs, Market and Plans, and an Account button.
-- R29. The template gallery, the Agent tab and the in-app order ticket cannot
-  be reached from any screen. ⚑ (what happens to what users already have)
+**Throughout**
+- R25. Every term listed in §4 has a method card with meaning, method and
+  source.
+- R26. The app has two tabs, Today and Plans, and an Account button. The
+  template gallery, the Agent tab, the in-app order ticket and strategies
+  saved from templates cannot be reached.
 
 ---
 
 ## 6. Slices
 
-Backend first inside each slice. One PR per numbered item. Every backend PR:
-tests, Python 3.9 compatible, the static-import check, and a refreshed
-`apps/ios/.../openapi.json` when an endpoint the app calls changes. Every iOS
-PR: `swift test`, fixtures for `-demo` that decode through the real decoder,
-and an honest "checked against" line in `apps/ios/README.md`.
+Backend first inside each slice. One PR per row. Every backend PR: tests,
+Python 3.9 compatible, the static-import check, and a regenerated
+`openapi.json` when an endpoint the app calls changes. Every iOS PR:
+`swift test`, `-demo` fixtures that decode through the real decoder, and an
+honest "checked against" line in `apps/ios/README.md`.
 
-### Slice 1 — Browse
+### Slice A — Consider a trade
 
-| PR | Tag | What | Done when |
-|---|---|---|---|
-| 1.1 | backend | Weekly money flow per sector for the last five weeks, with the as-of date, on the market endpoint or beside it. Followed sectors stored per user next to the watchlist | The endpoint returns 5 values per sector in `US_SECTORS` for a known week, checked against a hand calculation on stored bars; followed sectors round-trip through the API |
-| 1.2 | iOS | Market tab: scope switch, money rows, sector detail with Follow, movers bars, the help text. Search, watchlist and recently viewed move here (Q9) | R1–R4 pass against production; the Research tab is gone and nothing it offered is lost |
-
-`Ready to plan` (R5) lands in Slice 2, because it needs the setups.
-
-### Slice 2 — Plan a share trade, up side
+Most of this is on the device and builds on code that exists, so it comes
+first: it is the heart of the product and the fastest route to something Jimmy
+can test.
 
 | PR | Tag | What | Done when |
 |---|---|---|---|
-| 2.1 | backend | Setup evaluation for one symbol: for each up-side setup and its parameters, available or not, the missing condition, entry trigger, wrong-at price and the indicator values. A batch form for a list of symbols | For three real symbols the numbers match a hand calculation from stored bars; a setup that is not set up returns its missing condition, never a price |
-| 2.2 | backend | Plan test: run a setup, or own levels, on one symbol with stops and targets stated in R, partial sells, a trailing exit on a moving average, and a fixed-price target. Report trades, win rate, average win and loss in R | A hand-built price series gives the expected trades and R figures; the existing 22 strategy types' results are unchanged |
-| 2.3 | backend | Plan storage (symbol, direction, horizon, setup, parameters, own levels, exit model, instrument, risk level, state, recorded entry) and the account value for sizing | Create, read, update and list a plan; state changes are validated; account value comes back for a linked account and is absent, not zero, without one |
-| 2.4 | iOS | The three plan screens (§3.3), up side, shares | R8–R13, R15–R20 pass; a saved plan is listed on the Strategies tab until Slice 4 renames it |
-| 2.5 | iOS | Company page's five entry-point changes; "Ready to plan" on Market | R5–R7 pass; a screenshot comparison shows no other change on the company page |
+| A1 | iOS | Price tab: horizon switch, the two new signals, weighted cards, arithmetic and chart on tap, method cards | R9, R10 pass against production prices; the two new signals match a hand calculation for one symbol |
+| A2 | backend | Account value for a linked brokerage account, absent rather than zero without one | A linked account returns a current value; an unlinked user gets none; the trading switch is untouched |
+| A3 | iOS | The trade screen: payoff card, Shares / Call / Put, typed inputs, risk slider, four reference cards with clips, history bar to 3 years | R11–R20 pass; odds and duration for one symbol match the existing entry and exit test run by hand on the same prices |
+| A4 | iOS | Company page entry points (§3.3); the entry and exit test folds into the trade screen | A screenshot comparison shows no other change to the company page |
 
-### Slice 3 — Down side and options
-
-| PR | Tag | What | Done when |
-|---|---|---|---|
-| 3.1 | backend | The four down-side setups in evaluation and test; an option leg on a plan (call or put, contract, premium) with contracts from the risk budget | Mirrors of 2.1 and 2.2's checks pass; the contract chosen comes from the live chain the options builder already reads |
-| 3.2 | iOS | Direction switch; Call on the up side, Put on the down side, inside the plan | R14 and R18's option case pass; the old Options entry is gone and saved option plans still open |
-
-### Slice 4 — Act, review, and the lean-down
+### Slice B — Watch and Plans
 
 | PR | Tag | What | Done when |
 |---|---|---|---|
-| 4.1 | backend | Monitor: entry trigger for plans being watched, then exits after an entry is recorded; each fires once; reminders arrive through the existing notice inbox and email with the plan's numbers | A plan whose trigger is crossed in stored bars produces exactly one notice; a second run produces none; a closed plan produces none |
-| 4.2 | iOS | "What next?", Trade now with hand-off, Trade later with the monitor | R21–R25 pass; a network trace shows no order request |
-| 4.3 | iOS | Plans tab with "Needs you"; two tabs and the Account button; remove the template gallery, the Agent tab and the order ticket; stop showing strategies saved from templates and their positions | R26–R29 pass; a search of the app for the removed screens finds no way in; the PR lists what a current user can no longer see or do |
+| B1 | backend | Stored trades (symbol, instrument, three prices, risk, horizon, state, recorded entry) | Create, read, update, list; state changes validated |
+| B2 | backend | Monitor: entry, then give-up or target, each firing once, through the existing notice inbox and email | A trade whose entry is crossed in stored bars produces exactly one notice; a second run produces none |
+| B3 | backend | The weighted signals computed on the server, matching the device, so the monitor can tell when they turn | Server and device agree for five symbols on the same prices |
+| B4 | iOS | Trade now with hand-off, Watch, and the Plans tab with "Needs you" | R21–R24 pass; a network trace shows no order request |
 
-Order: 1 → 2 → 3 → 4. Slice 1 can start at once. Slice 3 can be swapped with
-4 if Jimmy wants reminders before puts.
+### Slice C — Today
+
+| PR | Tag | What | Done when |
+|---|---|---|---|
+| C1 | backend | For a list of symbols: today's move, average daily range, and the ratio. Sector money flow as five weekly values, and a sector's stocks ordered by that ratio | Values for three symbols and one sector match a hand calculation from stored bars |
+| C2 | iOS | Today: tile block, prices you care about, sector rows with drill-down, the user's list from watchlist and holdings, typed and screenshot import | R1–R4, R6 pass |
+| C3 | iOS | Two tabs and the Account button; remove the template gallery, Agent tab, Actions tab, order ticket, and strategies saved from templates | R26 passes; the PR lists what a current user can no longer see or do |
+
+### Slice D — Ask and trending
+
+| PR | Tag | What | Done when |
+|---|---|---|---|
+| D1 | backend | Chat answers grounded in collected news and market data, returning what each answer used | An answer about one symbol cites the items it used; with no model configured the endpoint says so plainly |
+| D2 | backend | Trending tickers and themes from Reddit and X | **Blocked on Q1** |
+| D3 | iOS | Ask screen and the trending row | R5, R7, R8 pass |
+
+**Order: A → B → C → D.** A can start now. D2 waits on a provider.
 
 ---
 
-## 7. What the backend must add or change
+## 7. What the backend has today
 
-Listed once, because both surfaces will depend on it.
-
-| # | Change | Today |
-|---|---|---|
-| B1 | Money flow per sector as a five-week history | `/api/market/pulse` gives one current value per sector |
-| B2 | Followed sectors per user | Only the watchlist is stored (on the agent profile, `/api/agent/profile`). Removing the Agent tab must not remove this storage |
-| B3 | Setup evaluation, single and batch | Nothing. Indicators exist piecemeal: key levels and ATR are computed on the device (`PriceModel.swift`), breakout and bands in the engine |
-| B4 | Stops and targets in R, trailing exits, results in R | `ExitTier` is a percent from entry (`trigger_pct`), `sell_all` or `sell_fraction`. No trailing exit. Metrics have `win_rate`, `avg_winner`, `avg_loser` in return terms |
-| B5 | Plans as stored objects with a state | Saved strategies, position states and option plans exist separately. Recommend a new table and no change to those three |
-| B6 | Account value for sizing | Brokerage endpoints exist (`/api/snaptrade/accounts`, `/balance-history`). Whether they return a usable current value was not checked |
-| B7 | Monitor on an entry price | Position exits are checked every 5 minutes, Mon–Fri 14:00–20:59 UTC (`monitor_active_positions`), and daily. Nothing watches an entry level. No extended-hours handling was found |
-| B8 | Reminders carrying a plan's numbers | The notice inbox (`/api/me/notices`) and email exist |
-| B9 | Push notifications | None. Needs the paid Apple Developer account and a device-registration endpoint. **Not in this plan's slices** |
-
-Two things to hold to in B4: change nothing in what the 22 existing strategy
-types return, and keep the existing rule for a day that touches both the stop
-and a target (counted as stopped).
+| Need | Today |
+|---|---|
+| Account value | `/api/snaptrade/accounts`, `/positions` and `/balance-history` exist. Whether `accounts` returns a current value was not confirmed |
+| Stored trades | None. Saved strategies, position states and option plans exist and are left alone |
+| Monitor on a price the user set | Position exits are checked every 5 minutes, Mon–Fri 14:00–20:59 UTC, and daily. Nothing watches an entry. No extended-hours handling was found |
+| Reminders | Notice inbox (`/api/me/notices`) and email exist |
+| Signals on the server | None. They are computed on the device |
+| Today's move against a normal day | None as an endpoint. Quotes and daily bars exist |
+| Sector money flow | `/api/market/pulse` gives one current 20-day value per sector, not a history |
+| Watchlist | Stored on the agent profile (`/api/agent/profile`). Removing the Agent tab must not remove it |
+| Chat | `/api/chat/conversations/{id}/messages`: signed-in, streamed, with tool calls. News at `/api/news/market` and `/api/sentiment/{symbol}/news`. Needs a language model configured |
+| Trending on Reddit and X | Nothing |
+| Push notifications | None; waits for the Apple Developer account |
 
 ---
 
 ## 8. Out of scope
 
-- The website. It keeps working as it is.
-- Short-selling. The down side is a put.
-- Paper trading, and a journal of realised results. Both came from the earlier
-  "mobile pivot" brief; Jimmy's stated goal on 2026-12-03 does not include
-  them, and he defined Review as a list of plans.
-- The brief's validation steps (interviews, landing page, concierge test).
-- Placing orders from Livermore, in any form.
-- Push notifications, until the Apple Developer account exists.
-- Backtesting options on historical option prices. A put or call plan is
-  tested on the stock's move only.
-- Covered calls and protective puts (Q3).
+- The website.
+- Named setups, the setup list, the five-question plan screen and its
+  standards, and sourced setup defaults. All from the 2026-12-03 version; all
+  dropped.
+- Short-selling, paper trading, a journal of results, placing orders.
+- Reach, noise, path and gap evidence; the user's own record; event risk.
+- Work on the Financials tab.
+- Push notifications, and reminders outside regular market hours.
+- Covered calls and protective puts.
 - Changes to sign-in, billing or tiers.
 
 ---
 
 ## 9. Open questions for Jimmy
 
-- **Q1. What users already have — DECIDED 2026-12-05: retire for now.** The
-  app stops showing strategies saved from templates and their tracked
-  positions. Nothing is deleted. **Follow-on, not decided:** the backend still
-  checks those positions and emails exit notices for them. A user would then
-  get email about something the app no longer shows. Stop those notices when
-  the app stops showing the strategies, or leave them? *Default if
-  unanswered: leave the backend untouched and say so in the removal PR.*
-- **Q2. The agent's background work.** Removing the Agent tab leaves its
-  twice-hourly scan and its emails running on the backend. Turn them off, or
-  leave them? *Default: leave the backend untouched and say so in the PR.*
-- **Q3. Covered call and protective put.** Both need shares already held, so
-  they do not fit "plan a new trade", and removing the Options row leaves no
-  way to them. Drop for now, or keep reachable from a holding?
-- **Q4. Reminders — PARTLY DECIDED 2026-12-05.** Push waits for the Apple
-  Developer account; the first version uses the in-app list and email. **Still
-  open:** "Any hour". No extended-hours price handling was found, and whether
-  the current provider supplies those prices has not been checked. Until it
-  is, 4.1 builds regular hours only and 4.2 does not show the "Any hour"
-  choice.
-- **Q5. The setup numbers — DIRECTION GIVEN 2026-12-05.** Each default must
-  name the published method it comes from, and stay configurable. §4's table
-  shows which do today. Open: a sourced default for the long-term entry, the
-  stop, the profit-taking rule, the pullback, and the down side. The planning
-  session proposes them for Jimmy's review before PR 2.1 goes beyond the three
-  sourced setups.
-- **Q6. Small-sample threshold** (R19): 20 trades is a placeholder.
-- **Q7. Tiers.** Which plan (Scout, Strategist, Quant) gets how many plans and
-  monitors? Not discussed.
-- **Q8. Wording review.** The earlier brief suggested a securities lawyer look
-  at how levels and estimates are framed before a public launch. The plan
-  keeps the existing rules (numbers from code, describes the past, no
-  recommendation) but takes no view on whether that is enough.
-- **Q9. Search, watchlist and recently viewed.** They live on the Research tab
-  today and the prototype's Market screen does not show them. Where on Market
-  do they go?
-- **Q10. Sentiment and supply chain.** Left untouched on the company page.
-  Confirm they stay.
+- **Q1. Reddit and X trends: which source, and at what cost?** No provider has
+  been chosen or checked. Both platforms restrict and charge for their own
+  data, and third-party aggregators exist. This needs a lookup with prices
+  before D2 can be planned.
+- **Q2. "Signals turn against you" (R23).** The prototype says "2 of 3".
+  Confirm the rule: how many of the three, and for how long, before a
+  reminder.
+- **Q3. Today for an empty list, and search.** A new user has no stocks, so no
+  tiles. Show the market's most unusual movers until they add their own? And
+  ticker search, today on the Research tab, needs a place on Today.
+- **Q4. The signal weighting** in §3.3 is the planning session's proposal.
+  Confirm or change which three lead for each horizon.
+- **Q5. Exit emails for retired strategies.** Strategies saved from templates
+  stop being shown (decided 2026-12-05), but the backend still checks their
+  positions and emails exit notices. Stop those, or leave them? *Default:
+  leave the backend alone and say so in C3.*
+- **Q6. The agent's background scan** keeps running after its tab goes.
+  *Default: leave it and say so in C3.*
+- **Q7. How strong the readout may be.** The app's existing rule is that it
+  describes and does not recommend. "Ahead of break-even" describes the past.
+  The earlier brief suggested a securities lawyer review the framing before a
+  public launch; the plan takes no view on whether that is needed.
+- **Q8. Tiers.** Which plan gets how many watched trades and chat questions.
 
 ---
 
 ## 10. Traps for the building sessions
 
-- **A removed screen is not a removed endpoint.** The watchlist is stored on
-  the agent profile; the brokerage link feeds sizing and fill read-back. Take
-  out the way in, not the service.
-- **Say what stops working.** Jimmy's rule: do not break existing
-  functionality without saying so. Every removal PR lists what a current user
-  can no longer do.
-- **Reachability** (backlog §5b). For each PR: what does a user tap to reach
-  this, and what makes that control appear? Slice 2 saves plans before the
-  Plans tab exists; 2.4 must list them somewhere real.
-- **Not set up means no price.** Never show an entry trigger for a setup whose
-  condition is false.
-- **Two kinds of number.** Loss at the stop is arithmetic. Win rates and
-  averages are a record of the past. Keep them visually and verbally apart.
-- **Facts, not assumptions.** No general introductions, no invented history
-  ("what history suggests" prose from the templates must not come back as a
-  claim about a setup).
-- **Dates stay visible** (CLAUDE.md invariant): Market's data date, the
-  backtest's period, a reminder's time.
-- **Sample data is labelled** in `-demo`, and the README's "checked against"
-  column is kept honest.
+- **A removed screen is not a removed endpoint.** The watchlist lives on the
+  agent profile; the brokerage link feeds sizing. Take out the way in, not the
+  service.
+- **Say what stops working.** Every removal PR lists what a current user can
+  no longer do.
+- **Reachability** (backlog §5b): for each PR, what does a user tap to reach
+  this, and what makes that control appear? Slice A ships before Plans exists;
+  a considered trade must still lead somewhere real.
+- **Two kinds of number.** Loss at the give-up price is arithmetic. Odds and
+  duration are a record of the past. Keep them apart in words and in layout.
+- **The prototype's odds are invented.** Use the real replay; do not port the
+  prototype's formula.
+- **No claim without its working.** If a number cannot open to its arithmetic,
+  it does not go on the screen.
+- **Method cards cite real sources.** Verify each citation; where there is
+  none, say "Livermore's own calculation".
+- **Dates stay visible** (CLAUDE.md invariant).
+- **One screen means one screen.** R20 is checked on a real device size, not
+  assumed.
 - **The iOS contract is generated.** Regenerate `openapi.json` with the
   script; never edit it by hand.

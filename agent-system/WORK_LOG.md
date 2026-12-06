@@ -20,11 +20,15 @@
 **`main` is at #398. No PRs are open** except the one carrying this file.
 
 **What happens next is the revamp: [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md).**
-Jimmy agreed it across 2026-12-01 → 2026-12-03. It restructures the iOS app
-into four loops (browse, plan, act, review), replaces the 19-template gallery
-with a few guided setups, and removes the Agent tab and the in-app order
-ticket. iOS first; the website waits until Jimmy has seen the iOS version.
-Nothing in it is built.
+Jimmy approved its current version on 2026-12-05. The iOS app becomes: a
+**Today** screen built on the user's own stocks, the company page's **Price
+tab** with signals weighted for short-term or long-term trading, and one
+**Consider a trade** screen where the user sets an entry, a give-up price and
+a target and sees the payoff, odds, duration and momentum. Livermore reminds;
+it never places an order. iOS first; the website waits. Nothing is built.
+
+The first version of the plan (2026-12-03: named setups, a five-question
+screen) was rejected and is gone from the file. Do not build from it.
 
 ### Since the last checkpoint (2026-11-20, #382)
 
@@ -43,15 +47,16 @@ Nothing in it is built.
 
 ### Next
 
-- **Revamp, Slice 1 (Browse)** can start now: PR 1.1 backend, then PR 1.2 iOS.
-  Order, definitions of done and traps are in the plan's §6 and §10.
-- **Jimmy's priority (2026-12-05): a workable version he can test.** He also
-  decided that strategies already saved from templates are retired for now,
-  and that push notifications wait for the Apple Developer account.
-- **Open questions for Jimmy** are in the plan's §9. Q5 gates most of Slice 2:
-  each setup default must name the published method it comes from, and only
-  three of today's numbers do. The planning session owes him sourced
-  proposals for the rest.
+- **Revamp, Slice A (Consider a trade)** can start now: A1 (iOS, Price tab
+  signals), A2 (backend, account value), A3 (iOS, the trade screen), A4 (iOS,
+  company-page entry points). Order, definitions of done and traps are in the
+  plan's sections 6 and 10. Then B (watch and plans), C (Today), D (chat and
+  trending).
+- **Open questions for Jimmy** are in the plan's section 9. Q1 (a source for
+  Reddit and X trends) blocks D2. Q2 (when signals count as turned) is needed
+  for B2.
+- **Decided 2026-12-05:** strategies saved from templates are retired from the
+  app for now; push notifications wait for the Apple Developer account.
 - **Sessions:** backend PRs land first; one building session for iOS. The
   planning session owns the plan and does not implement.
 - **Superseded by the revamp, do not pick up:** options step 2 (placing through

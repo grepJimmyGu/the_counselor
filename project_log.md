@@ -8,6 +8,38 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-05 — The revamp plan is rewritten around one trade screen (docs only)
+
+Planning session. No application code changed.
+
+**What changed.** Jimmy rejected the 2026-12-03 plan's core. Its plan screen
+asked the user to pick a named setup and then work through five questions with
+standards; he called it convoluted and said it did not show the app tracking
+the stock to inform the decision. The discussion went back to first
+principles: what drives a retail trade (attention, momentum, timing, odds,
+payoff, duration, wind), what Robinhood and Schwab give on a phone (raw
+material: charts with indicators, news, ratings; nothing found for odds,
+duration, or payoff on a share trade), and how trust is earned (show the
+arithmetic, link the chart, name the method).
+
+**What was decided.** Each factor has one home: attention on Today, momentum
+on the Price tab, the rest on a single "Consider a trade" screen whose
+headline is the payoff. The user types or steps an entry, a give-up price and
+a target, slides the risk, and sees four reference cards (timing, odds,
+duration, wind), each opening to a clip and its method. Named setups, the
+five questions and the search for sourced setup defaults are dropped. A news
+chat and a Reddit and X trending row are added to Today. Saved template
+strategies are retired from the app; push waits for the Apple Developer
+account.
+
+**What was produced.** `docs/REVAMP_PLAN.md` rewritten (R1-R26, 14 PRs in 4
+slices, eight open questions) and the prototype in `docs/revamp-prototype/`
+replaced with the version Jimmy approved.
+
+**Lesson.** Two rounds of prototype were built on a structure Jimmy had not
+agreed to (a method chosen first, the stock second). Agreeing the decision
+logic in words before drawing screens would have saved both.
+
 ## 2026-12-03 — The revamp is planned: four loops, iOS first (docs only)
 
 Planning session, 2026-12-01 → 2026-12-03. No application code changed.
