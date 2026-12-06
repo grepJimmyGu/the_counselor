@@ -161,3 +161,82 @@ struct TodayTests {
         #expect(abs(before - 3.5714) < 0.001 && after.averageRange < before)
     }
 }
+
+// MARK: - A real reading (C2 review)
+
+@Suite("Screenshot reading with Vision")
+struct ScreenshotReadingTests {
+    typealias P = ScreenshotTickers.Piece
+
+    /// What Vision returned on macOS for `Fixtures/stocks-like.png` (a
+    /// Stocks-like screen made for the review: status bar "9:41 AM", a
+    /// title, rows for AAPL, MSFT, NVDA, A, BRK.B, JPM and a made-up ZZZZQ).
+    /// Vision returns no text for the lone "A": its row has a price and
+    /// nothing to its left, with "Agilent Technologies, Inc." under it.
+    static let visionPieces: [P] = [
+        P(text: "9:41 AM", top: 0.028, left: 0.126, height: 0.017),
+        P(text: "Stocks", top: 0.098, left: 0.050, height: 0.029),
+        P(text: "December 5", top: 0.144, left: 0.053, height: 0.031),
+        P(text: "My Symbols", top: 0.209, left: 0.050, height: 0.022),
+        P(text: "AAPL", top: 0.282, left: 0.050, height: 0.019),
+        P(text: "Apple Inc.", top: 0.312, left: 0.047, height: 0.017),
+        P(text: "MSFT", top: 0.365, left: 0.047, height: 0.023),
+        P(text: "Microsoft Corporation", top: 0.392, left: 0.050, height: 0.019),
+        P(text: "NVDA", top: 0.448, left: 0.047, height: 0.022),
+        P(text: "NVIDIA Corporation", top: 0.474, left: 0.047, height: 0.022),
+        P(text: "Agilent Technologies, Inc.", top: 0.557, left: 0.044, height: 0.023),
+        P(text: "BRK.B", top: 0.613, left: 0.044, height: 0.024),
+        P(text: "Berkshire Hathaway Inc.", top: 0.639, left: 0.047, height: 0.022),
+        P(text: "JPM", top: 0.696, left: 0.044, height: 0.023),
+        P(text: "JPMorgan Chase & Co.", top: 0.724, left: 0.047, height: 0.020),
+        P(text: "ZZZZQ", top: 0.779, left: 0.047, height: 0.024),
+        P(text: "Not A Real Company", top: 0.805, left: 0.047, height: 0.022),
+        P(text: "Business News", top: 0.904, left: 0.053, height: 0.025),
+        P(text: "From Yahoo Finance", top: 0.934, left: 0.047, height: 0.019),
+        P(text: "345.87", top: 0.282, left: 0.783, height: 0.022),
+        P(text: "-0.28%", top: 0.312, left: 0.777, height: 0.017),
+        P(text: "450.00", top: 0.365, left: 0.777, height: 0.022),
+        P(text: "-3.66%", top: 0.397, left: 0.777, height: 0.016),
+        P(text: "138.81", top: 0.448, left: 0.796, height: 0.023),
+        P(text: "-7.81%", top: 0.478, left: 0.774, height: 0.016),
+        P(text: "151.20", top: 0.530, left: 0.795, height: 0.024),
+        P(text: "+0.42%", top: 0.562, left: 0.773, height: 0.017),
+        P(text: "512.30", top: 0.613, left: 0.792, height: 0.024),
+        P(text: "+0.10%", top: 0.645, left: 0.777, height: 0.016),
+        P(text: "317.80", top: 0.697, left: 0.789, height: 0.023),
+        P(text: "-0.95%", top: 0.728, left: 0.773, height: 0.017),
+        P(text: "12.34", top: 0.779, left: 0.820, height: 0.025),
+        P(text: "+1.00%", top: 0.811, left: 0.777, height: 0.016),
+    ]
+
+    static let expectedTickers = ["AAPL", "MSFT", "NVDA", "BRK.B", "JPM", "ZZZZQ"]
+
+    @Test("Vision's actual boxes: six tickers, the unread A row named, AM never offered")
+    func visionBoxes() {
+        let reading = ScreenshotTickers.read(Self.visionPieces)
+        #expect(reading.tickers == Self.expectedTickers)
+        #expect(reading.unread == ["Agilent Technologies, Inc."])
+        #expect(!reading.tickers.contains("AM"))
+    }
+
+    #if canImport(Vision)
+    @Test("the picture itself, through Vision on this machine")
+    func realVision() async throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/stocks-like.png")
+        let image = try #require(ScreenshotReader.image(from: Data(contentsOf: url)))
+        let reading = ScreenshotTickers.read(await ScreenshotReader.pieces(in: image))
+        // The lone "A" depends on the Vision model: macOS's returns no text
+        // for it (the row is then named as unread); the iOS simulator's reads
+        // it. Either way nothing is invented and AM is never offered.
+        if reading.tickers.contains("A") {
+            #expect(reading.tickers == ["AAPL", "MSFT", "NVDA", "A", "BRK.B", "JPM", "ZZZZQ"])
+            #expect(reading.unread.isEmpty)
+        } else {
+            #expect(reading.tickers == Self.expectedTickers)
+            #expect(reading.unread == ["Agilent Technologies, Inc."])
+        }
+        #expect(!reading.tickers.contains("AM"))
+    }
+    #endif
+}

@@ -103,6 +103,11 @@ struct ResearchView: View {
             // and with the tab's existing quote timer at most once a minute;
             // no second timer. Sectors change once a day: once per open.
             .task { await loadToday(sectors: true) }
+            #if DEBUG
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-demoImportImage") { todaySheet = .importing }
+            }
+            #endif
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await loadToday(sectors: false) } }
             }

@@ -81,15 +81,15 @@ struct TodaySections: View {
                         .font(.subheadline)
                 }
                 .accessibilityIdentifier("today-add-own")
-            } else {
-                Button {
-                    sheet = .importing
-                } label: {
-                    Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
-                        .font(.subheadline)
-                }
-                .accessibilityIdentifier("today-import")
             }
+            // Shown to a new user too: it matters most to someone with none.
+            Button {
+                sheet = .importing
+            } label: {
+                Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
+                    .font(.subheadline)
+            }
+            .accessibilityIdentifier("today-import")
         } header: {
             HStack {
                 if showsLargest {
@@ -259,8 +259,16 @@ private struct Tile: View {
 
     var body: some View {
         let roomy = width > 70 && height > 54
+        // Short and wide: the move fits beside the symbol.
+        let wideOnly = !roomy && width > 110
         VStack(alignment: .leading, spacing: 1) {
-            Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
+                if wideOnly, let pct = move.movePct {
+                    Text(String(format: "%+.1f%%", pct * 100)).font(.caption.weight(.semibold).monospacedDigit())
+                        .lineLimit(1)
+                }
+            }
             if roomy, let pct = move.movePct {
                 Text(String(format: "%+.1f%%", pct * 100)).font(.caption.weight(.semibold).monospacedDigit())
             }
@@ -440,7 +448,9 @@ struct SectorSheet: View {
                     }
                 } header: {
                     if let stocks {
-                        Text("Changing most · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
+                        let when = MoveWording.label(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
+                            .replacingOccurrences(of: "'s move", with: "")
+                        Text("Changing most \(when == "Today" ? "today" : "on \(when)") · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
                     }
                 } footer: {
                     if let stocks {

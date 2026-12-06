@@ -243,6 +243,19 @@ public enum ScreenshotTickers {
     /// the top strip, so AM never counts; a header like "Watchlist" is not
     /// ticker-shaped. In order down the image, without repeats.
     public static func candidates(_ pieces: [Piece]) -> [String] {
+        read(pieces).tickers
+    }
+
+    /// What a screenshot gave: tickers that count, and the rows with a price
+    /// whose ticker could not be read, named by the company line under them.
+    public struct Reading: Equatable, Sendable {
+        public var tickers: [String] = []
+        /// Vision returns no text for some tickers (a lone letter such as A,
+        /// Agilent): the row is named here and nothing is guessed for it.
+        public var unread: [String] = []
+    }
+
+    public static func read(_ pieces: [Piece]) -> Reading {
         let below = pieces.filter { $0.top >= topStrip }.sorted { $0.top < $1.top }
         var rows: [[Piece]] = []
         for piece in below {
@@ -252,22 +265,68 @@ public enum ScreenshotTickers {
                 rows.append([piece])
             }
         }
-        var out: [String] = []
-        for row in rows {
-            let ordered = row.sorted { $0.left < $1.left }
-            guard let first = ordered.first else { continue }
+        rows = rows.map { $0.sorted { $0.left < $1.left } }
+
+        func isPrice(_ piece: Piece) -> Bool {
+            piece.text.split(separator: " ").contains { String($0).range(of: price, options: .regularExpression) != nil }
+        }
+
+        var out = Reading()
+        for (index, row) in rows.enumerated() {
+            guard let first = row.first else { continue }
             let word = first.text.trimmingCharacters(in: .whitespaces)
-            guard word.range(of: ticker, options: .regularExpression) != nil else { continue }
-            let hasPrice = ordered.dropFirst().contains { piece in
-                piece.text.split(separator: " ").contains { part in
-                    String(part).range(of: price, options: .regularExpression) != nil
+            if word.range(of: ticker, options: .regularExpression) != nil {
+                if row.dropFirst().contains(where: isPrice), !out.tickers.contains(word) { out.tickers.append(word) }
+            } else if isPrice(first), first.left > 0.5 {
+                // A price on the right with nothing read to its left: the
+                // ticker was not read. Name the row by the line under it.
+                if index + 1 < rows.count, let name = rows[index + 1].first, name.left < 0.5 {
+                    out.unread.append(name.text.trimmingCharacters(in: .whitespaces))
+                } else {
+                    out.unread.append("a row priced \(first.text)")
                 }
             }
-            if hasPrice, !out.contains(word) { out.append(word) }
         }
         return out
     }
 }
+
+#if canImport(Vision)
+import CoreGraphics
+import ImageIO
+import Vision
+
+/// Reads a picture with Apple's Vision text recognition, on the device. Pieces
+/// with their top-left corners as fractions of the image (Vision's origin is
+/// bottom-left). Nothing leaves the device.
+public enum ScreenshotReader {
+    public static func image(from data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    public static func pieces(in image: CGImage) async -> [ScreenshotTickers.Piece] {
+        await withCheckedContinuation { continuation in
+            let request = VNRecognizeTextRequest { request, _ in
+                let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
+                let pieces = observations.compactMap { obs -> ScreenshotTickers.Piece? in
+                    guard let text = obs.topCandidates(1).first?.string else { return nil }
+                    let box = obs.boundingBox
+                    return .init(text: text, top: 1 - box.maxY, left: box.minX, height: box.height)
+                }
+                continuation.resume(returning: pieces)
+            }
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            do {
+                try VNImageRequestHandler(cgImage: image).perform([request])
+            } catch {
+                continuation.resume(returning: [])
+            }
+        }
+    }
+}
+#endif
 
 // MARK: - Method and source
 

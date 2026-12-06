@@ -1,8 +1,6 @@
-import ImageIO
 import LivermoreKit
 import PhotosUI
 import SwiftUI
-import Vision
 
 /// Adds stocks from a screenshot of the iPhone Stocks list (revamp C2, R6).
 ///
@@ -17,6 +15,7 @@ struct ScreenshotImportView: View {
     @State private var item: PhotosPickerItem?
     @State private var phase: Phase = .choosing
     @State private var found: [Found] = []
+    @State private var unread: [String] = []
     @State private var chosen: Set<String> = []
 
     enum Phase: Equatable {
@@ -82,8 +81,26 @@ struct ScreenshotImportView: View {
             }
             .onChange(of: item) { _, new in
                 guard let new else { return }
-                Task { await read(new) }
+                Task {
+                    guard let data = try? await new.loadTransferable(type: Data.self) else {
+                        phase = .failed("Couldn't open that picture.")
+                        return
+                    }
+                    await read(data)
+                }
             }
+            #if DEBUG
+            // `-demoImportImage <path>`: read that file through the same path
+            // the picker feeds (Vision, rows, lookup, confirm list). Only the
+            // picker is skipped. Debug builds only.
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                if let i = args.firstIndex(of: "-demoImportImage"), i + 1 < args.count,
+                   let data = FileManager.default.contents(atPath: args[i + 1]) {
+                    await read(data)
+                }
+            }
+            #endif
         }
     }
 
@@ -114,6 +131,17 @@ struct ScreenshotImportView: View {
         } header: {
             Text("Found \(recognised.count)")
         }
+        if !unread.isEmpty {
+            Section {
+                ForEach(unread, id: \.self) { name in
+                    Text(name).foregroundStyle(.inkSecondary)
+                }
+            } header: {
+                Text("Couldn't read the ticker — not added")
+            } footer: {
+                Text("These rows had a price but no ticker the phone could read (a one-letter ticker is often missed). Search for them to add them.")
+            }
+        }
         if !unknown.isEmpty {
             Section("Not found — not added") {
                 ForEach(unknown) { stock in
@@ -125,17 +153,15 @@ struct ScreenshotImportView: View {
 
     // MARK: Reading
 
-    private func read(_ item: PhotosPickerItem) async {
+    private func read(_ data: Data) async {
         phase = .reading
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
+        guard let image = ScreenshotReader.image(from: data) else {
             phase = .failed("Couldn't open that picture.")
             return
         }
-        let pieces = await Self.recognise(image)
-        let symbols = ScreenshotTickers.candidates(pieces)
+        let reading = ScreenshotTickers.read(await ScreenshotReader.pieces(in: image))
+        let symbols = reading.tickers
+        unread = reading.unread
         guard !symbols.isEmpty else {
             phase = .failed("No tickers with a price beside them were found. Choose a screenshot of the Stocks list.")
             return
@@ -149,29 +175,6 @@ struct ScreenshotImportView: View {
         found = symbols.map { Found(symbol: $0, name: quotes[$0]?.name, price: quotes[$0]?.price) }
         chosen = Set(found.filter { $0.recognised && !session.watchlist.contains($0.symbol) }.map(\.symbol))
         phase = .confirming
-    }
-
-    /// Vision text recognition, on the device. Pieces with their top-left
-    /// corners as fractions of the image (Vision's origin is bottom-left).
-    static func recognise(_ image: CGImage) async -> [ScreenshotTickers.Piece] {
-        await withCheckedContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, _ in
-                let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
-                let pieces = observations.compactMap { obs -> ScreenshotTickers.Piece? in
-                    guard let text = obs.topCandidates(1).first?.string else { return nil }
-                    let box = obs.boundingBox
-                    return .init(text: text, top: 1 - box.maxY, left: box.minX, height: box.height)
-                }
-                continuation.resume(returning: pieces)
-            }
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            do {
-                try VNImageRequestHandler(cgImage: image).perform([request])
-            } catch {
-                continuation.resume(returning: [])
-            }
-        }
     }
 
     private func add() {
