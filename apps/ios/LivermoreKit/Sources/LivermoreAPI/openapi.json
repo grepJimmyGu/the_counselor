@@ -6933,6 +6933,53 @@
     "title": "ReleaseRecommendation",
     "type": "string"
    },
+   "ReminderStatus": {
+    "description": "Whether trade reminders are being sent, and on what terms (B4a). The\napp says only this; it never promises a reminder the server is not\nsending. Built from the monitor's own settings and constants.",
+    "properties": {
+     "channels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Channels",
+      "type": "array"
+     },
+     "closes": {
+      "title": "Closes",
+      "type": "string"
+     },
+     "delay_minutes": {
+      "title": "Delay Minutes",
+      "type": "integer"
+     },
+     "hours": {
+      "title": "Hours",
+      "type": "string"
+     },
+     "opens": {
+      "title": "Opens",
+      "type": "string"
+     },
+     "sending": {
+      "title": "Sending",
+      "type": "boolean"
+     },
+     "time_zone": {
+      "title": "Time Zone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sending",
+     "hours",
+     "opens",
+     "closes",
+     "time_zone",
+     "delay_minutes",
+     "channels"
+    ],
+    "title": "ReminderStatus",
+    "type": "object"
+   },
    "RevenueSegmentSection": {
     "description": "PRD-08d: Revenue segment + geographic breakdown charts.",
     "properties": {
@@ -21160,6 +21207,28 @@
      }
     },
     "summary": "Create Trade",
+    "tags": [
+     "trades"
+    ]
+   }
+  },
+  "/api/trades/reminders": {
+   "get": {
+    "description": "Whether the trade monitor is sending reminders. Reads one setting and\nthe monitor's own hours and delay; writes nothing.",
+    "operationId": "reminder_status_api_trades_reminders_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Reminder Status",
     "tags": [
      "trades"
     ]
