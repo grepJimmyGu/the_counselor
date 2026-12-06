@@ -36,8 +36,9 @@ with IOS:Livermore, hand off work when needed."
 | Rows | Session | State |
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
+| B4b (iOS) | "IOS: Livermore" | **Merged**: #410 |
 | B1, B2, B3, B4a (backend) | "IOS: Livermore" | **Merged**: #406, #407, #408, #409 |
-| B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | B4b in review as #410; two fixes asked for |
+| C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Writing the C1 plan (the backend for Today) |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -65,6 +66,7 @@ sides is simpler.
 | 2026-12-05 | B4 plan from IOS: Livermore ("I placed it", Watch, Plans; one small backend route, then iOS) | Go-ahead, as two PRs. Plans goes at the top of the existing Actions tab until C3, so there is no sixth tab and nothing is removed. A new read-only route tells the app whether reminders are being sent, so the app never promises them while the switch is off. Seven changes: a user with no trades sees the Actions tab almost as today; the new route cannot be mistaken for a trade id, and its hours come from the monitor's own constants; the not-sending wording promises nothing; no double saves; the tab's badge is right without opening it; a reminder stays under "Needs you" until the user opens the trade; dark mode and a larger text size are shown |
 | 2026-12-05 | PR #409, B4a whether reminders are being sent (backend) | Reviewed, on plan. Diff read in full: one signed-in, read-only route, `GET /api/trades/reminders`, declared before the trade-id routes and tested both ways; its hours and delay come from the monitor's own constants, which the reminder email now reads too. It reads one setting and writes nothing. backend-ci, the API-contract check and the iOS tests and build passed. **Merged 2026-12-05 as 00b14e7.** Production: the route is in the live API description (181 paths) and answers 401 signed out; health 200 |
 | 2026-12-05 | PR #410, B4b Watch, "I placed it" and Plans (iOS) | Reviewed, on plan. **Not merged: two fixes asked for.** Read: the changes to the session, sizing, Actions tab, tab bar and trade screens, the whole trade store, the Plans section, rows and the form. Seen by the reviewer on an iPhone 17e (390 × 844) in sample-account mode: R20 holds with both buttons before a save (about 30 pt clear); the tab's badge is right at launch and drops on opening a trade; the "I placed it" form is prefilled; a trade's page shows its plan and the reminder as sent; empty Plans is one line. Fix 1: after Watch, the saved note is three lines and pushes the Duration and Wind cards under the bar and the history bar off the screen, so R20 fails after a save. Fix 2: Watch followed by "I placed it" on the same prices makes two trades, and a trade identical to one saved in an earlier session is saved again |
+| 2026-12-05 | PR #410, B4b after the two fixes | Fix commit bdaf080 read in full. Seen again by the reviewer on an iPhone 17e (390 × 844) with the builder's build of that commit: after Watch, "Saved to Plans." sits over the bar and goes by itself, the button reads "Watching ✓", and the page keeps its height with Duration, Wind and the history bar whole (R20 holds after a save); Watch followed by "I placed it" on the same prices left one trade, in a trade, and no second one. iOS tests (357), the simulator build, the backend checks and the Swift scan all passed on bdaf080. **Merged 2026-12-05 as 3641e30.** Slice B is complete. Not checked by anyone: a signed-in save against production, which is also what proves the `trade_plans` table exists there |
 
 ## Issues collected (not blocking)
 
@@ -94,6 +96,8 @@ sides is simpler.
 | 22 | B3 | No holiday calendar exists in the code, so a stock's daily closes count as current when they reach SPY's last close, and SPY's when within four days of the expected session. A stated assumption | 2026-12-05, from the PR |
 | 23 | B3 | The production comparison used the public daily-prices endpoint for both sides, because the builder has no production database access. It shows the two computations agree on the same prices, not that the job reads the same rows; the job's query is the endpoint's own | 2026-12-05, from the PR |
 | 24 | B2, B3 | With the switch on, the monitor also triggers the daily price top-up (Alpha Vantage, about one call per watched stock per day), writing `price_bars` | 2026-12-05, from the PR |
+| 25 | B4b | Screens not driven by the reviewer, seen only in the builder's screenshots: the not-sending and could-not-check wordings, a refusal, moving a price, closing, deleting, dark mode and larger text | 2026-12-05 |
+| 26 | B4b | In sample-account mode the reminder line says reminders are being sent. That is the sample's own answer, not production's, where the switch is off | 2026-12-05, seen in the simulator |
 
 ## Stops
 
