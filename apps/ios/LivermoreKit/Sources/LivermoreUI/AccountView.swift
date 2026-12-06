@@ -3,6 +3,10 @@ import SwiftUI
 
 struct AccountView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    /// Opened from the Account button (revamp C3): it has a Done button.
+    var asSheet = false
+    @State private var confirmAgentOff = false
 
     var body: some View {
         NavigationStack {
@@ -35,7 +39,22 @@ struct AccountView: View {
                         Label("Brokerage", systemImage: "building.columns")
                     }
                 } footer: {
-                    Text("Link Robinhood, Charles Schwab or another broker to see your holdings and send orders you have confirmed.")
+                    Text("Link Robinhood, Charles Schwab or another broker to see your holdings and size trades against your account.")
+                }
+                // Revamp C3: the Agent tab is gone, but nothing may keep
+                // running that its user cannot stop. While the agent is on,
+                // this one row turns it off; when it is off, it is not here.
+                if session.agent.profile?.enabled == true {
+                    Section {
+                        Button {
+                            confirmAgentOff = true
+                        } label: {
+                            Label("Portfolio agent is on", systemImage: "sparkles")
+                        }
+                        .accessibilityIdentifier("agent-on-row")
+                    } footer: {
+                        Text("It checks your watchlist and holdings in the background and can email you. Tap to turn it off.")
+                    }
                 }
                 if session.isSignedIn, !session.isDemo {
                     Section {
@@ -67,6 +86,21 @@ struct AccountView: View {
             }
             .screenBackground()
             .navigationTitle("Account")
+            .toolbar {
+                if asSheet {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+            }
+            .confirmationDialog("Turn off the portfolio agent?", isPresented: $confirmAgentOff, titleVisibility: .visible) {
+                Button("Turn off", role: .destructive) {
+                    Task { await session.agent.update(enabled: false) }
+                }
+            } message: {
+                Text("It stops checking your stocks in the background and stops emailing you about them.")
+            }
+            .task {
+                if session.isSignedIn, session.agent.profile == nil { await session.agent.loadProfile() }
+            }
         }
     }
 }

@@ -68,7 +68,7 @@ struct BrokerageView: View {
                 if let linkFailure { Text(linkFailure.message).foregroundStyle(.loss) }
                 if isFirst {
                     Text("You sign in on your broker's own page, through SnapTrade — Robinhood, Charles Schwab and the other brokers it supports. Livermore never sees your brokerage password and cannot withdraw or move money.")
-                    Text("Once linked, Livermore can show what you hold and, where your broker allows it, send an order you have reviewed and confirmed. It never places one on its own.")
+                    Text("Once linked, Livermore can show what you hold and size a trade against your account. It places no orders.")
                 } else {
                     Text("When you finish on your broker's page, tap Done to come back here.")
                 }
@@ -82,7 +82,6 @@ struct BrokerageView: View {
             ForEach(link.accounts, id: \.id) { account in
                 Label(account.displayName, systemImage: "building.columns")
             }
-            LabeledContent("Orders from Livermore", value: status.canTrade ? "On" : "Off")
         } header: {
             Text(link.accounts.count == 1 ? "Linked account" : "Linked accounts")
         } footer: {
@@ -91,9 +90,6 @@ struct BrokerageView: View {
                     // When this was read, in plain view next to the numbers.
                     Text("READ FROM YOUR BROKER \(loaded.formatted(date: .abbreviated, time: .shortened).uppercased())")
                         .font(.caption2.weight(.semibold)).tracking(0.6)
-                }
-                if !status.canTrade {
-                    Text("Sending orders from Livermore isn't switched on yet. You can still see your holdings here; place orders in your brokerage app and record them in Actions.")
                 }
                 if let failure = link.failure { Text(failure.message).foregroundStyle(.caution) }
             }

@@ -46,6 +46,12 @@ public final class AgentStore {
     }
 
     /// Has the agent look now.
+    /// The agent's settings only, for Account's "Portfolio agent is on" row
+    /// (revamp C3): no findings are read, since nothing shows them now.
+    public func loadProfile() async {
+        await run { self.profile = try await self.service.profile() }
+    }
+
     public func check() async {
         guard !isChecking else { return }
         isChecking = true

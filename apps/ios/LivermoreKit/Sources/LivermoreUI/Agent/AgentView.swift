@@ -66,7 +66,7 @@ struct AgentView: View {
                     emptyState
                 } else {
                     ForEach(agent.insights, id: \.id) { insight in
-                        InsightCard(insight: insight, onReview: { draft = DraftItem(draft: $0) }, onOpenActions: { router.tab = .actions })
+                        InsightCard(insight: insight, onReview: { draft = DraftItem(draft: $0) }, onOpenActions: { router.tab = .plans })  // unreachable since C3
                     }
                 }
             }
