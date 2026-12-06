@@ -153,10 +153,50 @@ All computed on the device from the daily history the chart uses.
 
 | Card | Shows | Code |
 |---|---|---|
-| The setup, Signals | Six direction signals with a tally, and the 14-day RSI reading | `TechnicalRead` |
+| The setup | Six direction signals as a tally and a sentence | `TechnicalRead` |
+| Signals | A Short-term / Long-term switch. The three signals weighed most for the horizon are large cards (value, lean, a marker on a scale) under a count ("2 of 3 lean down"); the other three are a compact list. Tapping any signal opens its arithmetic with the real numbers, a chart with its reference drawn, and "Method and source" | `SignalHorizon`, `SignalChart`, `MethodNote` |
 | Trend model | A log-linear fit over 3, 6 or 12 months: annual rate, R², how many standard deviations today's price sits from the line, and a ±2σ band. It measures the window; it does not project past it | `TrendModel` |
-| Key levels | 50- and 200-day averages, 20-day and 52-week highs and lows, the last turning points, each with its distance from the live price; a typical day's range (14-day ATR) | `PriceLevels` |
+| Key levels | What levels are for, then the 50- and 200-day averages, 20-day and 52-week highs and lows and the last turning points, each with its distance from the live price and the use it commonly has; a typical day's range (14-day ATR); "Method and source" behind the ⓘ | `PriceLevels`, `PriceLevel.use` |
 | Test an entry and exit | Set an entry, a stop and a target. The plan is tried on every trading day of the past five years: how often the target was reached, the stop was hit, or neither within the horizon; the average result; and the same again for days on the same side of the 200-day average as today | `BracketTest` |
+
+#### Signals by horizon (revamp PR A1, 2026-12-05)
+
+| Horizon | Weighed most | Background |
+|---|---|---|
+| Short-term | Price against the 20-day average · five-day move · RSI | Price against the 50-day average · three-month momentum · 52-week range |
+| Long-term | Price against the 200-day average · 50-day against 200-day · against the market | Three-month momentum · price against the 50-day average · 52-week range |
+
+- **The 20-day average and the five-day move are new.** They lean past 1% and
+  2%. RSI counts as a lean only above 70 (up) or below 30 (down). These lines,
+  like the 5%, 3-point and 70%/30% ones that were already there, are
+  Livermore's own choice, and each method card says so.
+- **"The setup" is unchanged.** Its tally and "Uptrend / Downtrend" still come
+  from the same six signals, so the strategy suggestions under it are what
+  they were. The three short-term signals are not in that tally. The tab
+  therefore shows two counts: of 6 in The setup, of 3 in Signals.
+- **"Against the market" is three months** (63 sessions against SPY), as
+  before. The revamp prototype's card said one year; the card in the app
+  describes what the code does.
+- **Sources.** RSI and true range cite J. Welles Wilder Jr., *New Concepts in
+  Technical Trading Systems* (Trend Research, 1978), checked on 2026-12-05.
+  Moving averages, rate of change, the 52-week range and relative strength
+  are standard definitions and the cards say there is no single source. The
+  use beside each key level is trading convention, and its card says it was
+  not measured on this stock.
+- **The horizon is remembered** (`price-horizon` in UserDefaults) so the trade
+  screen (PR A3) can read the same choice.
+
+Checked against production on 2026-12-05 (a Saturday), in `-demo` on the
+iPhone 17 simulator, NVDA: the 20-day average (−11.5%) and the five-day move
+(−7.6%) match a hand calculation from `/api/data/daily/NVDA`; switching
+horizon changes the three large cards; a weighted and a background signal
+each open to arithmetic and a chart; the method sheet and the key-levels
+uses show.
+
+Not checked: a session under way (the market was closed, so every read ended
+on Friday's close, not the price now); a stock with under 200 days of
+history in the app (covered by tests only); dark mode; other screen sizes;
+VoiceOver.
 
 The defaults for the test come from the stock: the stop is two typical days'
 range away and the target twice the stop. A day that touched both levels
@@ -320,7 +360,7 @@ apps/ios/
       Options/                      option chains, the payoff engine, plans, tickets
       Demo/                         the sample account (debug builds only)
     Sources/LivermoreUI/          SwiftUI screens, same folders
-    Tests/LivermoreKitTests/      235 tests; `swift test` runs them in a second
+    Tests/LivermoreKitTests/      302 tests; `swift test` runs them in a second
   scripts/refresh_openapi.py      refreshes openapi.json from the backend
   scripts/gen_scoring_golden.mjs  regenerates the scoring parity fixture
   scripts/gen_templates.mjs       regenerates the strategy templates

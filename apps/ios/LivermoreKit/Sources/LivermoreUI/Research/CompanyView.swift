@@ -310,7 +310,7 @@ struct CompanyView: View {
                     PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
                     if let history, let read {
                         SetupCard(read: read, isLive: endsLive)
-                        SignalsCard(read: read)
+                        HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
                         TrendModelCard(closes: history.stock)
                         if let levels { LevelsCard(levels: levels, isLive: quote != nil) }
                         EntryExitCard(symbol: symbol, closes: history.stock, levels: levels, livePrice: quote?.price) {
