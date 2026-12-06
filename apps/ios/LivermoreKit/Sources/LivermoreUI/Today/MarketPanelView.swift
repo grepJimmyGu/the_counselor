@@ -80,7 +80,9 @@ struct MarketPanelView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(entry.numberIs).font(.caption).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button { note(method) } label: { Image(systemName: "info.circle") }
@@ -132,6 +134,8 @@ struct MarketPanelView: View {
                 } label: {
                     Text(r.rawValue)
                         .font(.caption.weight(range == r ? .bold : .regular))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, minHeight: 28)
                         .foregroundStyle(on ? (range == r ? Color.white : Color.primary) : Color.inkSecondary.opacity(0.5))
                         .background(range == r ? Color.brand : Color.clear, in: Capsule())
