@@ -8,6 +8,25 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp C1: Today's moves and where money moved (backend)
+
+`/api/today/*`, public and read-only:
+- `/moves` (≤ 50 symbols): today's move from the live quote against the
+  provider's prior close, with the quote's time and New York session date;
+  the plain 14-session average true range over completed, adjusted stored
+  sessions; and their ratio. A range older than SPY's last session is
+  flagged `range_behind`.
+- `/sectors`: five weekly Chaikin Money Flow values per sector ETF, and the
+  adjusted 5-day return; computed once per stored session per process.
+- `/sectors/{etf}/stocks`: the sector's S&P 500 members by |ratio|, stale
+  ranges after current ones.
+- `/largest`: S&P 500 members by stored market cap, each dated.
+
+Stored bars and the shared quote cache only; no table, job or write, and no
+provider call beyond the quote batch /api/live/quotes already makes.
+
+---
+
 ## 2026-12-06 — Revamp B4b: Watch, "I placed it", and Plans in the app
 
 The trade screen's bar gains Watch beside Trade now (same height); "Take it
