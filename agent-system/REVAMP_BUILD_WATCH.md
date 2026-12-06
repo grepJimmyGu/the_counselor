@@ -36,7 +36,8 @@ with IOS:Livermore, hand off work when needed."
 | Rows | Session | State |
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
-| B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building B1 (stored trades) |
+| B1 (backend) | "IOS: Livermore" | **Merged**: #406 |
+| B2–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Writing the B2 plan (the monitor) |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -56,6 +57,7 @@ sides is simpler.
 | 2026-12-05 | PR #404, A2 account value (backend) | Reviewed, on plan. Every changed line of the service and route read: one provider call (`list_user_accounts`), nothing written, no trading call; a missing value is null, never zero. 19 new tests. The backend suite, the Postgres smoke test, the API-contract check and the iOS tests and build passed. **Merged 2026-12-05 as 2ccb76c.** Production, read a few minutes later: health 200 and `/api/snaptrade/account-value` present in the live API description. Not checkable by any session: a real value, which needs a signed-in user with a linked broker |
 | 2026-12-05 | PR #405, A2b account value in the app | Reviewed, on plan. Diff read in full: the value is read once when the broker link loads, a failed read costs only the size, a zero or missing total gives no size, and the note shows beside the size. Seen on an iPhone 17e (390 × 844) in sample-account mode with the builder's partial-total build: 27 shares, −$392 / +$875, "of $40,000 · Dec 4", the note under the slider, about 17 pt still clear above the bottom bar. Hand check: floor(400 ÷ 14.51) = 27. Signed out also seen: no size, "Link a broker". iOS tests (341) and the build passed. **Merged 2026-12-05 as 6fcfff9** |
 | 2026-12-05 | B1 plan from IOS: Livermore (stored trades, backend) | Go-ahead. One new table `trade_plans`, created at startup by the existing create-if-missing step; no existing table, column or row touched; no scheduled job. Four changes: an edit endpoint for the prices; the monitor never closes a trade, the user does, with a reason and an optional price; a stored quantity; "Needs you" read from the existing notice inbox, so nothing extra on the table. Cap of 50 open trades per user accepted |
+| 2026-12-05 | PR #406, B1 stored trades (backend) | Reviewed, on plan, with the four changes in. Every line of the model, schemas and routes read. Run by the reviewer on its own checkout: the 28 new tests pass, the app imports with 201 routes, and the table compiles for Postgres with no foreign key, no server default and three indexes. backend-ci (the Postgres file and the full suite), the API-contract check and the iOS tests and build passed on the updated head. Jimmy was told what it adds to production before the merge. **Merged 2026-12-05 as dfbfa86.** Production, read after the deploy: health 200, the four `/api/trades` paths in the live API description (180 paths), signed-out GET is a 401. Not checkable by any session: that the table exists in production; the first signed-in save proves it |
 
 ## Issues collected (not blocking)
 
@@ -76,6 +78,8 @@ sides is simpler.
 | 13 | A2b | Before the broker link has loaded, the trade screen reads "Link a broker" even for a linked user, and it is not confirmed that an open screen updates when the value arrives. Sent to B4 | 2026-12-05, from the diff |
 | 14 | A2b | Not seen by anyone: a real linked account, a non-USD account | 2026-12-05 |
 | 15 | A3 | Correction to issue 8: signed out was seen by the reviewer during the A2b check | 2026-12-05 |
+| 16 | B1 | The trade routes return times with no time zone marker (UTC by convention, as option plans do). The app must read them as UTC. Sent to B4 | 2026-12-05, from the diff |
+| 17 | B1 | A watched trade that was never entered can be closed with the reason "target" or "give-up". Harmless; the app should offer only "other" there | 2026-12-05, from the diff |
 
 ## Stops
 
