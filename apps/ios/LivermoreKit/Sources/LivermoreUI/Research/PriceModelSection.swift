@@ -146,13 +146,14 @@ private struct LevelRow: View {
 
 /// Set an entry, a stop and a target, and see how often each was reached
 /// when the same plan was tried on every day of a chosen period.
+///
+/// Not shown since revamp A4: the trade screen (`ConsiderTradeView`) replaced
+/// it on the Price tab. Kept until the revamp's lean-down (C3) decides.
 struct EntryExitCard: View {
     @Environment(AppSession.self) private var session
     let symbol: String
     let closes: [DailyClose]
     let levels: PriceLevels?
-    /// The S&P 500's closes, for the signals the trade screen reads.
-    var benchmark: [DailyClose] = []
     /// The live price, when there is one: the dollar levels are for a trade
     /// placed now, not at yesterday's close.
     var livePrice: Double?
@@ -162,13 +163,9 @@ struct EntryExitCard: View {
     @State private var isDefault = true
     @State private var period = BacktestPeriod.fiveYears
 
-    init(
-        symbol: String, closes: [DailyClose], benchmark: [DailyClose] = [], levels: PriceLevels?,
-        livePrice: Double? = nil, onBuy: @escaping () -> Void
-    ) {
+    init(symbol: String, closes: [DailyClose], levels: PriceLevels?, livePrice: Double? = nil, onBuy: @escaping () -> Void) {
         self.symbol = symbol
         self.closes = closes
-        self.benchmark = benchmark
         self.levels = levels
         self.livePrice = livePrice
         self.onBuy = onBuy
@@ -237,23 +234,6 @@ struct EntryExitCard: View {
                 Notice(text: "Not enough price history to try this plan.")
             }
 
-            // Revamp A3: the way into "Consider a trade" until A4 moves it to
-            // the bottom bar and folds this card into that screen.
-            NavigationLink {
-                ConsiderTradeView(
-                    symbol: symbol, closes: closes, benchmark: benchmark, levels: levels,
-                    priceNow: price, isLive: livePrice != nil, accountValue: session.accountValue,
-                    starting: TradeIdea(
-                        instrument: .shares, entry: cents(entry), giveUp: cents(entry * (1 - plan.stop)),
-                        target: cents(entry * (1 + plan.target))
-                    )
-                )
-            } label: {
-                Label("Consider this as a trade", systemImage: "scalemass")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .accessibilityIdentifier("bracket-consider")
-
             NavigationLink {
                 if let template = TemplateCatalog.runnable.first(where: { $0.id == "trend-following" }) {
                     TemplateSetupView(
@@ -275,8 +255,6 @@ struct EntryExitCard: View {
         }
         .sensoryFeedback(.selection, trigger: plan)
     }
-
-    private func cents(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 
     /// The days a count covers: "Nov 2021 – Aug 2026", or the days themselves
     /// when they sit inside one year.

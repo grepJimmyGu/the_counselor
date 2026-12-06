@@ -8,6 +8,21 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp A4: the company page leads to the trade screen
+
+The company page's five entry points from plan §3.3: the bottom bar's
+"Test a strategy" becomes "Consider a trade" (the trade screen on the key
+levels); "Trade" is gone; the "Options" row under "More on" is gone; the
+entry and exit test card is gone with its three buttons and A3's temporary
+link; the "Decide yourself / Let a rule decide" card is gone. That card
+ended both tabs, not only Price, so both lose it. Everything else on the
+page is unchanged, shown by before and after screenshots of both tabs.
+The screens behind the removed entries stay (other tabs still reach them;
+saved option plans open from Strategies). The backlog row on where the
+options entry point sits is closed: it is the trade screen now.
+
+---
+
 ## 2026-12-06 — Revamp A3b: Trade now, and two fixes from review
 
 "Trade now" in the trade screen's bottom bar: the order written out for the
