@@ -35,16 +35,16 @@ with IOS:Livermore, hand off work when needed."
 
 | Rows | Session | State |
 |---|---|---|
-| A1 Price tab signals | "Revamp A1" | PR #400 open; reviewed; waiting on its last CI check |
-| A2 Account value (backend), then the other backend rows | "Revamp A1" | Told to start A2 after A1, plan to the reviewer first |
-| A3, A3b, A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | A3 plan checked and given the go-ahead; starts from main once A1 is merged |
+| A1 Price tab signals | "Revamp A1" | **Merged**, PR #400 |
+| A2 Account value (backend), then the other backend rows | "Revamp A1" | Told to start A2; plan to the reviewer first, with the response shape for A3 |
+| A3, A3b, A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | A3 has the go-ahead and A1 is on main; told to start |
 
 ## Sign-offs
 
 | Date | What | Outcome |
 |---|---|---|
 | 2026-12-05 | A3 plan from IOS: Livermore | Go-ahead, with five corrections: no dead slider when no broker is linked; no dead-end (new row A3b adds "Trade now"); R20 checked with the bottom bar's height reserved; the entry-at-price-now prefill and the 60-day limit kept as single constants; three additions to the Odds card (entry reached on X of N days, the dates tried, how an entry above the price fills) |
-| 2026-12-05 | PR #400, A1 | Reviewed, on plan. Diff read in full for the logic; eight files, all in the Price tab's scope. The two new signals match the hand calculation in the PR (NVDA: -11.5%, -7.6%) and the same numbers were seen in the app on an iPhone 17e simulator against production: both horizons, a signal opened to its arithmetic and chart, and a method sheet. iOS tests and the simulator build pass in CI |
+| 2026-12-05 | PR #400, A1 | Reviewed, on plan. Diff read in full for the logic; eight files, all in the Price tab's scope. The two new signals match the hand calculation in the PR (NVDA: -11.5%, -7.6%) and the same numbers were seen in the app on an iPhone 17e simulator against production: both horizons, a signal opened to its arithmetic and chart, and a method sheet. All ten checks passed. **Merged 2026-12-05 as 3cc3c98** |
 
 ## Issues collected (not blocking)
 
