@@ -446,6 +446,32 @@ E4 (the panel) is being built. It will not merge while the sp500 ranking is
 stale and unscreened, unless the stocks section is switched off from the
 backend.
 
+### The movers route blocks the server; E4 draft #426 reviewed early (2026-12-06)
+
+**Found by the builder while building E4:** a 5Y movers request stalled every
+other request for 33 to 50 s. The route is `async def` and runs its
+stored-price queries on the event loop. My read-only timings of the same
+queries in the database, pages warm: last stored day per member 0.30 s (0.04 s
+with a 30-day look-back); splits after the start 1.23 s for 5Y and 1.26 s for
+10Y; every split ever recorded for the 522 members, one scan, 1.24 s (525
+rows); 2,994,901 stored rows in all. So even warm a long range holds the loop
+about 1.7 s; cold it was the 33 s.
+
+Told the builder to fix it in its own PR: queries off the event loop; a
+30-day look-back; the members' splits loaded once a day and applied in
+Python, with no new index; and in the same PR the sp500 entry's `members`
+set to none, so the app stops offering the stocks section until Jimmy
+chooses how the ranking gets prices.
+
+**E4 draft, PR #426 at 8a4c9b2:** 408 app tests pass on my checkout. On my
+simulator, Nasdaq Composite card: 1D header and New York time right; 1M
+−6.02% (route −6.022%); slide read-out "Nov 20 · 22,617.73 · −12.12% since
+Nov 4" equals the series; hold-and-slide "Nov 11 – Nov 25 · −7.38%" equals
+23,585.80 ÷ 25,466.19 − 1; zoom and reset work with no request. One change
+asked: while zoomed the header still describes the whole range. Not yet
+checked: the S&P card (it calls the movers route), disabled ranges, the
+method card, dark mode, large text.
+
 ## Stops
 
 None.
