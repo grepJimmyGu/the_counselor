@@ -22,8 +22,11 @@ struct ConsiderTradeView: View {
     /// The live price, or the last close when there is none.
     let priceNow: Double
     let isLive: Bool
-    /// Nil when no brokerage account is linked: the payoff is then per share.
-    let accountValue: Double?
+    /// What the trade is sized against (revamp A2b). With no total the
+    /// payoff is per share and no size is given.
+    let sizing: TradeSizing
+
+    private var accountValue: Double? { sizing.account?.total }
 
     @State private var idea: TradeIdea
     @State private var history: TradeHistory = .oneYear
@@ -49,7 +52,7 @@ struct ConsiderTradeView: View {
 
     init(
         symbol: String, closes: [DailyClose], benchmark: [DailyClose], levels: PriceLevels?,
-        priceNow: Double, isLive: Bool, accountValue: Double?, starting: TradeIdea? = nil
+        priceNow: Double, isLive: Bool, sizing: TradeSizing, starting: TradeIdea? = nil
     ) {
         self.symbol = symbol
         self.closes = closes
@@ -57,7 +60,7 @@ struct ConsiderTradeView: View {
         self.levels = levels
         self.priceNow = priceNow
         self.isLive = isLive
-        self.accountValue = accountValue
+        self.sizing = sizing
         _idea = State(initialValue: starting ?? TradeIdea.starting(.shares, price: priceNow, levels: levels))
     }
 
@@ -245,16 +248,16 @@ struct ConsiderTradeView: View {
         }
         switch payoff?.size {
         case .shares(let count)?:
-            parts.append("\(count) shares · \(String(format: "%.2f", idea.riskPercent))% of \(Fmt.wholeMoney(accountValue ?? 0))")
+            parts.append("\(count) shares · \(String(format: "%.2f", idea.riskPercent))% of \(accountMoney(accountValue ?? 0))")
         case .contracts(let count)? where count > 0:
             parts.append(OptionText.contracts(count))
         case .contracts?:
             // None fits the budget: the line under the payoff says so.
             break
         case .perShare?:
-            parts.append("per share, no broker linked")
+            parts.append(unsizedReason == nil ? "per share, no broker linked" : "per share, not sized")
         case .perContract?:
-            parts.append("per contract, no broker linked")
+            parts.append(unsizedReason == nil ? "per contract, no broker linked" : "per contract, not sized")
         case nil:
             break
         }
@@ -363,7 +366,7 @@ struct ConsiderTradeView: View {
                 HStack(spacing: 8) {
                     Text("Risk on this trade").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                     Spacer(minLength: 4)
-                    Text("\(String(format: "%.2f", idea.riskPercent))% · \(Fmt.wholeMoney(idea.budget(account: accountValue)))")
+                    Text("\(String(format: "%.2f", idea.riskPercent))% · \(accountMoney(idea.budget(account: accountValue)))")
                         .font(.subheadline.weight(.bold).monospacedDigit())
                     infoButton(.risk, tint: .brand)
                 }
@@ -371,22 +374,38 @@ struct ConsiderTradeView: View {
                     .accessibilityLabel("Risk on this trade")
                     .accessibilityValue("\(String(format: "%.2f", idea.riskPercent)) percent of the account")
                     .accessibilityIdentifier("trade-risk")
+                // The value the size comes from, and when the broker last
+                // synced it (the dates-visible rule).
                 HStack {
-                    Text("0.1% of account")
+                    Text("0.1%")
+                    Spacer()
+                    Text(accountLine).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer()
                     Text("5%")
                 }
                 .font(.caption2).foregroundStyle(Color.brand)
+                .accessibilityIdentifier("trade-account-value")
+                // A partial total says so beside the size, not only when
+                // there is no size: never sized against a figure that silently
+                // leaves an account out.
+                if let note = sizing.account?.note {
+                    Label(note, systemImage: "exclamationmark.circle")
+                        .font(.caption2).foregroundStyle(Color.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("trade-account-note")
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
             .background(Color.brand.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand.opacity(0.35)))
         } else {
             // Jimmy's rule on sizing: with a linked broker, give the size; if
-            // not, skip it. No slider that changes nothing.
+            // not, skip it. No slider that changes nothing. Linked with no
+            // usable total says why instead.
             HStack(spacing: 8) {
-                Image(systemName: "link").foregroundStyle(Color.brand)
-                Text("Link a broker to size this trade").font(.subheadline)
+                Image(systemName: unsizedReason == nil ? "link" : "exclamationmark.circle").foregroundStyle(Color.brand)
+                Text(unsizedReason ?? "Link a broker to size this trade").font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 infoButton(.risk, tint: .brand)
             }
@@ -394,6 +413,23 @@ struct ConsiderTradeView: View {
             .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("trade-risk-unlinked")
         }
+    }
+
+    private var unsizedReason: String? {
+        if case .unsized(let reason) = sizing { return reason }
+        return nil
+    }
+
+    /// Whole units of the account's own currency.
+    private func accountMoney(_ value: Double) -> String {
+        value.formatted(.currency(code: sizing.account?.currency ?? "USD").precision(.fractionLength(0)))
+    }
+
+    /// "of $40,000 · Dec 4": the total and the stalest sync behind it.
+    private var accountLine: String {
+        guard let account = sizing.account else { return "" }
+        let date = account.asOf.map { " · \($0.formatted(.dateTime.month(.abbreviated).day()))" } ?? " · date not given"
+        return "of \(accountMoney(account.total))\(date)"
     }
 
     // MARK: Reference cards

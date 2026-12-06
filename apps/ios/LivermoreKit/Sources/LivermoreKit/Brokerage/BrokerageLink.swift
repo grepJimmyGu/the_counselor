@@ -11,6 +11,12 @@ public final class BrokerageLink {
     public private(set) var status: BrokerageStatus?
     public private(set) var accounts: [BrokerAccount] = []
     public private(set) var holdings: [BrokerHolding] = []
+    /// The accounts' value, read with the accounts (revamp A2b). Nil until
+    /// read, or when the read failed (`accountValueFailed`).
+    public private(set) var accountValue: AccountValueReading?
+    /// The value read failed while the rest of the link loaded. Kept apart
+    /// from `failure`: a missing value takes away sizing, not the link.
+    public private(set) var accountValueFailed = false
     public private(set) var failure: APIFailure?
     public private(set) var loadedAt: Date?
     public private(set) var isLoading = false
@@ -25,6 +31,11 @@ public final class BrokerageLink {
     public var isLinked: Bool { status?.isLinked == true }
     public var canTrade: Bool { status?.canTrade == true }
 
+    /// What the trade screen sizes against.
+    public var tradeSizing: TradeSizing {
+        TradeSizing(isLinked: isLinked, reading: accountValue, failed: accountValueFailed)
+    }
+
     public func refresh() async {
         isLoading = true
         defer { isLoading = false }
@@ -35,6 +46,8 @@ public final class BrokerageLink {
             guard status.isLinked else {
                 accounts = []
                 holdings = []
+                accountValue = nil
+                accountValueFailed = false
                 loadedAt = .now
                 return
             }
@@ -45,6 +58,9 @@ public final class BrokerageLink {
             async let holdingRows = Result<[BrokerHolding], APIFailure>.capture { [service] () async throws(APIFailure) in
                 try await service.holdings()
             }
+            async let valueReading = Result<AccountValueReading, APIFailure>.capture { [service] () async throws(APIFailure) in
+                try await service.accountValue()
+            }
             switch (await accountRows, await holdingRows) {
             case (.success(let accounts), .success(let holdings)):
                 self.accounts = accounts
@@ -52,6 +68,16 @@ public final class BrokerageLink {
                 loadedAt = .now
             case (.failure(let error), _), (_, .failure(let error)):
                 failure = error
+            }
+            // Read once per load, not on every trade screen; its failure
+            // costs the size only.
+            switch await valueReading {
+            case .success(let reading):
+                accountValue = reading
+                accountValueFailed = false
+            case .failure:
+                accountValue = nil
+                accountValueFailed = true
             }
         } catch {
             if error == .notSignedIn { onSessionExpired?() }
@@ -76,6 +102,8 @@ public final class BrokerageLink {
         status = nil
         accounts = []
         holdings = []
+        accountValue = nil
+        accountValueFailed = false
         failure = nil
         loadedAt = nil
     }
