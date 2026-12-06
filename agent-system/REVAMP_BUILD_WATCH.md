@@ -37,7 +37,7 @@ with IOS:Livermore, hand off work when needed."
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
 | B1 (backend) | "IOS: Livermore" | **Merged**: #406 |
-| B2–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Writing the B2 plan (the monitor) |
+| B2–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building B2 (the monitor), plan approved |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -58,6 +58,7 @@ sides is simpler.
 | 2026-12-05 | PR #405, A2b account value in the app | Reviewed, on plan. Diff read in full: the value is read once when the broker link loads, a failed read costs only the size, a zero or missing total gives no size, and the note shows beside the size. Seen on an iPhone 17e (390 × 844) in sample-account mode with the builder's partial-total build: 27 shares, −$392 / +$875, "of $40,000 · Dec 4", the note under the slider, about 17 pt still clear above the bottom bar. Hand check: floor(400 ÷ 14.51) = 27. Signed out also seen: no size, "Link a broker". iOS tests (341) and the build passed. **Merged 2026-12-05 as 6fcfff9** |
 | 2026-12-05 | B1 plan from IOS: Livermore (stored trades, backend) | Go-ahead. One new table `trade_plans`, created at startup by the existing create-if-missing step; no existing table, column or row touched; no scheduled job. Four changes: an edit endpoint for the prices; the monitor never closes a trade, the user does, with a reason and an optional price; a stored quantity; "Needs you" read from the existing notice inbox, so nothing extra on the table. Cap of 50 open trades per user accepted |
 | 2026-12-05 | PR #406, B1 stored trades (backend) | Reviewed, on plan, with the four changes in. Every line of the model, schemas and routes read. Run by the reviewer on its own checkout: the 28 new tests pass, the app imports with 201 routes, and the table compiles for Postgres with no foreign key, no server default and three indexes. backend-ci (the Postgres file and the full suite), the API-contract check and the iOS tests and build passed on the updated head. Jimmy was told what it adds to production before the merge. **Merged 2026-12-05 as dfbfa86.** Production, read after the deploy: health 200, the four `/api/trades` paths in the live API description (180 paths), signed-out GET is a 401. Not checkable by any session: that the table exists in production; the first signed-in save proves it |
+| 2026-12-05 | B2 plan from IOS: Livermore (the trade monitor, backend) | Go-ahead. Its own job on New York time, every 5 minutes in regular hours; one setting, `TRADE_MONITOR_ENABLED`, default off, that holds back the price fetch, the write, the notice and the email; entry, give-up and target only (signals wait for B3); the job never changes a trade. Six changes: the notice says when the price was reached; only bars after the save count; an entry at the saved price is defined; a row lock so two runs cannot send two reminders; the price provider's limit stated as a fact and the cap set from it; trade notices kept off every existing screen and count |
 
 ## Issues collected (not blocking)
 
