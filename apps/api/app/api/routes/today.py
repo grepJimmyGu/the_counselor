@@ -17,7 +17,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Callable, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -233,6 +233,7 @@ async def largest(
 from app.data import today_markets as catalogue  # noqa: E402
 from app.services import today_markets_service as markets_svc  # noqa: E402
 from app.services.price_data_service import last_completed_session  # noqa: E402
+from app.core.concurrency import TTLCache  # noqa: E402
 from app.services.intraday_chart_service import (  # noqa: E402
     IntradayUnavailable,
     NoIntradayPrices,
@@ -388,12 +389,29 @@ def markets(db: Session = Depends(get_db)) -> MarketsView:
     return MarketsView(checked_on=catalogue.CHECKED_ON, entries=out)
 
 
+# R38: ten requests for one series at once were 0.61 s for 10Y in production
+# (2026-12-06), most of it building and serialising ~2,500 points ten times.
+# The finished answer is kept 30 seconds (the quote cache's own age) and built
+# once however many ask at the same moment. The key holds everything the
+# answer depends on, so a new quote, a new stored close or a new intraday
+# chart is a new answer.
+SERIES_TTL_SECONDS = 30.0
+_series_cache: TTLCache = TTLCache(ttl=SERIES_TTL_SECONDS, max_entries=512)
+
+
+async def _chart_or_error(symbol: str, range_key: str):
+    try:
+        return await _intraday().chart(symbol, range_key.lower())
+    except (NoIntradayPrices, IntradayUnavailable) as exc:
+        return exc
+
+
 @router.get("/markets/{entry_id}/series", response_model=MarketSeriesView)
 async def market_series(
     entry_id: str,
     range_key: str = Query("1D", alias="range", pattern="^(1D|1W|1M|3M|6M|YTD|1Y|5Y|10Y)$"),
     db: Session = Depends(get_db),
-) -> MarketSeriesView:
+) -> Response:
     """One entry's series for a range: stored closes (daily ranges) or
     intraday bars (1D, 1W), with the change from the range's first value to
     the latest price. Reads stored rows only and writes nothing."""
@@ -412,25 +430,43 @@ async def market_series(
         history_starts = markets_svc.stored_spans(db, [entry.symbol]).get(entry.symbol, (None, None))[0]
     db.close()  # trap 13: nothing below holds a connection
 
-    live, quote_note = await _bounded_live(entry.symbol)
+    chart = None
     if range_key in markets_svc.INTRADAY:
-        try:
-            chart = await _intraday().chart(entry.symbol, range_key.lower())
-        except (NoIntradayPrices, IntradayUnavailable):
-            if range_key == "1W":
-                series = markets_svc.weekly_from_daily(
-                    entry, closes, live, days, latest, now,
-                    "Prices through the day aren't available for this week.")
-            else:
-                basis, text = markets_svc.BASIS[entry.kind]
-                series = markets_svc.Series(
-                    id=entry.id, symbol=entry.symbol, range=range_key, covered=False, basis=basis,
-                    basis_text=text, as_of=now, reason="Prices through the day aren't available right now.")
-        else:
-            series = markets_svc.intraday_series(entry, range_key, chart, live, now)
-        series.history_starts = history_starts
+        # The quote and the bars are asked for together, not one after the other.
+        (live, quote_note), chart = await asyncio.gather(
+            _bounded_live(entry.symbol), _chart_or_error(entry.symbol, range_key))
     else:
-        series = markets_svc.daily_series(entry, range_key, closes, live, days, latest, now)
-    if quote_note and series.covered:
-        series.warnings.append(quote_note)
-    return _series_view(series)
+        live, quote_note = await _bounded_live(entry.symbol)
+
+    def build() -> MarketSeriesView:
+        if range_key in markets_svc.INTRADAY:
+            if isinstance(chart, Exception):
+                if range_key == "1W":
+                    series = markets_svc.weekly_from_daily(
+                        entry, closes, live, days, latest, now,
+                        "Prices through the day aren't available for this week.")
+                else:
+                    basis, text = markets_svc.BASIS[entry.kind]
+                    series = markets_svc.Series(
+                        id=entry.id, symbol=entry.symbol, range=range_key, covered=False, basis=basis,
+                        basis_text=text, as_of=now, reason="Prices through the day aren't available right now.")
+            else:
+                series = markets_svc.intraday_series(entry, range_key, chart, live, now)
+            series.history_starts = history_starts
+        else:
+            series = markets_svc.daily_series(entry, range_key, closes, live, days, latest, now)
+        if quote_note and series.covered:
+            series.warnings.append(quote_note)
+        return _series_view(series)
+
+    async def load() -> bytes:
+        return build().model_dump_json().encode()
+
+    key = (
+        entry.id, range_key, latest,
+        (live.price, live.at) if live else None, quote_note,
+        (closes[-1].day, len(closes)) if closes else None,
+        (type(chart).__name__, getattr(chart, "as_of", None)) if chart is not None else None,
+    )
+    body = await _series_cache.get(key, load)
+    return Response(content=body, media_type="application/json")
