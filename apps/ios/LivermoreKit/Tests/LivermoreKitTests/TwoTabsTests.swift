@@ -77,6 +77,8 @@ struct TwoTabsTests {
         // Market today and the Add sheet (revamp E3), and the screenshot import
         // the Watchlist section used to hold (R34).
         #expect(reach.contains("MarketTodaySection"))
+        // A card's panel (revamp E4).
+        #expect(reach.contains("MarketPanelView"))
         // Today's sheets are TodaySheet's cases (named, not constructed, so
         // the lexical graph doesn't follow them): ResearchView presents them.
         #expect(graph.bodies["ResearchView"]?.contains("TodaySheet?") == true)

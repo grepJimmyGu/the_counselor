@@ -122,6 +122,8 @@ public final class AppSession {
     public let ask: AskStore
     /// Market today's catalogue, chosen cards and their last numbers (revamp E3), on this device.
     public let marketToday: MarketTodayStore
+    /// The open Market today panel's series and movers (revamp E4), kept for the session.
+    public let marketPanel: MarketPanelStore
     /// Prices the user chose to watch (revamp E3), on this device. Nothing reminds anyone of them.
     public let watchedPrices = WatchedPrices()
     /// Month lines for Prices you care about's rows, kept for the day.
@@ -179,6 +181,7 @@ public final class AppSession {
         self.today = TodayStore(service: TodayService(client: client))
         self.ask = AskStore(service: AskService(client: client))
         self.marketToday = MarketTodayStore(service: MarketTodayService(client: client))
+        self.marketPanel = MarketPanelStore(service: MarketTodayService(client: client), today: TodayService(client: client))
         self.monthLines = MonthLines { symbols in
             let found = try await ResearchService(client: client).snapshots(symbols)
             return found.mapValues(\.sparkline)
