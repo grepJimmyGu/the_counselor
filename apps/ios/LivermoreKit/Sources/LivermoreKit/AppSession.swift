@@ -115,6 +115,10 @@ public final class AppSession {
     /// The user's trades: watched, entered, closed (revamp B4).
     public let plans: TradePlans
 
+    /// Today's moves, sectors and the largest companies (revamp C2). Public
+    /// routes: they work signed out.
+    public let today: TodayStore
+
     /// The portfolio agent: its settings and what it has found.
     public let agent: AgentStore
 
@@ -164,6 +168,7 @@ public final class AppSession {
         self.inbox = ActionInbox(service: ActionService(client: client))
         self.brokerageLink = BrokerageLink(service: BrokerageService(client: client))
         self.plans = TradePlans(service: TradeService(client: client), notices: ActionService(client: client))
+        self.today = TodayStore(service: TodayService(client: client))
         self.agent = AgentStore(service: AgentService(client: client))
         self.serverURL = serverURL
         if let saved = store.load() {

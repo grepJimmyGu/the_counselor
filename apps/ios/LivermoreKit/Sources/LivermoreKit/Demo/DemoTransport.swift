@@ -198,6 +198,11 @@ public enum DemoData {
         // The 1D and 1W charts.
         "get_intraday_chart_api_data_intraday__symbol__get",
         "get_market_overview_api_market_overview_get",
+        // Today (revamp C2): public market data, answered by the real API.
+        "moves_api_today_moves_get",
+        "sectors_api_today_sectors_get",
+        "sector_stocks_api_today_sectors__etf__stocks_get",
+        "largest_api_today_largest_get",
     ]
 }
 
@@ -426,6 +431,12 @@ struct DemoTransport: ClientTransport {
         if operationID == "snaptrade_account_value_api_snaptrade_account_value_get",
            DemoTrades.arguments.contains("-demoSlowBroker") {
             try await Task.sleep(for: .seconds(3))
+        }
+        // No broker linked, to see Today for someone with no holdings
+        // (`-demoNoBroker`).
+        if operationID == "snaptrade_status_api_snaptrade_status_get",
+           DemoTrades.arguments.contains("-demoNoBroker") {
+            return Self.json(["configured": true, "registered": false, "connected_accounts": 0, "trading_enabled": false])
         }
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
