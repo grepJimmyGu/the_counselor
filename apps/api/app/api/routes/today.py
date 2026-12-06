@@ -19,7 +19,7 @@ from typing import Callable, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.session import get_db
 from app.services import today_service as today
@@ -538,19 +538,63 @@ class MoversView(BaseModel):
     prices_pending: bool = False
 
 
-def _stored_inputs(db: Session, members: List[str], start: Optional[date], end: date):
-    """Stored closes: four grouped queries, whatever the member count; kept
-    five minutes."""
+# The members' recorded splits, loaded once a day (one scan, ~525 rows) and
+# applied per request: a 5Y or 10Y range used to read ~1.3M price rows for
+# its splits, on the event loop (1.2 s warm, 33 s cold in production).
+_split_set: dict = {"day": None, "rows": None}
+
+
+def _day_splits(db: Session, members: List[str]) -> movers_svc.SplitRows:
+    key = (date.today(), tuple(members))
+    if _split_set["day"] != key or _split_set["rows"] is None:
+        _split_set["rows"] = movers_svc.split_rows(db, members)
+        _split_set["day"] = key
+    return _split_set["rows"]
+
+
+def _stored_inputs_now(db: Session, members: List[str], start: Optional[date], end: date):
+    """Stored closes through a past end: grouped queries, whatever the member
+    count. Runs off the event loop (`_off_loop`)."""
+    used = movers_svc.end_used(db, members, end)
+    lag = markets_svc.market_days(db).count(used, end) if used else 0
+    first = start or (movers_svc.previous_session(db, members, used) if used else None)
+    wanted = [d for d in (first, used) if d is not None]
+    closes = movers_svc.closes_on(db, members, wanted) if wanted else {}
+    splits = movers_svc.splits_between(_day_splits(db, members), first, used) if first and used else {}
+    return (first, used, lag, closes, splits)
+
+
+def _live_inputs_now(db: Session, members: List[str], start: Optional[date]):
+    if start is None:
+        return ({}, {}, {})
+    return (movers_svc.closes_on(db, members, [start]),
+            movers_svc.splits_between(_day_splits(db, members), start, None),
+            movers_svc.last_stored(db, members))
+
+
+async def _off_loop(db: Session, work, *args):
+    """Runs `work(session, *args)` in a worker thread with its own session,
+    after closing the request's (trap 13): the movers' stored-price queries
+    must never hold the event loop (they did, for up to 33 s, 2026-12-06)."""
+    bind = db.get_bind()
+    db.close()
+
+    def run():
+        own = sessionmaker(bind=bind, autoflush=False, autocommit=False, future=True)()
+        try:
+            return work(own, *args)
+        finally:
+            own.close()
+
+    return await asyncio.to_thread(run)
+
+
+async def _stored_inputs(db: Session, members: List[str], start: Optional[date], end: date):
+    """Kept five minutes per (start, end)."""
     key = ("stored_inputs", start, end)
     found = _movers_cache.peek(key)
     if found is None:
-        used = movers_svc.end_used(db, members, end)
-        lag = markets_svc.market_days(db).count(used, end) if used else 0
-        first = start or (movers_svc.previous_session(db, members, used) if used else None)
-        wanted = [d for d in (first, used) if d is not None]
-        closes = movers_svc.closes_on(db, members, wanted) if wanted else {}
-        splits = movers_svc.splits_after(db, members, first, used) if first and used else {}
-        found = (first, used, lag, closes, splits)
+        found = await _off_loop(db, _stored_inputs_now, members, start, end)
         _movers_cache.put(key, found)
     return found
 
@@ -566,11 +610,12 @@ def _members():
     return member_quotes
 
 
-def _movers_view(entry, r: movers_svc.Ranking, named: dict, pending: bool = False) -> MoversView:
+def _movers_view(entry, r: movers_svc.Ranking, named: dict, pending: bool = False,
+                 members: Optional[str] = None) -> MoversView:
     view = lambda m: MoverView(symbol=m.symbol, name=named.get(m.symbol), start_close=round(m.start_close, 6),  # noqa: E731
                                end_close=m.end_close, change_pct=m.change_pct)
     return MoversView(
-        id=entry.id, members=entry.members, members_label=movers_svc.LIST_LABEL,
+        id=entry.id, members=members or entry.members, members_label=movers_svc.LIST_LABEL,
         members_source=movers_svc.LIST_SOURCE, members_as_of=movers_svc.LIST_AS_OF,
         member_count=r.member_count, ranked=r.ranked, start=r.start, end_requested=r.end_requested,
         end_used=r.end_used, end_is_live=r.end_is_live, quotes_as_of=r.quotes_as_of,
@@ -586,6 +631,7 @@ async def market_movers(
     start: Optional[date] = Query(None, description="The session the range is measured from. "
                                                     "Omitted with `end` omitted: 1D, from each quote's previous close."),
     end: Optional[date] = Query(None, description="A past session to rank through. Omitted: the latest price."),
+    preview: bool = Query(False, description="Rank although the section is switched off (testing, evidence)."),
     db: Session = Depends(get_db),
 ) -> MoversView:
     """The entry's top 3 and bottom 3 members between two points, on one
@@ -594,17 +640,21 @@ async def market_movers(
     entry = catalogue.BY_ID.get(entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Not in the Market today catalogue.")
-    if entry.members != catalogue.LARGE_COMPANY_LIST:
+    ranked_list = catalogue.RANKED.get(entry.id)
+    if ranked_list is None:
         return MoversView(id=entry.id, reason=entry.members_note or "Livermore has no member list for this.")
     if end is not None and start is None:
         raise HTTPException(status_code=422, detail="A past `end` needs a `start`.")
     if start is not None and end is not None and start >= end:
         raise HTTPException(status_code=422, detail="`start` must be before `end`.")
+    if not preview:
+        # Switched off until the ranking's prices are decided: the catalogue
+        # offers no members, and the answer says so. `preview=true` still ranks.
+        return MoversView(id=entry.id, reason=entry.members_note or catalogue.RANKING_OFF_NOTE)
     members = list_members()
 
     if end is not None:
-        inputs = _stored_inputs(db, members, start, end)
-        db.close()  # trap 13: no connection held while the quotes come
+        inputs = await _stored_inputs(db, members, start, end)
         # Today's market values screen out members that are no longer large
         # companies, for a past range too: whatever set of member quotes is
         # at hand, however old.
@@ -616,10 +666,8 @@ async def market_movers(
         key = ("live_inputs", start)
         inputs = _movers_cache.peek(key)
         if inputs is None:
-            inputs = (movers_svc.closes_on(db, members, [start]), movers_svc.splits_after(db, members, start, None),
-                      movers_svc.last_stored(db, members)) if start else ({}, {}, {})
+            inputs = await _off_loop(db, _live_inputs_now, members, start)
             _movers_cache.put(key, inputs)
-        db.close()  # trap 13: no connection held while the quotes come
         snap = await _members().snapshot(members, MOVERS_QUOTE_WAIT_SECONDS)
         pending = snap.pending
         if snap.current and snap.quotes:
@@ -629,7 +677,7 @@ async def market_movers(
             # Screened on whatever market values are at hand, so a ticker that
             # is no longer a large company can't come back through here.
             small = movers_svc.small_companies(snap.quotes) if snap.quotes else None
-            ranking = _stored_movers(_stored_inputs(db, members, start, latest), members, latest, small)
+            ranking = _stored_movers(await _stored_inputs(db, members, start, latest), members, latest, small)
             if snap.pending:
                 why = "Latest prices are on their way; ranked on stored closes for now."
             elif snap.quotes:
@@ -637,6 +685,5 @@ async def market_movers(
             else:
                 why = "Latest prices couldn't be fetched; ranked on stored closes instead."
             ranking.warnings.insert(0, why)
-    named = movers_svc.names(db, [m.symbol for m in ranking.top + ranking.bottom])
-    db.close()
-    return _movers_view(entry, ranking, named, pending)
+    named = await _off_loop(db, movers_svc.names, [m.symbol for m in ranking.top + ranking.bottom])
+    return _movers_view(entry, ranking, named, pending, members=ranked_list)

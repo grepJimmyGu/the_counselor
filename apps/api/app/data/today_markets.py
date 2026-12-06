@@ -67,11 +67,18 @@ def _fund(symbol: str, name: str, short: str, group: str, tracks: str) -> Entry:
 
 
 NO_MEMBERS = "Livermore has no member list for this index."
+RANKING_OFF_NOTE = "Livermore isn't ranking this index's stocks yet."
+
+# Member lists the movers route can still rank on request (`preview=true`),
+# while the catalogue offers none to the app.
+RANKED = {"sp500": LARGE_COMPANY_LIST}
 
 CATALOGUE: List[Entry] = [
     # Broad indexes, as index levels.
-    _index("sp500", "^GSPC", "S&P 500", "S&P 500", members=LARGE_COMPANY_LIST,
-           members_note=LARGE_COMPANY_NOTE, default_on=True),
+    # The stocks section is switched off until Jimmy decides how the ranking
+    # gets its prices (2026-12-06): no member list in the catalogue, so the app
+    # shows the note and never asks. The list and the ranking stay (RANKED).
+    _index("sp500", "^GSPC", "S&P 500", "S&P 500", members_note=RANKING_OFF_NOTE, default_on=True),
     _index("nasdaq", "^IXIC", "Nasdaq Composite", "Nasdaq", members_note=NO_MEMBERS, default_on=True),
     _index("dow", "^DJI", "Dow Jones Industrial Average", "Dow", members_note=NO_MEMBERS, default_on=True),
     _index("russell2000", "^RUT", "Russell 2000", "Russell 2000", members_note=NO_MEMBERS, default_on=True),

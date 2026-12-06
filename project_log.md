@@ -19,6 +19,17 @@ points already loaded; and Top 3 / Bottom 3 exactly as the movers route
 answers, asked for when a range opens or a selection is released, never on
 its own. Series are kept for the session. Fund card names became
 "<what> · <ticker>".
+## 2026-12-06 — Movers: stored-price queries off the event loop; the stocks section switched off
+
+The movers route ran its stored-price queries synchronously inside an async
+route: a 5Y or 10Y range read ~1.3M price rows for its splits (1.2 s warm,
+33 s cold in production), and every other request, /health included, waited.
+Now every stored-price query runs in a worker thread with its own session,
+the members' splits are read once a day (~525 rows) and applied per request,
+and each member's last stored day looks back 30 days only. The S&P 500
+stocks section is switched off until Jimmy decides how the ranking gets its
+prices: the catalogue offers no members and the route answers with "Livermore
+isn't ranking this index's stocks yet."; `preview=true` still ranks.
 
 ---
 
