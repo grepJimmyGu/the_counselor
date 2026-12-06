@@ -126,7 +126,9 @@ def split_adjusted(rows: Sequence[Tuple[date, float, float]]) -> List[Close]:
     factor = 1.0
     for day, close, split in reversed(rows):
         split = float(split) if split and split > 0 else 1.0
-        out.append(Close(day=day, value=float(close) / factor, split=split))
+        # Rounded to 6 decimals: below any price's precision, and it keeps a
+        # 10Y series (~2,500 points) small on the wire (R38).
+        out.append(Close(day=day, value=round(float(close) / factor, 6), split=split))
         factor *= split
     out.reverse()
     return out

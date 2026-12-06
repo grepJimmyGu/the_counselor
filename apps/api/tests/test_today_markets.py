@@ -280,6 +280,34 @@ def test_an_unknown_entry_or_range_is_refused(api) -> None:
     assert api.http.get("/api/today/markets/gld/series", params={"range": "2Y"}).status_code == 422
 
 
+def test_a_slow_quote_provider_does_not_hold_the_series(api, db: Session, monkeypatch) -> None:
+    import time as _time
+
+    class Slow:
+        async def get_quotes(self, symbols, max_age=None):
+            await asyncio.sleep(5)
+            return {}
+
+    monkeypatch.setattr(routes, "_quotes", lambda: Slow())
+    monkeypatch.setattr(routes, "QUOTE_WAIT_SECONDS", 0.05)
+    started = _time.monotonic()
+    s = series(api, "gld", "1M")
+    assert _time.monotonic() - started < 1.0
+    assert s["last"] == {"t": "2026-12-03", "v": 200.0} and s["last_is_live"] is False
+    assert s["warnings"] == ["The latest price took too long to fetch; the range ends on its last stored close or bar."]
+
+
+def test_a_failing_quote_provider_is_said(api, monkeypatch) -> None:
+    class Down:
+        async def get_quotes(self, symbols, max_age=None):
+            raise RuntimeError("FMP down")
+
+    monkeypatch.setattr(routes, "_quotes", lambda: Down())
+    s = series(api, "gld", "1M")
+    assert s["last_is_live"] is False
+    assert s["warnings"] == ["The latest price couldn't be fetched; the range ends on its last stored close or bar."]
+
+
 # ── nothing is written ───────────────────────────────────────────────────────
 
 

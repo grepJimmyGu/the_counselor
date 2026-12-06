@@ -12,6 +12,7 @@ await for quotes (trap 13).
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import date, datetime, timezone
 from typing import Callable, List, Optional
@@ -326,6 +327,24 @@ def _series_view(s: markets_svc.Series) -> MarketSeriesView:
     )
 
 
+# R38: a series answers in 0.5 s once warm. The live last point comes from
+# the shared 30-second quote cache; when that has to ask the provider and the
+# provider is slow, the series does not wait: it ends on the stored close and
+# says so. The shared fetch carries on (shielded) and fills the cache for the
+# next request.
+QUOTE_WAIT_SECONDS = 1.0
+
+
+async def _bounded_live(symbol: str):
+    try:
+        quotes = await asyncio.wait_for(asyncio.shield(_quotes().get_quotes([symbol])), QUOTE_WAIT_SECONDS)
+    except asyncio.TimeoutError:
+        return None, "The latest price took too long to fetch; the range ends on its last stored close or bar."
+    except Exception:
+        return None, "The latest price couldn't be fetched; the range ends on its last stored close or bar."
+    return markets_svc.live_of(quotes.get(symbol)), None
+
+
 @router.get("/markets", response_model=MarketsView)
 def markets(db: Session = Depends(get_db)) -> MarketsView:
     """The catalogue Market today's cards and search are drawn from. Live
@@ -370,8 +389,7 @@ async def market_series(
         history_starts = markets_svc.stored_spans(db, [entry.symbol]).get(entry.symbol, (None, None))[0]
     db.close()  # trap 13: nothing below holds a connection
 
-    quotes = await _quotes().get_quotes([entry.symbol])
-    live = markets_svc.live_of(quotes.get(entry.symbol))
+    live, quote_note = await _bounded_live(entry.symbol)
     if range_key in markets_svc.INTRADAY:
         try:
             chart = await _intraday().chart(entry.symbol, range_key.lower())
@@ -389,4 +407,6 @@ async def market_series(
         series.history_starts = history_starts
     else:
         series = markets_svc.daily_series(entry, range_key, closes, live, market_days, now)
+    if quote_note and series.covered:
+        series.warnings.append(quote_note)
     return _series_view(series)
