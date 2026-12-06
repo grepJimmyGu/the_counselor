@@ -401,6 +401,7 @@ struct DemoTransport: ClientTransport {
     let live = URLSessionTransport()
     let state = DemoState()
     let trades = DemoTrades()
+    let askCounter = DemoAskCounter()
 
     private static func json(_ value: Any, status: HTTPResponse.Status = .ok) -> (HTTPResponse, HTTPBody?) {
         let data = (try? JSONSerialization.data(withJSONObject: value)) ?? Data("null".utf8)
@@ -461,6 +462,21 @@ struct DemoTransport: ClientTransport {
         }
 
         switch operationID {
+        case "ask_status_api_ask_status_get":
+            return Self.json(DemoAsk.status(left: askCounter.current()))
+        case "ask_api_ask_post":
+            // `-demoAskStatus network`: the request never arrives.
+            if DemoAsk.forcedStatus() == "network" {
+                try await Task.sleep(for: .milliseconds(600))
+                throw URLError(.notConnectedToInternet)
+            }
+            let question = sent["question"] as? String ?? ""
+            var reply = DemoAsk.answer(question: question, symbol: sent["symbol"] as? String, left: askCounter.current())
+            let counted = ["answered", "rejected"].contains(reply["status"] as? String ?? "")
+                || (reply["status"] as? String == "nothing_found" && reply["used"] != nil)
+            if counted { reply["questions_left"] = askCounter.take(answered: true) }
+            try await Task.sleep(for: .milliseconds(900))  // as if a model were writing
+            return Self.json(reply)
         case "get_profile_api_agent_profile_get":
             return Self.json(state.profile())
         case "update_profile_api_agent_profile_put":

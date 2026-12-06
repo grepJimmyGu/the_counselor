@@ -77,3 +77,6 @@ filter:
     - /api/today/sectors
     - /api/today/sectors/{etf}/stocks
     - /api/today/largest
+    # Ask: answers grounded in collected news and market data (revamp D2)
+    - /api/ask
+    - /api/ask/status

@@ -72,6 +72,8 @@ struct TwoTabsTests {
         #expect(reach.contains("MainTabView") && reach.contains("ResearchView") && reach.contains("PlansTab"))
         #expect(reach.contains("AccountView") && reach.contains("CompanyView") && reach.contains("ConsiderTradeView"))
         #expect(reach.contains("TradeNowView") && reach.contains("BrokerageView") && reach.contains("TradeDetailView"))
+        // Ask (revamp D2) is reached from Today.
+        #expect(reach.contains("AskBar") && reach.contains("AskView"))
         for name in Self.removed {
             #expect(!reach.contains(name), "\(name) is reachable from RootView")
         }
