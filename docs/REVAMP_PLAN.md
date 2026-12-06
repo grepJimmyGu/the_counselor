@@ -427,12 +427,12 @@ reviews those and tells Jimmy before merging them. The job ships switched off.
 | Monitor on a price the user set | **Built (B2, #407), switched off.** A job every 5 minutes, 9:30–16:30 New York time, reminds once each for entry, give-up and target, in the app and by email, and never changes a trade. It runs only when `TRADE_MONITOR_ENABLED` is set, which is Jimmy's to do. Regular hours only. The older position-exit check (every 5 minutes, Mon–Fri 14:00–20:59 UTC, and daily) is unchanged |
 | Reminders | Notice inbox (`/api/me/notices`) and email exist. **In the app since B4 (#409, #410):** Watch, "I placed it" and Plans at the top of the Actions tab, with "Needs you" counted on the tab; `GET /api/trades/reminders` tells the app whether reminders are being sent |
 | Signals on the server | **Built (B3, #408).** The device's arithmetic ported to the server and held equal by one fixture both test suites read. The monitor reminds when two of the three weighted signals turn against a trade, once per turn. Same off switch as the monitor |
-| Today's move against a normal day | None as an endpoint. Quotes and daily bars exist |
-| Sector money flow | `/api/market/pulse` gives one current 20-day value per sector, not a history |
+| Today's move against a normal day | **Built (C1, #411).** `GET /api/today/moves` for up to 50 symbols: the move, the 14-session average range on completed days, and the ratio, with the session the move belongs to |
+| Sector money flow | **Built (C1, #411).** `GET /api/today/sectors`: five weekly Chaikin Money Flow values per sector fund and the 5-day return; `GET /api/today/sectors/{etf}/stocks` orders a sector's stocks by how unusual today is |
 | Watchlist | Stored on the agent profile (`/api/agent/profile`). Removing the Agent tab must not remove it |
 | Chat | `/api/chat/conversations/{id}/messages`: signed-in, streamed, with tool calls. News at `/api/news/market` and `/api/sentiment/{symbol}/news`. Needs a language model configured |
 | Trending on Reddit and X | Nothing. In the backlog |
-| Largest companies by market value | `symbols.market_cap` is stored; no endpoint returns the top of it for this purpose |
+| Largest companies by market value | **Built (C1, #411).** `GET /api/today/largest`, each row with the date its market value was read. Values are from different days and 11 are missing, so the order is approximate |
 | Push notifications | None; waits for the Apple Developer account |
 
 ---
