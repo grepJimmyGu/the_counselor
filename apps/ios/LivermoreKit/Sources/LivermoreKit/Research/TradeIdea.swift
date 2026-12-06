@@ -120,24 +120,33 @@ public struct TradeIdea: Equatable, Sendable {
 
     static func cents(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 
+    /// How far, in typical days' ranges, a key level may be from the price to
+    /// start as the give-up price. Livermore's own choice.
+    public static let giveUpBand = 1.0...3.0
+
     /// Where the three prices start, from the key levels. A starting point
     /// the user moves, not advice; Livermore's own rule:
     ///
     /// - the entry is the price now;
-    /// - the give-up price is the nearest key level on the losing side at
-    ///   least one typical day's range away, or two ranges away when there is
-    ///   no such level;
+    /// - the give-up price is the nearest key level on the losing side between
+    ///   one and three typical days' ranges away, or two ranges away when no
+    ///   level sits in that band;
     /// - the target is the nearest key level on the winning side at least
     ///   twice the give-up distance away, or exactly twice when there is none.
+    ///
+    /// The band keeps a level far away from setting a give-up price no short
+    /// trade would use (NVDA, 2026-12-04: the nearest level below was 18.5%
+    /// away).
     public static func starting(
         _ instrument: Instrument, price: Double, levels: PriceLevels?, riskPercent: Double = defaultRisk
     ) -> TradeIdea {
         let rises = instrument.side == .rise
         let typical = levels.map(\.averageRange).flatMap { $0 > 0 ? $0 : nil } ?? price * 0.02
         let prices = levels?.levels.map(\.price) ?? []
+        let band = giveUpBand
         let losing = rises
-            ? prices.filter { $0 <= price - typical }.max()
-            : prices.filter { $0 >= price + typical }.min()
+            ? prices.filter { $0 <= price - band.lowerBound * typical && $0 >= price - band.upperBound * typical }.max()
+            : prices.filter { $0 >= price + band.lowerBound * typical && $0 <= price + band.upperBound * typical }.min()
         let giveUp = losing ?? (rises ? price - 2 * typical : price + 2 * typical)
         let distance = abs(price - giveUp)
         let winning = rises
@@ -321,12 +330,22 @@ public struct TradeOdds: Equatable, Sendable {
         lastFinished = tries.filter(\.finished).suffix(Self.dots).map(\.result)
     }
 
-    /// Entered tries whose outcome is known.
+    /// Entered tries whose outcome is known: one of the two prices, or out of
+    /// time.
     public var finished: Int { reachedTarget + gaveUp + ranOut }
 
-    /// The share of finished tries that reached the target first. Nil with
-    /// no finished tries.
-    public var odds: Double? { finished > 0 ? Double(reachedTarget) / Double(finished) : nil }
+    /// Tries that reached the target or the give-up price.
+    public var settled: Int { reachedTarget + gaveUp }
+
+    /// The share of settled tries that reached the target first. Nil with
+    /// none settled.
+    ///
+    /// Break-even is worked out on tries that end at one price or the other,
+    /// so the odds are too; the tries that ran out of time are a separate
+    /// number (`ranOut` of `finished`). Counting them in, as A3 first did,
+    /// read NVDA as "1% … needs 33%" when 167 of 240 had simply run out
+    /// (revamp review, 2026-12-06).
+    public var odds: Double? { settled > 0 ? Double(reachedTarget) / Double(settled) : nil }
 
     /// Whether every try's entry was reached: true when the entry is the
     /// price on the day.
@@ -476,14 +495,14 @@ extension MethodNote {
     public static let timing = MethodNote(
         term: "Timing",
         meaning: "Where your entry, give-up price and target sit against the price now and the key levels.",
-        method: "Entry ÷ price now − 1. The prices start from the key levels: the entry at the price now; the give-up price at the nearest key level on the losing side at least one typical day's range away (two ranges when there is none); the target at the nearest key level on the winning side at least twice the give-up distance away (exactly twice when there is none).",
-        source: "Arithmetic on today's prices; no outside source. The one-range minimum and the twice-the-distance target are Livermore's own choices. Each key level's own method is on the Price tab."
+        method: "Entry ÷ price now − 1. The prices start from the key levels: the entry at the price now; the give-up price at the nearest key level on the losing side between one and three typical days' ranges away (two ranges when no level is in that band); the target at the nearest key level on the winning side at least twice the give-up distance away (exactly twice when there is none).",
+        source: "Arithmetic on today's prices; no outside source. The one-to-three-range band and the twice-the-distance target are Livermore's own choices. Each key level's own method is on the Price tab."
     )
 
     public static let odds = MethodNote(
         term: "Odds",
         meaning: "How often this trade reached its target before its give-up price when tried from past days.",
-        method: "Your three prices, as distances from the price now, are tried from every trading day in the range you choose. Each try ends at the target, at the give-up price, or when \(TradeIdea.timeLimit) trading days run out. An entry away from the price waits up to \(TradeIdea.fillDays) trading days to be reached, and fills at the entry price: a day that opens past it would really fill worse. A day that touches both the give-up price and the target counts as the give-up price. The odds are the tries that reached the target ÷ the entered tries whose outcome is known. Tries too recent to have finished are left out and counted separately; the ones that are left in finished quickly, so a short range leans towards quick outcomes.",
+        method: "Your three prices, as distances from the price now, are tried from every trading day in the range you choose. Each try ends at the target, at the give-up price, or when \(TradeIdea.timeLimit) trading days run out. An entry away from the price waits up to \(TradeIdea.fillDays) trading days to be reached, and fills at the entry price: a day that opens past it would really fill worse. A day that touches both the give-up price and the target counts as the give-up price. The odds are the tries that reached the target ÷ the tries that reached the target or the give-up price, because break-even is worked out on trades that end at one price or the other. Tries that ran out of time are not in the odds; how many did is shown beside them. Tries too recent to have finished are left out and counted separately; the ones that are left in finished quickly, so a short range leans towards quick outcomes.",
         source: "Livermore's own replay on this stock's daily prices; no outside source. The \(TradeIdea.timeLimit)-day limit is Livermore's own choice. The tries overlap, since each day starts one, so the count says how often, not how reliably. A record of the past, not a forecast."
     )
 

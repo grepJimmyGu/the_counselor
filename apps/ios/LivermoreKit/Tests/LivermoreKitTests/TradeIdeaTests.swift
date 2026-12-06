@@ -167,14 +167,36 @@ struct TradeIdeaStartTests {
         #expect(putIdea.giveUp > 100 && putIdea.target < 100 && putIdea.isValid)
     }
 
-    @Test("a key level a full range away is used as the give-up price")
+    // Changed openly in A3b (revamp review, 2026-12-06): any level a range
+    // or more away used to qualify, so NVDA opened with a give-up price 18.5%
+    // below the entry. Only levels one to three ranges away qualify now.
+    @Test("a key level one to three ranges away is used as the give-up price")
     func usesALevel() throws {
-        // A climb from 60 to 119: the 52-week low (about 60) is far below,
-        // and the 50-day average sits several ranges under the price.
+        // Flat at 100 with 1% ranges (a typical day about $2), then a last
+        // day whose low is 95: the 20-day low is 95, 2.5 ranges below.
+        var closes = bars(259, { _ in 100 }, range: 0.01)
+        closes.append(DailyClose(date: start.addingTimeInterval(259 * 86_400), close: 100, high: 101, low: 95))
+        let levels = try #require(PriceLevels(closes: closes))
+        let typical = levels.averageRange
+        let idea = TradeIdea.starting(.shares, price: 100, levels: levels)
+        let inBand = levels.levels.map(\.price).filter { $0 <= 100 - typical && $0 >= 100 - 3 * typical }
+        #expect(!inBand.isEmpty)
+        #expect(abs(idea.giveUp - TradeIdea.cents(inBand.max()!)) < 1e-9)
+    }
+
+    @Test("a level further than three ranges is passed over for two ranges")
+    func passesOverAFarLevel() throws {
+        // A climb from 60 to 119.6 with 0.5% ranges: every level below the
+        // price is many ranges away, as on NVDA.
         let levels = try #require(PriceLevels(closes: bars(260, { 60 + Double($0) * 0.23 }, range: 0.005)))
+        let typical = levels.averageRange
+        let below = levels.levels.map(\.price).filter { $0 < levels.price }
+        #expect(below.allSatisfy { $0 < levels.price - 3 * typical })
         let idea = TradeIdea.starting(.shares, price: levels.price, levels: levels)
-        let below = levels.levels.map(\.price).filter { $0 <= levels.price - levels.averageRange }
-        #expect(abs(idea.giveUp - TradeIdea.cents(below.max()!)) < 1e-9)
+        #expect(abs(idea.giveUp - TradeIdea.cents(levels.price - 2 * typical)) < 1e-9)
+        // And a put: no level above at all, so two ranges up.
+        let put = TradeIdea.starting(.put, price: levels.price, levels: levels)
+        #expect(abs(put.giveUp - TradeIdea.cents(levels.price + 2 * typical)) < 1e-9)
     }
 }
 
@@ -257,7 +279,11 @@ struct TradeOddsTests {
         )
     }
 
-    @Test("odds count finished tries only; open and unfilled tries are left out and counted")
+    // Changed openly in A3b (revamp review, 2026-12-06): the odds were the
+    // target's share of every finished try, timeouts included. Break-even is
+    // about tries that end at one price or the other, so the odds now are
+    // too, and the tries that ran out are counted beside them.
+    @Test("odds count tries that reached a price; the ones that ran out, the open and the unfilled are counted apart")
     func counts() {
         let odds = TradeOdds(tries: [
             attempt(0, .target, days: 2), attempt(1, .target, days: 5), attempt(2, .stop, days: 1),
@@ -266,9 +292,11 @@ struct TradeOddsTests {
         #expect(odds.tried == 7)
         #expect(odds.entered == 6)
         #expect(odds.finished == 4)
+        #expect(odds.settled == 3)
+        #expect(odds.ranOut == 1)
         #expect(odds.stillOpen == 2)
-        // 2 targets ÷ 4 finished.
-        #expect(odds.odds == 0.5)
+        // 2 targets ÷ 3 that reached the target or the give-up price.
+        #expect(odds.odds == 2.0 / 3)
         #expect(!odds.entryAlwaysReached)
         // Median of the settled 2, 5, 1 (sorted 1, 2, 5) is 2: the timeout's
         // 60 days are not in it.
@@ -354,5 +382,59 @@ struct TradeTimingWindTests {
         #expect(forShares.with == horizon.upCount)
         #expect(forPut.against == horizon.upCount)
         #expect(forShares.with + forShares.against + forShares.rows.filter { $0.stance == .neutral }.count == horizon.weighted.count)
+    }
+}
+
+@Suite("TradeTicket")
+struct TradeTicketTests {
+    @Test("shares at a size: buy, a limit at the price, the stop, the target and the dollars at risk")
+    func sharesAtSize() throws {
+        let idea = TradeIdea(instrument: .shares, entry: 50, giveUp: 47.5, target: 55, riskPercent: 1)
+        let ticket = try #require(TradeTicket(idea: idea, symbol: "nwt", priceNow: 50, account: 40_000, option: nil))
+        #expect(ticket.rows.map(\.label) == ["Buy", "Limit, about", "Then set a stop at", "Target", "At risk"])
+        #expect(ticket.rows.map(\.value) == ["160 NWT", "$50.00", "$47.50", "$55.00", "$400"])
+        #expect(ticket.entryNote == nil)
+        #expect(ticket.text.hasPrefix("Buy: 160 NWT\nLimit, about: $50.00"))
+    }
+
+    @Test("with no account the order has no size and the risk is per share")
+    func perShare() throws {
+        let idea = TradeIdea(instrument: .shares, entry: 50, giveUp: 47.5, target: 55)
+        let ticket = try #require(TradeTicket(idea: idea, symbol: "NWT", priceNow: 50, account: nil, option: nil))
+        #expect(ticket.rows.first?.value == "NWT")
+        #expect(ticket.rows.last?.value == "$2.50 a share")
+    }
+
+    @Test("an entry below the price is a limit that waits; above it, a stop order")
+    func orderType() throws {
+        let below = TradeIdea(instrument: .shares, entry: 48, giveUp: 46, target: 54)
+        let waiting = try #require(TradeTicket(idea: below, symbol: "NWT", priceNow: 50, account: nil, option: nil))
+        #expect(waiting.rows[1].label == "Limit at")
+        #expect(waiting.entryNote?.contains("waits") == true)
+        let above = TradeIdea(instrument: .shares, entry: 52, giveUp: 49, target: 58)
+        let breakout = try #require(TradeTicket(idea: above, symbol: "NWT", priceNow: 50, account: nil, option: nil))
+        #expect(breakout.rows[1].label == "Stop order at")
+        #expect(breakout.entryNote?.contains("rises") == true)
+    }
+
+    @Test("a call: contracts, the premium, the most it can lose, and the stock prices that end it")
+    func callTicket() throws {
+        let idea = TradeIdea(instrument: .call, entry: 50, giveUp: 47.5, target: 55, riskPercent: 1)
+        let ticket = try #require(TradeTicket(idea: idea, symbol: "NWT", priceNow: 50, account: 40_000, option: call()))
+        #expect(ticket.rows.map(\.label) == ["Buy", "Limit, about", "Most you can lose", "Sell it if NWT reaches", "Target for NWT"])
+        #expect(ticket.rows[0].value == "1 × NWT $50 call, Jan 15")
+        #expect(ticket.rows[1].value == "$2.40 a share")
+        #expect(ticket.rows[2].value == "$240")
+        #expect(ticket.isEstimate)
+    }
+
+    @Test("no ticket when the prices are in the wrong order, the option is unpriced, or no contract fits")
+    func none() {
+        let wrong = TradeIdea(instrument: .shares, entry: 50, giveUp: 52, target: 55)
+        #expect(TradeTicket(idea: wrong, symbol: "NWT", priceNow: 50, account: nil, option: nil) == nil)
+        let callIdea = TradeIdea(instrument: .call, entry: 50, giveUp: 47.5, target: 55, riskPercent: 1)
+        #expect(TradeTicket(idea: callIdea, symbol: "NWT", priceNow: 50, account: nil, option: nil) == nil)
+        // $10,000 × 1% = $100, under one contract's $240.
+        #expect(TradeTicket(idea: callIdea, symbol: "NWT", priceNow: 50, account: 10_000, option: call()) == nil)
     }
 }

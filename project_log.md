@@ -8,6 +8,27 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp A3b: Trade now, and two fixes from review
+
+"Trade now" in the trade screen's bottom bar: the order written out for the
+user's broker (`TradeTicket`, `TradeNowView`), with Copy and the existing
+Schwab / Robinhood hand-off. No order request is sent; recording and Watch
+are B4.
+
+Two fixes the reviewer found by using A3 on NVDA:
+
+- **Odds.** Symptom: "Target first on 1% of past tries; needs 33%". Cause:
+  the odds divided by every finished try, 167 of 240 of which ran out of
+  time, while break-even is about tries that end at a price. Fix: odds =
+  target ÷ (target + give-up), 3 of 73 = 4%; "167 of 240 ran out" shown
+  beside it. Tests changed openly.
+- **Starting give-up price** now comes only from a key level one to three
+  typical days' ranges away (two ranges otherwise). Note: the 18.5% NVDA
+  give-up the reviewer saw came from the entry and exit card's own default,
+  carried over by the temporary way in; A4 removes that path.
+
+---
+
 ## 2026-12-06 — Revamp A3: "Consider a trade", one screen
 
 The trade screen of the revamp plan (`docs/REVAMP_PLAN.md` §3.4, R11–R20),

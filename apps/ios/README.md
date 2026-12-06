@@ -214,7 +214,7 @@ PR A4 moves the way in to the bottom bar and folds that card into this screen.
 |---|---|---|
 | Payoff | The loss at the give-up price and the gain at the target, at the user's size, with the ratio, the odds against break-even, and a tag: ahead of, about, or behind break-even (3 points either way) | `TradePayoff`, `TradeReading` |
 | Shares / Call / Put | A call or put is priced on the strike nearest the price, at the options builder's default expiry, from the estimated chain. Contracts come from the same risk budget; when one costs more, the screen says so. Signed out: "Sign in to price an option" | `TradeOption` |
-| Three prices | Typed, or moved by half a percent of the price. They start from the key levels: entry at the price now, give-up at the nearest level a full typical day away on the losing side (two days when none), target at the nearest level twice as far on the winning side (exactly twice when none). Prices in the wrong order blank the payoff and say what to fix | `TradeIdea` |
+| Three prices | Typed, or moved by half a percent of the price. They start from the key levels: entry at the price now, give-up at the nearest level one to three typical days' ranges away on the losing side (two ranges when none is in that band), target at the nearest level twice as far on the winning side (exactly twice when none). Prices in the wrong order blank the payoff and say what to fix | `TradeIdea` |
 | Risk | A slider from 0.1% to 5% of the account, with the dollars. With no broker linked there is no slider: one line says to link one, and the payoff is per share (per contract for an option) | `TradeIdea.budget` |
 | Timing, Odds, Duration, Wind | Each opens to a clip: the prices on a ladder of key levels; the most recent winning try drawn on a chart and the last 30 finished tries as dots, with every count and its dates; a histogram of days to settle; the three weighted signals for the Price tab's horizon, each with or against the trade. Every clip ends with its working and "Method and source" | `TradeOdds`, `TradeTiming`, `TradeWind`, `MethodNote` |
 | History | 1M to 3Y: the days the odds and duration are drawn from | `TradeHistory` |
@@ -226,6 +226,11 @@ PR A4 moves the way in to the bottom bar and folds that card into this screen.
 - **Tries too recent to have finished are counted apart** ("N still open"),
   so 1M and 3M still have odds. The ones left in finished quickly, and the
   odds card says so.
+- **The odds are the target's share of the tries that reached one price or
+  the other** (A3b): break-even is about those tries, so the odds are too.
+  The tries that ran out of time are shown beside them ("167 of 240 ran
+  out"), not inside them. A3 first counted them in, which read NVDA as 1%
+  against 33% when the comparable figure was 3 of 73, 4%.
 - **Duration is the median over tries that reached either price**; tries
   that ran out of the 60 days are not in it. The 60 days, the 3-point line
   and the starting rule are Livermore's own choices, and each card says so.
@@ -244,8 +249,28 @@ independent Python replay and the existing entry and exit test's two blocks
 added together, for shares and for the call's prices. Call pricing and the
 over-budget line show on the sample NVDA chain.
 
-Not checked: a session under way; Put on the sample chain; a signed-out
-session; dark mode; VoiceOver; larger text sizes (the screen scrolls there).
+Not checked: a session under way; a signed-out session; dark mode;
+VoiceOver; larger text sizes (the screen scrolls there).
+
+#### Trade now (revamp PR A3b, 2026-12-06)
+
+"Trade now" in the trade screen's bottom bar opens "Take it to your broker"
+(`TradeNowView`, `TradeTicket`): the order to enter, dated, with Copy and,
+for a linked Schwab or Robinhood account, "Copy and open <broker>" (the
+hand-off the options ticket already uses). Livermore sends no order request.
+The button is off while the trade cannot be entered: prices in the wrong
+order, an option not yet priced, or no contract within the budget.
+
+The order type follows the entry: at the price now, "Limit, about"; below
+it, a limit that waits; above it, a buy stop order, with a line saying why
+(a limit above the price would fill at once). A call or put shows the
+contracts, the premium as a limit, the most it can lose, and the stock
+prices that end it. "I placed it" and Watch are B4.
+
+Checked 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA: the bar
+leaves the history bar 44 pt clear; the ticket reads 15 NVDA, limit about
+$138.81, stop $113.13, target $190.17, $385 at risk. The sample broker is
+not Schwab or Robinhood, so only Copy shows there.
 
 The cash-flow stress test (`CashFlowModel`, `RevenueShock`, `ValuationView`)
 is unchanged: five years of free cash flow at one growth rate, a terminal
