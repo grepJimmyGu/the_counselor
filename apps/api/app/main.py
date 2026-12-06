@@ -96,6 +96,10 @@ async def _warmup_market_etfs() -> None:
         # Commodities
         "GLD", "USO", "COPX", "WEAT",
     ]
+    # Market today's funds (revamp E1b): every fund card's chart reads these
+    # stored closes, so they are kept current with the rest.
+    from app.data.today_markets import CATALOGUE, FUND
+    ALL_MARKET_ETFS = list(dict.fromkeys(ALL_MARKET_ETFS + [e.symbol for e in CATALOGUE if e.kind == FUND]))
 
     try:
         required_from = date.today() - timedelta(days=365 * 3)  # 3yr for CMF + RS
@@ -205,11 +209,28 @@ async def _warmup_gspc() -> None:
         logger.exception("^GSPC warmup failed")  # trap #20: keep the traceback
 
 
+async def _warmup_index_levels() -> None:
+    """Add the Dow, Nasdaq Composite, Russell 2000 and VIX levels' missing
+    sessions (revamp E1b), insert-only, sessions only. Runs after the ^GSPC
+    refresh, whose dates are the calendar it writes against."""
+    from datetime import date
+
+    from app.db.session import SessionLocal as _Db
+    from app.services import index_levels
+    from app.services.fmp_client import FMPClient
+
+    try:
+        await index_levels.refresh(FMPClient(), _Db, date.today())
+    except Exception as exc:
+        logger.error("index levels refresh failed: %s", type(exc).__name__)  # trap 20, no URL text
+
+
 async def _refresh_market_data() -> None:
-    """Bring the market-level series up to date: the Market Pulse ETFs and
-    the S&P 500 index."""
+    """Bring the market-level series up to date: the Market Pulse and Market
+    today funds, the S&P 500 index, then the other index levels."""
     await _warmup_market_etfs()
     await _warmup_gspc()
+    await _warmup_index_levels()
 
 
 def refresh_market_data_job() -> None:

@@ -7,7 +7,9 @@ what a write would insert.
 Usage (run from `apps/api/` on the merged main, so `app/` is on the import path):
 
     cd apps/api
-    DATABASE_URL=$(railway variables --service the_counselor --json | jq -r '.DATABASE_URL') \\
+    # The Postgres service's public URL: the_counselor's own DATABASE_URL is
+    # postgres.railway.internal, which can't be reached from a Mac.
+    DATABASE_URL=$(railway variables --service Postgres --json | jq -r '.DATABASE_PUBLIC_URL') \\
         FINANCIAL_MODELING_PREP_API_KEY=$(railway variables --service the_counselor --json | jq -r '.FINANCIAL_MODELING_PREP_API_KEY') \\
         ALPHA_VANTAGE_API_KEY=$(railway variables --service the_counselor --json | jq -r '.ALPHA_VANTAGE_API_KEY') \\
         python scripts/backfill_today_markets.py                          # dry run, every symbol
@@ -21,6 +23,14 @@ What it loads (production on 2026-12-06):
     ^IXIC, ^RUT, ^VIX (nothing stored).
   * Funds from Alpha Vantage's full daily history: SOXQ, KBE, KRE, XBI, XOP,
     IGV, EFA, MDY (nothing stored) and EEM (stored prices stop 2026-05-01).
+
+Rows that are never written, and are listed (not a failure):
+    - any row dated on a Saturday or Sunday;
+    - for an index other than ^GSPC, any row on a date ^GSPC's provider rows
+      in the same run don't have: FMP returned ^VIX rows on 23 market
+      holidays and a ^RUT row on a Saturday (2026-12-06). ^GSPC's rows are
+      fetched for this even when ^GSPC itself isn't being written.
+The checks below run on the rows that are kept.
 
 Per symbol it prints: rows the provider returned, their first and last date,
 rows already stored, rows a write would insert, and these checks:
@@ -64,7 +74,7 @@ import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 _API_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 if _API_ROOT not in sys.path:
@@ -75,6 +85,7 @@ from sqlalchemy import func, select  # noqa: E402
 from app.data.today_markets import NEEDS_BACKFILL_FUNDS, NEEDS_BACKFILL_INDEXES  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.price_bar import PriceBar  # noqa: E402
+from app.services.index_levels import CALENDAR_SYMBOL, split_sessions  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 # httpx logs every request's URL at INFO, and the providers' URLs carry the
@@ -126,6 +137,8 @@ class Report:
     last: Optional[date] = None
     stored: int = 0
     to_insert: int = 0
+    weekend: List[date] = field(default_factory=list)
+    not_session: List[date] = field(default_factory=list)
     failures: List[str] = field(default_factory=list)
     listed: List[str] = field(default_factory=list)
     rows: List[Row] = field(default_factory=list)
@@ -263,14 +276,25 @@ def count(db, symbol: str) -> int:
 # ── running ──────────────────────────────────────────────────────────────────
 
 
-async def run_symbol(symbol: str, write: bool, years: int, fetchers=None) -> Report:
+def _fetchers(years: int, fetchers=None):
+    return fetchers or {"index": lambda s: fetch_index(s, years), "fund": fetch_fund}
+
+
+async def run_symbol(symbol: str, write: bool, years: int, fetchers=None,
+                     sessions: Optional[Set[date]] = None) -> Report:
+    """`sessions`: the calendar an index other than ^GSPC is held to."""
     kind = "index" if symbol.startswith("^") else "fund"
     report = Report(symbol=symbol, kind=kind)
-    fetchers = fetchers or {"index": lambda s: fetch_index(s, years), "fund": fetch_fund}
-    rows = await fetchers[kind](symbol)
-    report.returned = len(rows)
+    fetched = await _fetchers(years, fetchers)[kind](symbol)
+    report.returned = len(fetched)
+    held_to = sessions if kind == "index" and symbol != CALENDAR_SYMBOL else None
+    _, report.weekend, report.not_session = split_sessions([r.day for r in fetched], held_to)
+    dropped = set(report.weekend) | set(report.not_session)
+    rows = [r for r in fetched if r.day not in dropped]
     if rows:
         report.first, report.last = rows[0].day, rows[-1].day
+    elif fetched:
+        report.failures.append("no rows left once weekend and non-session rows are dropped")
     else:
         report.failures.append("the provider returned no rows")
     db = SessionLocal()
@@ -301,6 +325,10 @@ def print_report(r: Report) -> None:
     log.info("%s (%s): provider %d rows, %s..%s; stored %d; would insert %d; checks %s",
              r.symbol, r.kind, r.returned, r.first, r.last, r.stored, r.to_insert,
              "PASS" if r.ok else "FAIL")
+    for label, days in (("weekend", r.weekend), ("not a session (no ^GSPC row that day)", r.not_session)):
+        if days:
+            shown = ", ".join(d.isoformat() for d in days[:25]) + (" ..." if len(days) > 25 else "")
+            log.info("  skip  %d row(s) %s, never written: %s", len(days), label, shown)
     for f in r.failures:
         log.info("  FAIL  %s", f)
     for item in r.listed:
@@ -309,9 +337,29 @@ def print_report(r: Report) -> None:
 
 async def run(symbols: Sequence[str], write: bool, years: int, fetchers=None) -> List[Report]:
     reports: List[Report] = []
-    for symbol in symbols:
+    sessions: Optional[Set[date]] = None
+    calendar_error: Optional[str] = None
+    if any(s.startswith("^") and s != CALENDAR_SYMBOL for s in symbols):
         try:
-            reports.append(await run_symbol(symbol, write, years, fetchers))
+            calendar_rows = await _fetchers(years, fetchers)["index"](CALENDAR_SYMBOL)
+            sessions = {r.day for r in calendar_rows if r.day.weekday() < 5}
+        except Exception as exc:
+            calendar_error = describe(exc)
+        if not sessions:
+            calendar_error = calendar_error or "no rows"
+            log.info("Sessions: couldn't fetch %s's dates (%s)", CALENDAR_SYMBOL, calendar_error)
+        else:
+            log.info("Sessions: %d %s dates from the provider, %s..%s", len(sessions), CALENDAR_SYMBOL,
+                     min(sessions), max(sessions))
+    for symbol in symbols:
+        if calendar_error and symbol.startswith("^") and symbol != CALENDAR_SYMBOL:
+            reports.append(Report(symbol=symbol, kind="index", failures=[
+                f"not checked: {CALENDAR_SYMBOL}'s dates, which sessions are judged by, couldn't be "
+                f"fetched ({calendar_error})"]))
+            log.info("%s: not checked, %s's dates couldn't be fetched", symbol, CALENDAR_SYMBOL)
+            continue
+        try:
+            reports.append(await run_symbol(symbol, write, years, fetchers, sessions))
         except Exception as exc:
             # Never the exception's text, repr or traceback: an HTTP error's
             # text holds the request URL, and with it the provider key. Our

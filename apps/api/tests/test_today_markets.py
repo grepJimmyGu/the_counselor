@@ -161,6 +161,7 @@ def api(db: Session, monkeypatch):
     monkeypatch.setattr(routes, "_quotes", lambda: Quotes(state.quotes, db))
     monkeypatch.setattr(routes, "_intraday", lambda: state.intraday)
     monkeypatch.setattr(routes, "_now", lambda: NOW)
+    routes._series_cache.clear()
 
     def _db():
         yield db
@@ -363,6 +364,39 @@ def test_a_failing_quote_provider_is_said(api, monkeypatch) -> None:
     s = series(api, "gld", "1M")
     assert s["last_is_live"] is False
     assert s["warnings"][-1] == "The latest price couldn't be fetched; the range ends on its last stored close or bar."
+
+
+def test_a_repeated_request_is_served_from_the_finished_answer(api, monkeypatch) -> None:
+    calls = []
+    real = svc.daily_series
+    monkeypatch.setattr(svc, "daily_series", lambda *a, **k: calls.append(1) or real(*a, **k))
+    first = series(api, "gld", "10Y")
+    assert series(api, "gld", "10Y") == first
+    assert len(calls) == 1
+    # A new quote is a new answer.
+    api.quotes["GLD"] = quote(331.0, TODAY_QUOTE + timedelta(minutes=1))
+    assert series(api, "gld", "1M")["last"]["v"] == 331.0
+
+
+def test_1d_asks_for_the_quote_and_the_bars_together(api, db: Session, monkeypatch) -> None:
+    import time as _time
+
+    class SlowQuotes:
+        async def get_quotes(self, symbols, max_age=None):
+            await asyncio.sleep(0.4)
+            return {"^GSPC": quote(7297.07, TODAY_QUOTE)}
+
+    class SlowChart:
+        async def chart(self, symbol, range_key):
+            await asyncio.sleep(0.4)
+            return gspc_day_chart()
+
+    monkeypatch.setattr(routes, "_quotes", lambda: SlowQuotes())
+    monkeypatch.setattr(routes, "_intraday", lambda: SlowChart())
+    started = _time.monotonic()
+    s = series(api, "sp500", "1D")
+    assert _time.monotonic() - started < 0.75
+    assert s["last_is_live"] is True
 
 
 # ── nothing is written ───────────────────────────────────────────────────────
@@ -614,8 +648,62 @@ def test_the_script_never_prints_an_error_that_could_hold_a_key(script, db: Sess
         raise RuntimeError(f"Client error for url {secret}")
 
     caplog.set_level(_logging.INFO)
-    [r] = asyncio.run(script.run(["^DJI"], write=False, years=11, fetchers={"index": boom, "fund": None}))
+    [r] = asyncio.run(script.run(["^GSPC"], write=False, years=11, fetchers={"index": boom, "fund": None}))
     assert r.failures == ["error: RuntimeError"]
     assert "SECRET123" not in caplog.text
     assert script.describe(FMPError("FMP rate limit exceeded.")) == "FMPError: FMP rate limit exceeded."
     assert _logging.getLogger("httpx").level == _logging.WARNING
+
+
+def test_weekend_and_non_session_index_rows_are_listed_and_never_written(script, db: Session) -> None:
+    # ^GSPC's provider dates: Dec 1-4 (no Saturday, and Nov 26 Thanksgiving absent).
+    gspc = _rows(script, {date(2026, 11, 25): 7000.0, date(2026, 11, 27): 7001.0, date(2026, 11, 30): 7002.0,
+                          date(2026, 12, 1): 7003.0, date(2026, 12, 2): 7004.0})
+    vix = _rows(script, {date(2026, 11, 25): 18.0, date(2026, 11, 26): 18.5, date(2026, 11, 27): 19.0,
+                         date(2026, 11, 28): 19.5, date(2026, 11, 30): 20.0})
+
+    async def index(symbol):
+        return gspc if symbol == "^GSPC" else vix
+
+    [r] = asyncio.run(script.run(["^VIX"], write=True, years=11, fetchers={"index": index, "fund": None}))
+    assert r.ok
+    assert r.weekend == [date(2026, 11, 28)] and r.not_session == [date(2026, 11, 26)]
+    assert r.returned == 5 and r.to_insert == 3
+    db.expire_all()
+    days = {x.trading_date for x in db.execute(select(PriceBar).where(PriceBar.symbol == "^VIX")).scalars()}
+    assert days == {date(2026, 11, 25), date(2026, 11, 27), date(2026, 11, 30)}
+
+
+def test_without_gspcs_dates_the_other_indexes_are_not_checked_or_written(script, db: Session) -> None:
+    async def index(symbol):
+        if symbol == "^GSPC":
+            raise RuntimeError("Client error for url ...apikey=SECRET123")
+        return _rows(script, {date(2026, 11, 30): 20.0})
+
+    [r] = asyncio.run(script.run(["^RUT"], write=True, years=11, fetchers={"index": index, "fund": None}))
+    assert r.failures == ["not checked: ^GSPC's dates, which sessions are judged by, couldn't be fetched (RuntimeError)"]
+    db.expire_all()
+    assert db.execute(select(func.count()).select_from(PriceBar).where(PriceBar.symbol == "^RUT")).scalar() == 0
+
+
+def test_the_bars_and_the_official_closes_are_asked_for_together() -> None:
+    import time as _time
+
+    day = date(2026, 12, 4)
+    bars = [{"bar_time": datetime(2026, 12, 4, 9, 30) + timedelta(minutes=5 * i), "open": 1.0, "high": 1.0,
+             "low": 1.0, "close": 1.0, "volume": 0.0} for i in range(78)]
+
+    class Slow:
+        async def fetch_intraday_bars(self, symbol, **kw):
+            await asyncio.sleep(0.3)
+            return bars
+
+        async def get_historical_eod(self, symbol, start, end):
+            await asyncio.sleep(0.3)
+            return [{"date": "2026-12-03", "close": 1.0}]
+
+    service = IntradayChartService(client=Slow(), now=lambda: datetime(2026, 12, 4, 21, 0, tzinfo=timezone.utc))
+    started = _time.monotonic()
+    chart = asyncio.run(service.chart("GLD", "1d"))
+    assert _time.monotonic() - started < 0.5
+    assert chart.previous_close_date == date(2026, 12, 3) and chart.sessions[-1].date == day

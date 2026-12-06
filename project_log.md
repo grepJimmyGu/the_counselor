@@ -8,6 +8,24 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E1b: Market today's series kept current; two speed fixes
+
+The daily market-data job (17:40 New York, weekdays) now also refreshes
+Market today's funds through the Market Pulse ETF warmup (the catalogue's
+fund list is added to it) and, after ^GSPC, the Dow, Nasdaq Composite,
+Russell 2000 and VIX levels (`app/services/index_levels.py`). The index step
+inserts only, never rewrites a stored day, and writes only weekdays that
+^GSPC also has: FMP had returned ^VIX rows on market holidays and a ^RUT row
+on a Saturday. The backfill script drops and lists the same rows, and its
+usage now reads the Postgres service's public URL.
+
+Speed (R38): an intraday chart's bars and official closes are fetched
+together (first 1D after a deploy was 1.7–2.3 s), the series route asks for
+the quote and the bars together, and a finished series is kept 30 seconds and
+built once however many ask at once (10Y was 0.61 s with ten at a time).
+
+---
+
 ## 2026-12-06 — Revamp E1: Market today's catalogue and series (backend)
 
 `GET /api/today/markets` is the catalogue Today's new Market today cards and
