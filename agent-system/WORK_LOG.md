@@ -73,6 +73,46 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   that list; rate limits on the public routes; trending on Reddit and X
   (parked until a data source is chosen); push notifications (waits for the
   Apple Developer account).
+### Waiting on Jimmy (collected 2026-12-06, at his request, to finish later)
+
+None of these blocks Slice E.
+
+From the finished build:
+
+1. Try the app signed in on his phone. Only there: the first saved trade
+   (which proves `trade_plans` exists in production), a real account value, a
+   reminder, a real Ask answer, the photo picker.
+2. Reminders: `TRADE_MONITOR_ENABLED=true` on Railway, then redeploy.
+3. Ask: read `LLM_MODEL` on Railway (it sets the cost), then
+   `ASK_ENABLED=true`; `ASK_MODEL` if a cheaper model is wanted.
+4. Name PR #399 (the plan and these records).
+5. Two wording fixes on Ask, his word needed before the builder touches them:
+   the privacy line does not say the server keeps each question and answer;
+   the sample NVDA answer says 2.3× a normal day while the sample tile says
+   0.8×.
+6. Say when the builder may tidy its worktree
+   (`/Users/jimmygu/the_counselor-options`) and scratch folder.
+7. Decide, none started: delete the unlinked screens; a daily price refresh
+   over the large-company list (issue 33); remove 33 dead tickers (issue 32);
+   rate limits on public routes (issue 30); the website revamp.
+
+For Slice E:
+
+8. Name each of E1 to E4 to merge as it is ready.
+9. Run the index-history backfill once the builder has prepared it.
+10. Only if he wants real industry index numbers rather than their funds:
+    choose a paid data source.
+
+Older, still on record in `docs/PROJECT_BACKLOG.md` §2 (not rechecked on
+2026-12-06):
+
+11. `RESEND_API_KEY` and the sending domain: password-reset emails do not go
+    out without it.
+12. `GOOGLE_IOS_CLIENT_ID` on Railway (and confirm `GOOGLE_CLIENT_ID`): Google
+    sign-in in the iOS app.
+13. An Apple Developer account: push notifications and iPhone-suggested
+    passwords.
+
 - **Roles:** the planning session reviewed and merged the build at Jimmy's
   instruction of 2026-12-05. That covered the revamp rows only and ends with
   them; any new PR merges only when Jimmy names it.
