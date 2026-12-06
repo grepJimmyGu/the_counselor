@@ -484,6 +484,20 @@ and Watchlist sections at the bottom go away.
 - **R34.** The watchlist's functions survive the section's removal: add
   (search, screenshot import), remove (swipe a row), open a stock.
 - **R35.** Every number on the panel carries its date or time, visible.
+- **R36. Loading speed** (Jimmy, 2026-12-06: "let's also be mindful on loading
+  speed of each page on app"). Nothing new on Today delays what was there:
+  Today's first content appears no later than it does now, and the market row
+  fills in beside it. Cards show their last known numbers at once, with their
+  time, and refresh behind.
+- **R37.** The catalogue is kept on the device and re-read in the background.
+  A series is asked for only when its panel or range is opened, is kept for
+  the session, and the chart on screen stays until the next one arrives. The
+  stocks are asked for when a selection is released, never while the finger
+  is moving.
+- **R38.** Each new route answers in 0.5 s or less once warm and 2 s or less
+  on the first call after a deploy, measured from outside against production,
+  ten at a time as well as singly. The 10Y series is 100 KB or less as sent.
+  The mover ranking is one query for all members, not one per member.
 
 | PR | Tag | What | Done when |
 |---|---|---|---|
@@ -570,7 +584,25 @@ did rows A to D, and tells Jimmy before merging E1b, which starts a scheduled
 write. The authority covers Slice E only. The Bitcoin rows stored by the
 planning session's mistaken read stay, at his word.
 
-**After E4: the accuracy pass.** The planning session recomputes, against
+**Speed today, as the line to hold** (production, 2026-12-06, three calls
+each, from this Mac; `/health` alone takes 0.16 to 0.25 s):
+
+| Request | Time |
+|---|---|
+| `/api/today/moves`, 10 symbols | 0.19 to 0.36 s |
+| `/api/today/sectors` | 0.18 to 0.24 s |
+| `/api/today/largest` | 0.22 to 0.38 s |
+| `/api/live/quotes`, 4 index symbols | 0.16 to 0.32 s |
+| `/api/data/intraday/^GSPC?range=1d` | 0.17 to 0.26 s |
+| `/api/today/sectors/XLK/stocks` | 0.94 s first, then 0.21 s |
+
+Every backend PR in this slice reports the same measurement for its routes,
+and every iOS PR the time from launch to Today's first content and from a tap
+to the chart, before and after.
+
+**After E4: the accuracy pass.** The planning session also times every page of
+the app (Today, the panel and each range, a company page first and second
+time, Consider a trade, Plans, Ask) and reports the table. It recomputes, against
 production and independently of the builder's code: each card's number and
 move; the change for every range on three entries; five dates read off a chart
 against the stored series; a selected range's change; and Top 3 and Bottom 3
