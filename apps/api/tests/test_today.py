@@ -260,7 +260,9 @@ def test_a_sectors_stocks_are_its_full_sp500_membership_ranked(client, monkeypat
     assert "NVDA" in members and "AAPL" in members and "JPM" not in members
     monkeypatch.setattr(svc, "sector_members", lambda etf: ["AAA", "SPL", "OLD", "ZZZZ"])
     body = client.http.get("/api/today/sectors/xlk/stocks", params={"limit": 4}).json()
-    assert body["universe_count"] == 4 and body["universe"] == "S&P 500"
+    # C1b: the label says what the list is (it is not the S&P 500).
+    assert body["universe_count"] == 4 and body["universe"] == "Livermore's large-company list"
+    assert body["unassigned"] == len(svc.unassigned())
     # |1.0| for SPL before |0.913| for AAA; OLD's ratio of 2.0 is over a range
     # that is behind, so it comes after the current ones, flagged; no price last.
     assert [s["symbol"] for s in body["stocks"]] == ["SPL", "AAA", "OLD", "ZZZZ"]
@@ -284,8 +286,9 @@ def test_largest_says_how_old_each_value_is_and_what_is_missing(client) -> None:
     assert [c["symbol"] for c in body["companies"]] == ["AAPL", "NVDA"]
     assert body["companies"][0]["market_cap_as_of"].startswith("2026-12-01")
     assert body["oldest_as_of"].startswith("2026-11-20")
-    assert body["universe_count"] == len(svc.SP500_TICKERS)
-    assert body["missing_market_cap"] == len(svc.SP500_TICKERS) - 2
+    assert body["universe_count"] == len(svc.list_members())
+    assert body["missing_market_cap"] == len(svc.list_members()) - 2
+    assert body["universe"] == "Livermore's large-company list"
     assert body["companies"][0]["move"]["price"] == 345.0
     assert client.http.get("/api/today/largest", params={"limit": 31}).status_code == 422
 
@@ -304,3 +307,31 @@ def test_a_warm_quote_cache_means_no_provider_call(client, monkeypatch) -> None:
     second = by_symbol(client.http.get("/api/today/moves", params={"symbols": "AAA"}).json())
     assert fmp.get_quotes_batch.await_count == 1
     assert first["AAA"]["ratio"] == pytest.approx(second["AAA"]["ratio"])
+
+
+# ── C1b: what the lists are ─────────────────────────────────────────────────
+
+
+def test_one_row_per_company_keeping_the_class_search_lists_first(client) -> None:
+    db = client.db
+    db.add(SymbolCache(symbol="GOOG", name="Alphabet C", market_cap=3.88e12, fundamentals_updated_at=datetime(2026, 10, 26)))
+    db.add(SymbolCache(symbol="GOOGL", name="Alphabet A", market_cap=3.39e12, fundamentals_updated_at=datetime(2026, 11, 24)))
+    db.commit()
+    body = client.http.get("/api/today/largest", params={"limit": 5}).json()
+    assert [c["symbol"] for c in body["companies"]] == ["GOOG"]
+    members = svc.list_members()
+    assert "GOOG" in members and "GOOGL" not in members
+    assert "FOX" in members and "FOXA" not in members and "NWS" in members and "NWSA" not in members
+    assert len(members) == len(svc.SP500_TICKERS) - 3  # the list itself is not shrunk
+
+
+def test_names_that_trade_get_a_sector_and_the_rest_are_counted() -> None:
+    assert "STX" in svc.sector_members("XLK") and "TSM" in svc.sector_members("XLK")
+    assert "SNAP" in svc.sector_members("XLC") and "AIV" in svc.sector_members("XLRE")
+    left = svc.unassigned()
+    # 39 had no sector; 6 that trade were given one; none of the share-class
+    # pairs was among them.
+    assert len(left) == 33
+    assert {"BK", "CMA", "CTRA", "FI", "K", "MMC", "PARA", "SBNY"} <= set(left)
+    every = [s for etf, _, _ in svc.SECTORS for s in svc.sector_members(etf)]
+    assert len(every) + len(left) == len(svc.list_members())

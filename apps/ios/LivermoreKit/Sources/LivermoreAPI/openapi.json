@@ -4129,7 +4129,7 @@
       "type": "string"
      },
      "universe": {
-      "default": "S&P 500",
+      "default": "Livermore's large-company list",
       "title": "Universe",
       "type": "string"
      },
@@ -8445,8 +8445,12 @@
       "title": "Stocks",
       "type": "array"
      },
+     "unassigned": {
+      "title": "Unassigned",
+      "type": "integer"
+     },
      "universe": {
-      "default": "S&P 500",
+      "default": "Livermore's large-company list",
       "title": "Universe",
       "type": "string"
      },
@@ -8459,6 +8463,7 @@
      "etf",
      "sector",
      "universe_count",
+     "unassigned",
      "market_open",
      "stocks"
     ],
@@ -21402,7 +21407,7 @@
   },
   "/api/today/largest": {
    "get": {
-    "description": "For someone with no stocks yet: the largest S&P 500 companies by\nstored market value, each with its move today. Every row says when its\nmarket value was last read.",
+    "description": "For someone with no stocks yet: the largest companies on the list by\nstored market value, one share class each, each with its move today. Every row says when its\nmarket value was last read.",
     "operationId": "largest_api_today_largest_get",
     "parameters": [
      {
@@ -21519,7 +21524,7 @@
   },
   "/api/today/sectors/{etf}/stocks": {
    "get": {
-    "description": "A sector's S&P 500 members, most unusual today first. Rows whose\nnormal day is behind the market come after the current ones, flagged.",
+    "description": "A sector's members of the large-company list, most unusual first. Rows whose\nnormal day is behind the market come after the current ones, flagged.",
     "operationId": "sector_stocks_api_today_sectors__etf__stocks_get",
     "parameters": [
      {
