@@ -100,8 +100,14 @@ Stocks list read on the device, or typed. No public way was found for an app
 to read the iPhone Stocks watchlist directly; that was a web search, not a
 check of Apple's developer documentation.
 
-**Not designed:** what a user with an empty list sees, and where ticker search
-goes. See Q3.
+**A new user with no stocks** sees the same tile block filled with the
+largest companies by market value, until they add their own (decided
+2026-12-05). **Ticker search** sits in Today's header; that placement is the
+planning session's default, not something Jimmy chose.
+
+**The trending row waits.** Its data source is in the backlog (decided
+2026-12-05), so Today ships without it and the chat answers from news and
+market data only.
 
 ### 3.2 Ask
 
@@ -246,7 +252,10 @@ Each is a behaviour a session can test. ⚑ marks one with an open question.
 - R4. The sector rows show five weekly money-flow values and the 5-day return,
   with the date the data is from. Tapping a row shows the sector's stocks
   ordered by how unusual today is.
-- R5. A trending row shows tickers and themes with post counts. ⚑ (source)
+- R5. *(Deferred to the backlog with its data source.)* A trending row shows
+  tickers and themes with post counts.
+- R5a. With no stocks on the user's list, the tile block shows the largest
+  companies by market value, and says that is what it is showing.
 - R6. The user's list combines the watchlist and linked-broker holdings, and
   can be added to by typing and from a screenshot.
 
@@ -283,8 +292,8 @@ Each is a behaviour a session can test. ⚑ marks one with an open question.
   is sent.
 - R22. "Watch" produces one reminder, once, when the entry is reached, and
   after the user records an entry, one at the give-up price or the target.
-- R23. A reminder is also produced when the weighted signals turn against the
-  trade. ⚑ (definition)
+- R23. A reminder is also produced when two of the three weighted signals
+  lean against the trade (decided 2026-12-05).
 - R24. Plans lists every trade with its state; waiting reminders are on top
   and counted on the tab.
 
@@ -340,10 +349,18 @@ can test.
 | PR | Tag | What | Done when |
 |---|---|---|---|
 | D1 | backend | Chat answers grounded in collected news and market data, returning what each answer used | An answer about one symbol cites the items it used; with no model configured the endpoint says so plainly |
-| D2 | backend | Trending tickers and themes from Reddit and X | **Blocked on Q1** |
-| D3 | iOS | Ask screen and the trending row | R5, R7, R8 pass |
+| D2 | iOS | Ask screen | R7, R8 pass |
 
-**Order: A → B → C → D.** A can start now. D2 waits on a provider.
+Trending on Reddit and X is not in these slices. It is a backlog item until a
+data source is chosen (`docs/PROJECT_BACKLOG.md` §4).
+
+**Order: A → B → C → D.** A has started.
+
+**Who builds:** one iOS building session carries every iOS row in order, one
+PR at a time (A1, A3, A4, B4, C2, C3, D2). Backend rows (A2, B1–B3, C1, D1) go
+to a backend session and land before the iOS row that needs them. The planning
+session owns this file, answers questions, and checks results; it does not
+implement.
 
 ---
 
@@ -360,7 +377,8 @@ can test.
 | Sector money flow | `/api/market/pulse` gives one current 20-day value per sector, not a history |
 | Watchlist | Stored on the agent profile (`/api/agent/profile`). Removing the Agent tab must not remove it |
 | Chat | `/api/chat/conversations/{id}/messages`: signed-in, streamed, with tool calls. News at `/api/news/market` and `/api/sentiment/{symbol}/news`. Needs a language model configured |
-| Trending on Reddit and X | Nothing |
+| Trending on Reddit and X | Nothing. In the backlog |
+| Largest companies by market value | `symbols.market_cap` is stored; no endpoint returns the top of it for this purpose |
 | Push notifications | None; waits for the Apple Developer account |
 
 ---
@@ -382,16 +400,12 @@ can test.
 
 ## 9. Open questions for Jimmy
 
-- **Q1. Reddit and X trends: which source, and at what cost?** No provider has
-  been chosen or checked. Both platforms restrict and charge for their own
-  data, and third-party aggregators exist. This needs a lookup with prices
-  before D2 can be planned.
-- **Q2. "Signals turn against you" (R23).** The prototype says "2 of 3".
-  Confirm the rule: how many of the three, and for how long, before a
-  reminder.
-- **Q3. Today for an empty list, and search.** A new user has no stocks, so no
-  tiles. Show the market's most unusual movers until they add their own? And
-  ticker search, today on the Research tab, needs a place on Today.
+- **Q1. Reddit and X trends — MOVED TO THE BACKLOG 2026-12-05.** To be solved
+  later; no provider chosen or checked.
+- **Q2. "Signals turn against you" — DECIDED 2026-12-05: two of three.**
+- **Q3. Today for an empty list — DECIDED 2026-12-05:** the largest companies
+  by market value. Still the planning session's default: where ticker search
+  sits (Today's header).
 - **Q4. The signal weighting** in §3.3 is the planning session's proposal.
   Confirm or change which three lead for each horizon.
 - **Q5. Exit emails for retired strategies.** Strategies saved from templates

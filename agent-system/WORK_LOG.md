@@ -52,9 +52,9 @@ screen) was rejected and is gone from the file. Do not build from it.
   company-page entry points). Order, definitions of done and traps are in the
   plan's sections 6 and 10. Then B (watch and plans), C (Today), D (chat and
   trending).
-- **Open questions for Jimmy** are in the plan's section 9. Q1 (a source for
-  Reddit and X trends) blocks D2. Q2 (when signals count as turned) is needed
-  for B2.
+- **Open questions for Jimmy** are in the plan's section 9. None blocks a
+  slice. Trending on Reddit and X is parked in the backlog until a data source
+  is chosen.
 - **Decided 2026-12-05:** strategies saved from templates are retired from the
   app for now; push notifications wait for the Apple Developer account.
 - **Sessions:** backend PRs land first; one building session for iOS. The
