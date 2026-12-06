@@ -27,6 +27,7 @@ from app.models.user import User
 from app.services.notice_inbox import TRADE
 from app.schemas.trade_plans import (
     FiredReminder,
+    ReminderStatus,
     TradeClose,
     TradeEntered,
     TradePlanCreate,
@@ -159,6 +160,30 @@ def list_trades(
     rows = db.execute(query.order_by(TradePlan.created_at.desc(), TradePlan.id)).scalars().all()
     reminders = _reminders(db, user.id, [row.id for row in rows])
     return [_view(row, reminders[row.id]) for row in rows]
+
+
+def _clock(t) -> str:
+    """9:30 → "9:30 am", 16:00 → "4:00 pm"."""
+    hour = t.hour % 12 or 12
+    return f"{hour}:{t.minute:02d} {'am' if t.hour < 12 else 'pm'}"
+
+
+# Declared before "/{trade_id}", or "reminders" would be read as an id.
+@router.get("/reminders", response_model=ReminderStatus)
+def reminder_status(user: User = Depends(get_current_user)) -> ReminderStatus:
+    """Whether the trade monitor is sending reminders. Reads one setting and
+    the monitor's own hours and delay; writes nothing."""
+    from app.core.config import get_settings
+    from app.jobs import trade_monitor_job as monitor
+
+    opens, closes = monitor.SESSION_OPEN, monitor.SESSION_CLOSE
+    return ReminderStatus(
+        sending=bool(get_settings().trade_monitor_enabled),
+        hours=f"{_clock(opens)}–{_clock(closes)} ET, weekdays",
+        opens=opens.strftime("%H:%M"), closes=closes.strftime("%H:%M"),
+        time_zone=str(monitor.ET), delay_minutes=monitor.PRICE_DELAY_MINUTES,
+        channels=["in the app", "by email"],
+    )
 
 
 @router.get("/{trade_id}", response_model=TradePlanView)
