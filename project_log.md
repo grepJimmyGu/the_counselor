@@ -8,6 +8,33 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp A3: "Consider a trade", one screen
+
+The trade screen of the revamp plan (`docs/REVAMP_PLAN.md` §3.4, R11–R20),
+built by the iOS session after A1. Payoff at the user's size on top; Shares,
+Call or Put; three typed prices that start from the key levels; a risk
+slider; Timing, Odds, Duration and Wind cards that open to their working and
+a method card; history from 1 month to 3 years. Reached for now from the
+entry and exit test ("Consider this as a trade"); A4 moves it to the bottom
+bar. No bottom bar yet: A3b adds "Trade now", B4 adds "Watch".
+
+**Odds and duration** come from the existing `BracketTest`, extended: an
+entry above the price, the put side, and a list of every try. Its existing
+results are unchanged (the old tests pass as they were). Tries too recent to
+finish are counted apart, so a 1-month range still has odds.
+
+**Checked** against production daily prices for NVDA at the 2026-12-04
+close: the screen's counts match an independent Python replay and the old
+entry and exit test's two blocks added together. Sizing uses a sample
+$40,000 in `-demo` only; real accounts wait for A2 (backend).
+
+**Livermore's own choices, stated on the cards:** the 60-day time limit, the
+3-point "about break-even" band, and the rule the prices start from. Jimmy
+may overrule the entry starting at the price now (the prototype put it at a
+level above); it is one function.
+
+---
+
 ## 2026-11-28 — Adjusted closes are kept on one basis: a missed dividend is no longer a loss
 
 **Symptom.** Confirmed on production 2026-11-25. A backtest or a chart

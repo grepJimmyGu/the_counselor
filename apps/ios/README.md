@@ -204,6 +204,49 @@ counts as stopped, and each day starts its own trial, so trials overlap —
 the card says so. From the result, "Backtest a strategy with this stop and
 target" opens the trend-following template with that exit plan filled in.
 
+#### Consider a trade (revamp PR A3, 2026-12-06)
+
+One screen, `ConsiderTradeView`, reached for now from "Consider this as a
+trade" under the entry and exit test, which carries its three prices over.
+PR A4 moves the way in to the bottom bar and folds that card into this screen.
+
+| Part | Shows | Code |
+|---|---|---|
+| Payoff | The loss at the give-up price and the gain at the target, at the user's size, with the ratio, the odds against break-even, and a tag: ahead of, about, or behind break-even (3 points either way) | `TradePayoff`, `TradeReading` |
+| Shares / Call / Put | A call or put is priced on the strike nearest the price, at the options builder's default expiry, from the estimated chain. Contracts come from the same risk budget; when one costs more, the screen says so. Signed out: "Sign in to price an option" | `TradeOption` |
+| Three prices | Typed, or moved by half a percent of the price. They start from the key levels: entry at the price now, give-up at the nearest level a full typical day away on the losing side (two days when none), target at the nearest level twice as far on the winning side (exactly twice when none). Prices in the wrong order blank the payoff and say what to fix | `TradeIdea` |
+| Risk | A slider from 0.1% to 5% of the account, with the dollars. With no broker linked there is no slider: one line says to link one, and the payoff is per share (per contract for an option) | `TradeIdea.budget` |
+| Timing, Odds, Duration, Wind | Each opens to a clip: the prices on a ladder of key levels; the most recent winning try drawn on a chart and the last 30 finished tries as dots, with every count and its dates; a histogram of days to settle; the three weighted signals for the Price tab's horizon, each with or against the trade. Every clip ends with its working and "Method and source" | `TradeOdds`, `TradeTiming`, `TradeWind`, `MethodNote` |
+| History | 1M to 3Y: the days the odds and duration are drawn from | `TradeHistory` |
+
+- **The odds come from `BracketTest`**, extended rather than copied: an
+  entry above the price fills when a day's high reaches it (at the entry
+  price; a day that opens past it would fill worse), the put side is the
+  mirror image, and every try is listed. Existing results are unchanged.
+- **Tries too recent to have finished are counted apart** ("N still open"),
+  so 1M and 3M still have odds. The ones left in finished quickly, and the
+  odds card says so.
+- **Duration is the median over tries that reached either price**; tries
+  that ran out of the 60 days are not in it. The 60 days, the 3-point line
+  and the starting rule are Livermore's own choices, and each card says so.
+- **Sizing waits for the backend** (revamp PR A2). `AppSession.accountValue`
+  is nil until then, except the sample account's made-up $40,000 in `-demo`.
+- **Sources.** Break-even and risk per trade cite Van K. Tharp, *Trade Your
+  Way to Financial Freedom* (McGraw-Hill, 1998; second edition 2006), checked
+  2026-12-06. Odds, duration, timing and wind are Livermore's own
+  calculation, and their cards say so.
+
+Checked on 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA at the
+Friday 2026-12-04 close ($138.81), against production daily prices: the
+screen's 1Y counts (252 days tried; 3 reached the target, 70 the give-up
+price, 167 ran out of time, 12 still open; median 28 days) match an
+independent Python replay and the existing entry and exit test's two blocks
+added together, for shares and for the call's prices. Call pricing and the
+over-budget line show on the sample NVDA chain.
+
+Not checked: a session under way; Put on the sample chain; a signed-out
+session; dark mode; VoiceOver; larger text sizes (the screen scrolls there).
+
 The cash-flow stress test (`CashFlowModel`, `RevenueShock`, `ValuationView`)
 is unchanged: five years of free cash flow at one growth rate, a terminal
 value, a discount rate, net cash and a share count, with a sensitivity grid.

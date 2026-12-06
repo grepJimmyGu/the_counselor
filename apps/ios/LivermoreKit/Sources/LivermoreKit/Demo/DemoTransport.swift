@@ -15,6 +15,9 @@ import OpenAPIURLSession
 /// The fixtures double as decoding tests: `StrategyServiceTests` runs them
 /// through the generated client, so they cannot drift from the schema.
 public enum DemoData {
+    /// The sample account's value, for sizing a trade. Made up.
+    public static let sampleAccountValue = 40_000.0
+
     public static let session = StoredSession(
         token: "demo-token", userID: "demo-user", email: "demo@example.com", displayName: "Sample account"
     )
