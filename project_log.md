@@ -8,6 +8,23 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp D1: Ask, answers grounded in collected news and market data (backend, off by default)
+
+`POST /api/ask` (signed in): one question, one answer, not streamed. Code finds
+the stock or sector and gathers dated items (news n1–n8 through the existing
+caches, today's move against a normal day, 30 closes, the sector fund's five
+weekly money-flow values); the model is given only those, with no tools and
+nothing about the user, and must reply `{paragraph, used}`. Code then rejects
+any id it was not given, any number the cited items do not support, a link, or
+a recommendation or price prediction. Every outcome is a 200 with a status
+(answered, nothing_found, no_model, turned_off, daily_cap, busy,
+provider_failed, rejected). `GET /api/ask/status` tells the app whether Ask is
+on, questions left and the provider's host. Stored in the chat tables
+(`context_type="ask"`), no new table. The website chat's daily count now leaves
+Ask questions out. `ASK_ENABLED` defaults to off.
+
+---
+
 ## 2026-12-06 — Revamp C3: two tabs, Today and Plans, and an Account button
 
 The iOS app is now two tabs: Today (the Research screen, renamed, with search,

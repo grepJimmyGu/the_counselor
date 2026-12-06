@@ -29,6 +29,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -151,6 +152,9 @@ def _check_chat_quota(db: Session, user_id: str, tier: str) -> None:
             ChatConversation.user_id == user_id,
             ChatMessage.role == "user",
             ChatMessage.created_at >= cutoff,
+            # Ask (revamp D1) has its own cap; its questions never use up a
+            # chat turn. NULL context_type rows still count.
+            or_(ChatConversation.context_type.is_(None), ChatConversation.context_type != "ask"),
         )
         .count()
     )
