@@ -12,6 +12,9 @@ public typealias AccountValueReading = Components.Schemas.AccountValueView
 /// is from and any note); linked with no usable total (no size, and the note
 /// or the failure saying why). Sizing is never done against a zero.
 public enum TradeSizing: Equatable, Sendable {
+    /// The broker link has not loaded yet: no size, and the screen says it
+    /// is reading (revamp B4). Replaced when the link lands.
+    case loading
     case notLinked
     case sized(SizingAccount)
     case unsized(reason: String)
@@ -36,8 +39,20 @@ public enum TradeSizing: Equatable, Sendable {
             self = .unsized(reason: "Couldn't read your account value, so the trade can't be sized.")
         } else {
             // Still loading: no size rather than a guess.
-            self = .unsized(reason: "Reading your account value…")
+            self = .loading
         }
+    }
+
+    /// What the screen says while there is no size and no broker problem.
+    public static let loadingLine = "Reading your account value…"
+
+    /// The trade's prices are in `currency` (the stock's). An account valued
+    /// in another currency gives no size, and says why: a total in one
+    /// currency cannot size a trade priced in another without a rate.
+    public func pricing(_ symbol: String, in currency: String = "USD") -> TradeSizing {
+        guard case .sized(let account) = self, let own = account.currency?.uppercased(),
+              own != currency.uppercased() else { return self }
+        return .unsized(reason: "Your account is valued in \(own) and \(symbol.uppercased()) trades in \(currency.uppercased()), so Livermore doesn't size this trade.")
     }
 
     public var account: SizingAccount? {

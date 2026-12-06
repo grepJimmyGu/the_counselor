@@ -66,3 +66,9 @@ filter:
     - /api/options/{symbol}/chain
     - /api/options/plans
     - /api/options/plans/{plan_id}
+    # Trades kept from the trade screen: watched, entered, closed (revamp B4)
+    - /api/trades
+    - /api/trades/reminders
+    - /api/trades/{trade_id}
+    - /api/trades/{trade_id}/entered
+    - /api/trades/{trade_id}/close

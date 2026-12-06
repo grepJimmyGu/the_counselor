@@ -36,7 +36,8 @@ struct MainTabView: View {
 
             ActionsView()
                 .tabItem { Label("Actions", systemImage: "bell.badge") }
-                .badge(session.inbox.waitingCount)
+                // Exits waiting on a decision, and trades with an unread reminder.
+                .badge(session.actionsBadge)
                 .tag(AppTab.actions)
 
             Group {
@@ -53,7 +54,7 @@ struct MainTabView: View {
         // The badges have to be right before their tabs are ever opened.
         .task(id: session.isSignedIn) {
             if session.isSignedIn {
-                await session.inbox.refresh()
+                await session.refreshWaiting()
                 await session.agent.load()
             }
         }

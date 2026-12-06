@@ -395,6 +395,7 @@ extension DemoData {
 struct DemoTransport: ClientTransport {
     let live = URLSessionTransport()
     let state = DemoState()
+    let trades = DemoTrades()
 
     private static func json(_ value: Any, status: HTTPResponse.Status = .ok) -> (HTTPResponse, HTTPBody?) {
         let data = (try? JSONSerialization.data(withJSONObject: value)) ?? Data("null".utf8)
@@ -420,6 +421,12 @@ struct DemoTransport: ClientTransport {
         baseURL: URL,
         operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
+        // A broker link that takes its time, to see the trade screen read
+        // "Reading your account value…" and then size (`-demoSlowBroker`).
+        if operationID == "snaptrade_account_value_api_snaptrade_account_value_get",
+           DemoTrades.arguments.contains("-demoSlowBroker") {
+            try await Task.sleep(for: .seconds(3))
+        }
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
         }
@@ -483,8 +490,55 @@ struct DemoTransport: ClientTransport {
             }
             return Self.json(source)
         case "mark_notices_read_api_me_notices_read_post":
+            if let source = sent["source_id"] as? String, trades.trade(source) != nil {
+                return Self.json(["marked": trades.readReminders(of: source)])
+            }
             let marked = state.readNotices(ids: sent["ids"] as? [Int], source: sent["source_id"] as? String)
             return Self.json(["marked": marked])
+        case "list_trades_api_trades_get":
+            return Self.json(trades.list)
+        case "reminder_status_api_trades_reminders_get":
+            if trades.remindersUnknown { return Self.json(["detail": "Internal Server Error"], status: .internalServerError) }
+            return Self.json(trades.status)
+        case "create_trade_api_trades_post":
+            return Self.json(trades.create(sent), status: .created)
+        case "update_trade_api_trades__trade_id__patch":
+            let id = Self.segment(after: "trades", in: request) ?? ""
+            guard let row = trades.change(id, { row in
+                for key in ["entry", "give_up", "target"] {
+                    if let value = sent[key] as? Double {
+                        row[key] = value
+                        var fired = row["fired"] as? [String: Any] ?? [:]
+                        fired[key] = nil
+                        row["fired"] = fired
+                    }
+                }
+            }) else { return Self.json(["detail": "No such trade."], status: .notFound) }
+            return Self.json(row)
+        case "record_entry_api_trades__trade_id__entered_post":
+            let id = Self.segment(after: "trades", in: request) ?? ""
+            guard trades.trade(id)?["state"] as? String == "watching" else {
+                return Self.json(["detail": "Only a watched trade can be recorded as entered."], status: .conflict)
+            }
+            let row = trades.change(id) { row in
+                row["state"] = "in_trade"
+                row["entered_price"] = sent["price"]
+                row["entered_at"] = DemoTrades.now()
+                if let quantity = sent["quantity"] as? Int { row["quantity"] = quantity }
+            }
+            return Self.json(row ?? [:])
+        case "close_trade_api_trades__trade_id__close_post":
+            let id = Self.segment(after: "trades", in: request) ?? ""
+            let row = trades.change(id) { row in
+                row["state"] = "closed"
+                row["closed_at"] = DemoTrades.now()
+                row["closed_reason"] = sent["reason"]
+                row["closed_price"] = sent["price"]
+            }
+            return row.map { Self.json($0) } ?? Self.json(["detail": "No such trade."], status: .notFound)
+        case "delete_trade_api_trades__trade_id__delete":
+            trades.delete(Self.segment(after: "trades", in: request) ?? "")
+            return (HTTPResponse(status: .noContent), nil)
         case "mute_notice_source_api_me_notices_mutes__source_id__put":
             state.setMuted(Self.segment(after: "mutes", in: request) ?? "", true)
             return (HTTPResponse(status: .noContent), nil)
