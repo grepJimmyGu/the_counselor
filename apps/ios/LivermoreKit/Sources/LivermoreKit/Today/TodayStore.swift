@@ -83,15 +83,34 @@ public final class TodayStore {
     public private(set) var checkedAt: Date?
 
     private let service: TodayService
+    /// Refreshes under way, by what they ask for. A second refresh while one
+    /// is running joins it (revamp E3): Today's launch used to ask for every
+    /// call twice, once from opening and once from the app becoming active.
+    @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
 
     init(service: TodayService) {
         self.service = service
+    }
+
+    private func once(_ key: String, _ work: @escaping @MainActor () async -> Void) async {
+        if let task = running[key] {
+            await task.value
+            return
+        }
+        let task = Task { await work() }
+        running[key] = task
+        await task.value
+        running[key] = nil
     }
 
     /// Moves for `symbols`, in requests of at most 50 (up to 100 symbols).
     public func refreshMoves(_ symbols: [String]) async {
         let wanted = Array(symbols.prefix(TodayList.most))
         guard !wanted.isEmpty else { return }
+        await once("moves:" + wanted.joined(separator: ",")) { await self.readMoves(wanted) }
+    }
+
+    private func readMoves(_ wanted: [String]) async {
         var found: [String: TodayMove] = [:]
         var open = false
         var failure: APIFailure?
@@ -114,6 +133,10 @@ public final class TodayStore {
 
     /// The largest companies, for someone with no stocks of their own yet.
     public func refreshLargest() async {
+        await once("largest") { await self.readLargest() }
+    }
+
+    private func readLargest() async {
         do throws(APIFailure) {
             let body = try await service.largest()
             largest = body
@@ -127,6 +150,10 @@ public final class TodayStore {
     }
 
     public func refreshSectors() async {
+        await once("sectors") { await self.readSectors() }
+    }
+
+    private func readSectors() async {
         do throws(APIFailure) {
             sectors = try await service.sectors()
             sectorsFailure = nil

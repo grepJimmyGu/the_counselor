@@ -1,0 +1,171 @@
+import LivermoreKit
+import SwiftUI
+
+// Revamp E3: Market today, the first row of Today. Short cards that scroll
+// sideways: the name, the number and the day's move. A card shows the last
+// number it had at once, with one time line under the row, and refreshes
+// behind (R36). Tapping a card opens its panel in E4.
+
+struct MarketTodaySection: View {
+    @Environment(AppSession.self) private var session
+    let edit: () -> Void
+
+    var body: some View {
+        let store = session.marketToday
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                // The cards grow with the text size; the row's height follows them.
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(store.shown, id: \.id) { entry in
+                        MarketCard(entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol])
+                    }
+                    Button(action: edit) {
+                        VStack(spacing: 4) {
+                            Image(systemName: "plus.circle").font(.title3)
+                            Text("Edit").font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(.brand)
+                        .frame(width: 64)
+                        .frame(minHeight: 78, maxHeight: .infinity)
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Choose what Market today shows")
+                    .accessibilityIdentifier("market-edit-card")
+                }
+                .padding(.horizontal, Metrics.screenPadding)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("market-today")
+        } header: {
+            HStack {
+                Text("Market today")
+                Spacer()
+                Button("Edit", action: edit)
+                    .font(.subheadline)
+                    .accessibilityIdentifier("market-edit")
+            }
+        } footer: {
+            if let line = MarketToday.timeLine(store.newestQuoteTime(live: session.quotes.quotes),
+                                               marketOpen: MarketHours.isOpen(at: .now)) {
+                Text(line).accessibilityIdentifier("market-time")
+            }
+        }
+    }
+}
+
+/// One card: what it is, its number, the day's move (the quote's own change).
+private struct MarketCard: View {
+    let entry: MarketEntry
+    let quote: LiveQuote?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(entry.shortName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.inkSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let quote {
+                Text(MarketToday.number(quote.price, unit: entry.unit))
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                ChangePill(fraction: MarketToday.move(quote), compact: true)
+            } else {
+                SkeletonBlock(height: 14, width: 70)
+                SkeletonBlock(height: 12, width: 44)
+            }
+        }
+        .padding(10)
+        .frame(width: 124, alignment: .topLeading)
+        .frame(minHeight: 78, alignment: .topLeading)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous)
+                .strokeBorder(Color.hairline.opacity(0.6), lineWidth: 0.5)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibility)
+        .accessibilityIdentifier("market-card-\(entry.id)")
+    }
+
+    private var accessibility: String {
+        var parts = [entry.numberIs]
+        if let quote {
+            parts.append(MarketToday.number(quote.price, unit: entry.unit))
+            parts.append(String(format: "%+.2f percent today", quote.changePercent))
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Search over the catalogue, each entry with a switch. At least one stays on,
+/// and the last one says so.
+struct MarketSearchSheet: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private static let groups: [(String, String)] = [
+        ("broad", "Broad market"), ("international", "International"), ("industry", "Industries"),
+        ("sector", "Sectors"), ("commodity", "Commodities"), ("rates", "Rates and the dollar"),
+        ("volatility", "Volatility"),
+    ]
+
+    private var matches: [MarketEntry] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return session.marketToday.entries }
+        return session.marketToday.entries.filter { entry in
+            [entry.name, entry.shortName, entry.symbol, entry.tracks ?? ""].contains { $0.lowercased().contains(q) }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                let found = matches
+                if found.isEmpty {
+                    ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+                }
+                ForEach(Self.groups, id: \.0) { group, title in
+                    let rows = found.filter { $0.group == group }
+                    if !rows.isEmpty {
+                        Section(title) {
+                            ForEach(rows, id: \.id) { entry in row(entry) }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Market today")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .searchable(text: $query, prompt: "Index, fund, oil, gold…")
+            .autocorrectionDisabled()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { await session.marketToday.refreshCatalogue() }
+        }
+    }
+
+    private func row(_ entry: MarketEntry) -> some View {
+        let store = session.marketToday
+        let on = store.isShown(entry.id)
+        let last = on && store.shown.count == 1
+        return Toggle(isOn: Binding(get: { store.isShown(entry.id) }, set: { store.setShown(entry.id, $0) })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name).font(.subheadline)
+                Text(entry.kind == "index" ? "Index level" : "Fund price · tracks \(entry.tracks ?? "")")
+                    .font(.caption).foregroundStyle(.inkSecondary).lineLimit(2)
+                if last {
+                    Text("At least one stays on").font(.caption).foregroundStyle(.inkSecondary)
+                        .accessibilityIdentifier("market-last-on")
+                }
+            }
+        }
+        .disabled(last)
+        .accessibilityIdentifier("market-toggle-\(entry.id)")
+    }
+}

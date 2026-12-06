@@ -323,11 +323,34 @@ A question about a stock or the market, answered by the backend's `/api/ask` (D1
 - **Sample account** (`-demo`): answered from fixtures as the real route would answer (a symbol, two symbols, a sector, the market, "should I buy" described, an unknown `$TICKER` found nothing); nothing is sent. `-demoAskOff`, `-demoAskCap`, `-demoAskStatus <status|network>` and `-demoAskDraft <question>` show every state.
 - Checked against: `AskTests` (14) with the generated client; the sample account on an iPhone 17e (390 × 844), light, dark and one larger text size. Not checked: a real answer (Ask is off in production).
 
+## Today, second pass (revamp E3)
+
+Order on the screen: **Market today**, Ask, Your stocks, Prices you care about, Where money moved, Recently viewed. The Markets and Watchlist sections are gone.
+
+- **Market today.** Short cards that scroll sideways: the name, the number (an index in points, a fund in dollars, R27) and the day's move (the quote's own change).
+  - **Cards (`MarketTodayStore`).** The chosen cards, their last quotes and the catalogue (`GET /api/today/markets`) are kept in UserDefaults. A launch draws the last numbers at once, with one time line under the row, and refreshes behind. A new install starts from the four broad indexes.
+  - **Catalogue.** Re-read in the background at most once a day, and on pull to refresh.
+  - **Choosing cards.** "Edit" or the last card opens a search over the catalogue with a switch per entry. The last one stays on and says so.
+  - **Tapping a card** opens its panel from E4.
+- **Add,** on Your stocks and on Prices you care about, opens one sheet: search, and "Add from a screenshot of Stocks". From Prices you care about it also takes an optional price to watch (`WatchedPrices`, on the device, never a reminder, R33). Adding follows the stock, so it shows in both sections.
+- **Prices you care about** lists every followed stock:
+  - **First, rows with a level:** an open trade's entry, give-up or target, or a watched price, nearest to its level first.
+  - **Then the rest:** the watchlist and holdings, most unusual move first, three shown, then "Show all".
+  - **Each row:** price and move come from the moves the tiles already read. The month line is `market/overview`, asked only for rows on screen that don't have one yet, after everything else, with a 6 s limit, once a day (`MonthLines`).
+  - **Removing a stock:** swipe a watchlist row; a watched row can also "Stop watching". Holdings and trades have no swipe.
+  - **Reordering by hand is gone.**
+- **Loading (R36, R37).**
+  - Every Today store call is single-flight (a second trigger joins the first; launch used to make each call twice).
+  - The stocks and sectors are read together, and the brokerage beside them, so the tiles never wait for it.
+  - Today's only live quotes are the cards'.
+  - Measured on an iPhone 17e against production: 6 requests at launch before, 3 after for a new user.
+- **Sample account:** the catalogue, series and movers routes are answered by the real API.
+
 ## Two tabs (revamp C3)
 
 The app is **Today** and **Plans**, with an **Account** button at the top right of both.
 
-- **Today** is the Research screen: Today's treemap, prices you care about and where money moved, then Markets, Watchlist and Recently viewed; search, the company page and the trade screen open from it. It works signed out.
+- **Today** is the Research screen: Market today, Ask, Today's treemap, prices you care about, where money moved and Recently viewed (since E3); search, the company page and the trade screen open from it. It works signed out.
 - **Plans** lists every trade kept with Watch or "I placed it". Signed out it says to sign in with the Account button. Its badge counts trades with unread reminders.
 - **Account** opens as a sheet: the account, Brokerage (holdings and sizing only; no orders) and sign out. Signed out the button opens sign-in, which closes itself once signed in. If the user's portfolio agent is on, a row turns it off (`PUT /api/agent/profile` with `enabled: false`); there is no other agent screen.
 - **At launch, signed in:** `GET /api/trades`, `GET /api/trades/reminders`, `GET /api/agent/profile`. The notice inbox, unresolved exits and agent findings are no longer read.
