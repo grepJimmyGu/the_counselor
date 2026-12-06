@@ -28,7 +28,7 @@ struct TodaySections: View {
     /// no holdings: then the largest companies are shown, labelled.
     var list: (symbols: [String], total: Int) {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        if session.watchlist.isUntouchedStarter && holdings.isEmpty { return ([], 0) }
+        if !session.showsOwnStocks { return ([], 0) }
         return TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings)
     }
 
@@ -49,7 +49,7 @@ struct TodaySections: View {
     /// by weight at the end. Ask's starting questions use the same order.
     static func tileMoves(_ session: AppSession) -> [TodayMove] {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
+        let own = !session.showsOwnStocks
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
         let symbols = own.isEmpty ? (session.today.largest?.companies.map(\.symbol) ?? []) : own
         let moves = symbols.compactMap { session.today.moves[$0] ?? TodayMove(symbol: $0) }
@@ -124,7 +124,7 @@ struct TodaySections: View {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
         // The tiles' rule: an untouched starter list with no holdings isn't
         // the user's; with holdings, the list shows as it does in the tiles.
-        let watchlist = session.watchlist.isUntouchedStarter && holdings.isEmpty ? [] : session.watchlist.symbols
+        let watchlist = !session.showsOwnStocks ? [] : session.watchlist.symbols
         return PricesYouCareAbout.rows(trades: PricesYouCareAbout.tradeLevels(session.plans.trades), watchlist: watchlist, holdings: holdings,
                                        watched: session.watchedPrices.levels, moves: today.moves)
     }

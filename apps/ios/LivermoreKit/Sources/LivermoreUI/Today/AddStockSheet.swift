@@ -21,6 +21,7 @@ struct AddStockSheet: View {
     @State private var failure: String?
     @State private var picked: SymbolMatch?
     @State private var priceText = ""
+    @FocusState private var priceFocused: Bool
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
     private var level: Double? {
@@ -93,6 +94,7 @@ struct AddStockSheet: View {
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
+                .focused($priceFocused)
                 .accessibilityIdentifier("add-price")
         } footer: {
             Text("Prices you care about shows how far the price is from it. Nothing reminds you.")
@@ -110,6 +112,11 @@ struct AddStockSheet: View {
             picked = match
             if let watch = session.watchedPrices.level(for: match.symbol) {
                 priceText = String(format: "%.2f", watch.level)
+            }
+            // The keyboard moves from the search to the price.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(100))
+                priceFocused = true
             }
         } else {
             add(match, level: nil)

@@ -19,6 +19,9 @@ struct ResearchView: View {
     @State private var visibleHeight: Double = 700
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
+    /// Today's load under way: a second trigger (the tab opening and the app
+    /// becoming active fire together at launch) joins it.
+    @State private var todayLoad: Task<Void, Never>?
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
     private var watchlist: Watchlist { session.watchlist }
@@ -174,12 +177,32 @@ struct ResearchView: View {
     /// store call is single-flight, so a second trigger joins the first.
     /// Month lines come last, for the rows on screen.
     private func loadToday(sectors: Bool) async {
+        if let running = todayLoad {
+            await running.value
+            return
+        }
+        let task = Task { await loadTodayNow(sectors: sectors) }
+        todayLoad = task
+        await task.value
+        todayLoad = nil
+    }
+
+    private func loadTodayNow(sectors: Bool) async {
         async let stocks: Void = loadStocks()
         async let sectorsDone: Void = loadSectors(sectors)
         async let brokerage: Void = loadBrokerage()
         _ = await (stocks, sectorsDone, brokerage)
+        session.noteHoldings()
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        if holdings.contains(where: { session.today.moves[$0] == nil }) { await loadStocks() }
+        // Holdings brought new symbols, or the device expected holdings and
+        // the broker had none: the list changed, so read it again.
+        let missing = holdings.filter { session.today.moves[$0] == nil }
+        if !session.showsOwnStocks && session.today.largest == nil {
+            await loadStocks()
+        } else if !missing.isEmpty {
+            // Only what the holdings added; the rest was read a moment ago.
+            await session.today.refreshMoves(missing)
+        }
         await loadMonthLines()
     }
 
@@ -187,7 +210,7 @@ struct ResearchView: View {
     /// plus the symbols of open trades.
     private func loadStocks() async {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
+        let own = !session.showsOwnStocks
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
         let traded = session.plans.trades.filter { $0.state != .closed }.map(\.symbol)
         var wanted = own
@@ -215,7 +238,7 @@ struct ResearchView: View {
     /// only those not kept yet, with a time limit (MonthLines).
     private func loadMonthLines() async {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
-        let watchlist = session.watchlist.isUntouchedStarter && holdings.isEmpty ? [] : session.watchlist.symbols
+        let watchlist = !session.showsOwnStocks ? [] : session.watchlist.symbols
         let rows = PricesYouCareAbout.rows(trades: PricesYouCareAbout.tradeLevels(session.plans.trades), watchlist: watchlist, holdings: holdings,
                                            watched: session.watchedPrices.levels, moves: session.today.moves)
         let shown = rows.plain.prefix(PricesYouCareAbout.shown).map(\.symbol)

@@ -211,6 +211,25 @@ public final class AppSession {
     /// Exits waiting on a decision, and notices. Needs a signed-in session.
     public var actions: ActionService { ActionService(client: client) }
 
+    /// Whether Today shows the user's own stocks rather than the largest
+    /// companies. The watchlist is theirs once edited; an untouched starter
+    /// list counts as theirs when they hold stocks at a linked broker. Before
+    /// the broker answers at launch, the device remembers whether it did last
+    /// time, so Today doesn't ask for and flash the largest companies first.
+    public var showsOwnStocks: Bool {
+        if !watchlist.isUntouchedStarter || !brokerageLink.holdings.isEmpty { return true }
+        return isSignedIn && brokerageLink.loadedAt == nil
+            && UserDefaults.standard.bool(forKey: Self.hadHoldingsKey)
+    }
+
+    static let hadHoldingsKey = "today.hadHoldings.v1"
+
+    /// Remembers, after the broker has answered, whether there were holdings.
+    public func noteHoldings() {
+        guard brokerageLink.loadedAt != nil else { return }
+        UserDefaults.standard.set(!brokerageLink.holdings.isEmpty, forKey: Self.hadHoldingsKey)
+    }
+
     /// Stops following a stock: off the watchlist, and its watched price goes with it.
     public func unfollow(_ symbol: String) {
         if let index = watchlist.entries.firstIndex(where: { $0.symbol == symbol.uppercased() }) {
@@ -508,6 +527,7 @@ public final class AppSession {
         plans.reset()
         agent.reset()
         ask.reset()
+        UserDefaults.standard.removeObject(forKey: Self.hadHoldingsKey)
         forgetRecentResearch()
         state = .signedOut
     }

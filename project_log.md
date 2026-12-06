@@ -18,6 +18,9 @@ Watchlist sections are gone: every followed stock is in Prices you care about
 button, and a price to watch is kept on the device as a distance, never a
 reminder. Today's calls are single-flight and read together: launch made six
 requests (each Today call twice) and now makes three for a new user.
+
+---
+
 ## 2026-12-06 — Revamp E2b: movers leave out members that are no longer large companies
 
 Ranking every member against an outside source matched E2's arithmetic, and

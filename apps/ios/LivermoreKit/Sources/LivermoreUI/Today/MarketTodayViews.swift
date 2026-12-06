@@ -62,11 +62,13 @@ private struct MarketCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
+            // One line on every card, so the row stays one height (short cards).
             Text(entry.shortName)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.inkSecondary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .truncationMode(.tail)
             if let quote {
                 Text(MarketToday.number(quote.price, unit: entry.unit))
                     .font(.subheadline.weight(.semibold).monospacedDigit())

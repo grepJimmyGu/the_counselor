@@ -5395,6 +5395,7 @@
        "no_current_price": 0,
        "no_end_close": 0,
        "no_start_close": 0,
+       "not_large": 0,
        "price_basis_unsure": 0
       }
      },
@@ -5678,6 +5679,11 @@
      "no_start_close": {
       "default": 0,
       "title": "No Start Close",
+      "type": "integer"
+     },
+     "not_large": {
+      "default": 0,
+      "title": "Not Large",
       "type": "integer"
      },
      "price_basis_unsure": {
