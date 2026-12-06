@@ -22,6 +22,18 @@ or watched trades per user. Datetimes naive UTC, as `option_plans`.
 
 ---
 
+## 2026-12-06 — Revamp A2b: the trade screen sizes from the real account
+
+The brokerage link reads the account value once when it loads (with the
+accounts and holdings) and keeps it in `AppSession` (`tradeSizing`). The
+trade screen sizes against `total`, shows the date behind it in the risk
+row, and shows the `note` beside the size whenever there is one, so a
+partial total is never silent. No total, no size, and the line says why. A
+failed value read costs the size only, not the link. The sample account's
+made-up $40,000 now comes through the same call and decoder.
+
+---
+
 ## 2026-12-06 — Revamp A2: account value for sizing a trade
 
 `GET /api/snaptrade/account-value`: each linked account's value, currency

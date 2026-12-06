@@ -50,6 +50,8 @@ filter:
     - /api/snaptrade/connect
     - /api/snaptrade/accounts
     - /api/snaptrade/positions
+    # What a trade is sized against (revamp A2).
+    - /api/snaptrade/account-value
     - /api/snaptrade/orders/preview
     - /api/snaptrade/orders/place
     # An order entered at the broker by hand, read back (PRD-44)
