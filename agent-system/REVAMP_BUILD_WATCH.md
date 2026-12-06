@@ -323,6 +323,37 @@ outside source cannot price 34. The arithmetic is right; the list is stale
 is ranked only if its live quote shows a market value of at least $1 billion,
 otherwise left out and counted.
 
+### E2b, PR #421 at df277b5: merged as fb7c93c (2026-12-06)
+
+A member is ranked only if its live quote shows a market value of at least $1
+billion. 89 tests pass on my checkout. From the live quotes of all 522
+members, six fall under it: PARA, SBNY, AIV, PINE, FMC, BMBL; none has a
+missing or zero value. When the live path answered: 478 ranked, 38 with no
+current price, 6 not large.
+
+**Found after deploy: the live path does not hold from a cold quote cache
+(R38, and R31 in practice).** Member quotes do not arrive inside the 2-second
+bound, so the route answers with the stored fallback (ranked through Dec 2,
+unscreened, 2.2 s a call) until a fetch completes about 30 s later, and again
+once the 30-second quote cache expires. Cause, from `fmp_client.py`: 522
+members is six batch calls run strictly one at a time, about 3 s at best; a
+failed batch falls to one call per symbol. The 0.44 s I measured after #420
+was luck: the Market Pulse warmup had just fetched the same universe.
+
+**My testing pushed the provider into its rate limit.** `/api/live/quotes`
+for 60 symbols took 38 s at one point, and the container that started at
+19:37 UTC logged `^GSPC warmup failed ... FMPRateLimitError`. No data was
+lost (the index series are current through Dec 4) and quotes were back to
+0.2 to 0.9 s within minutes. Nothing in the app calls the movers route yet.
+Asked the builder for E2c before E3: answer from the last set of member
+quotes and refresh behind, one fetch at a time, at most once a minute in a
+session and rarely when the market is closed; reuse the Market Pulse warmup's
+quotes if they carry what is needed; screen the fallback too.
+
+Lesson for my own checks: probing a route that fans out to the provider is
+itself provider load. Count the calls a route can cause before timing it in a
+loop.
+
 ## Stops
 
 None.
