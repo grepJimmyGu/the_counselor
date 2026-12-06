@@ -375,6 +375,15 @@ can test.
 | B3 | backend | The weighted signals computed on the server, matching the device, so the monitor can tell when they turn | Server and device agree for five symbols on the same prices |
 | B4 | iOS | "I placed it" recording, Watch, and the Plans tab with "Needs you" | R22–R24 pass; a network trace shows no order request |
 
+**Settled with the builder while planning B4 (2026-12-05).** Until C3 reduces
+the app to two tabs, Plans sits at the top of the existing Actions tab: no
+sixth tab, and nothing a user has today is removed. A user with no trades sees
+that tab almost as it is now. B4 is two PRs: a small read-only route that says
+whether reminders are being sent (so the app never promises them while the
+monitor is switched off), then the phone. The monitor is turned on by Jimmy
+with `TRADE_MONITOR_ENABLED`; until then a saved trade says reminders are not
+being sent yet.
+
 ### Slice C — Today
 
 | PR | Tag | What | Done when |
