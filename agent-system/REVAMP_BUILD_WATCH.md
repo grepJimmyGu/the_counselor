@@ -297,6 +297,32 @@ function:
 
 Also needs a rebase onto main after #418.
 
+### E2, PR #420 (the rebase of #419) at 1939d60: merged as 632d47f (2026-12-06)
+
+Both live-path defects fixed; my reproductions pass against the fixed code;
+90 tests pass on my checkout.
+
+After deploy:
+
+- Speed: first calls 0.44 s (1D), 0.98 s (1M ending now), 0.25 s (a past
+  selection); warm 0.18 to 0.25 s; ten at once 0.30 to 0.35 s warm and 0.64 to
+  0.72 s on a range not asked for before.
+- Accuracy: every member ranked independently from Yahoo Finance's daily
+  closes (`scratchpad/chk/movers_outside.py`) for three windows. 1D (Dec 3 to
+  Dec 4): top 3 identical, WHR identical, ORCL −9.53% against −9.44% (quote
+  97.43, outside close 97.52). 1M ending now (from Nov 4) and a past selection
+  (Oct 1 to Nov 13): all six identical to two decimals. Counts ranked agree
+  (484 and 483).
+
+**What real data showed: the member list puts junk at the bottom.** 1D Bottom
+1 is SBNY at −60.00% (Signature Bank, failed in 2023, trading for cents). 1M
+and the past selection have PARA at −90.72% and −98.20%: the ticker now
+belongs to a different, tiny company. 38 members have no current price; the
+outside source cannot price 34. The arithmetic is right; the list is stale
+(issue 32, Jimmy's decision). Asked the builder for a guard as E2b: a member
+is ranked only if its live quote shows a market value of at least $1 billion,
+otherwise left out and counted.
+
 ## Stops
 
 None.

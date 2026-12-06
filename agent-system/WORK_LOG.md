@@ -71,8 +71,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   job keeps the catalogue's funds and five index levels current. The planning
   session ran the backfill for all 14 symbols (54,608 rows) after checking the
   data against an outside source; three known differences are recorded. E2
-  (#419, top and bottom 3 stocks) is sent back for two defects. Then E3 and
-  E4 on the phone. Details in `REVAMP_BUILD_WATCH.md`.
+  (#420, top and bottom 3 stocks) is merged and its arithmetic matches an
+  independent ranking of all 522 members; a guard against stale tickers (E2b)
+  is asked for, because the list itself is stale (issue 32). Then E3 and E4 on
+  the phone. Details in `REVAMP_BUILD_WATCH.md`.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
