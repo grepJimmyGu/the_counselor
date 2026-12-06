@@ -35,8 +35,8 @@ with IOS:Livermore, hand off work when needed."
 
 | Rows | Session | State |
 |---|---|---|
-| A1, A3, A3b, A4 (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404 |
-| A2b, B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building A2b; B1 plan to follow |
+| A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
+| B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building B1 (stored trades) |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -54,6 +54,8 @@ sides is simpler.
 | 2026-12-05 | PR #403, A4 company-page entry points | Reviewed, on plan. Every changed line read: the five entries removed or repointed, nothing else on the page touched, the screens behind them kept. After-screenshots seen: the page ends at its disclaimer with one "Consider a trade" button; NVDA opens from it at 138.81 / 124.30 / 171.22. The decision card had ended both tabs, not only Price as the plan said; removed from both. iOS tests (332) and the build passed. **Merged 2026-12-05 as 4ba382b.** Slice A's iOS rows are complete |
 | 2026-12-05 | A2 plan from IOS: Livermore (account value, backend) | Go-ahead. One new read-only endpoint over the provider's existing account record; no table, no job, no write. Confirmed which accounts count toward the total. Added: a date for the total's freshness, the provider's definition of the value quoted in the PR, no values or account numbers in logs |
 | 2026-12-05 | PR #404, A2 account value (backend) | Reviewed, on plan. Every changed line of the service and route read: one provider call (`list_user_accounts`), nothing written, no trading call; a missing value is null, never zero. 19 new tests. The backend suite, the Postgres smoke test, the API-contract check and the iOS tests and build passed. **Merged 2026-12-05 as 2ccb76c.** Production, read a few minutes later: health 200 and `/api/snaptrade/account-value` present in the live API description. Not checkable by any session: a real value, which needs a signed-in user with a linked broker |
+| 2026-12-05 | PR #405, A2b account value in the app | Reviewed, on plan. Diff read in full: the value is read once when the broker link loads, a failed read costs only the size, a zero or missing total gives no size, and the note shows beside the size. Seen on an iPhone 17e (390 × 844) in sample-account mode with the builder's partial-total build: 27 shares, −$392 / +$875, "of $40,000 · Dec 4", the note under the slider, about 17 pt still clear above the bottom bar. Hand check: floor(400 ÷ 14.51) = 27. Signed out also seen: no size, "Link a broker". iOS tests (341) and the build passed. **Merged 2026-12-05 as 6fcfff9** |
+| 2026-12-05 | B1 plan from IOS: Livermore (stored trades, backend) | Go-ahead. One new table `trade_plans`, created at startup by the existing create-if-missing step; no existing table, column or row touched; no scheduled job. Four changes: an edit endpoint for the prices; the monitor never closes a trade, the user does, with a reason and an optional price; a stored quantity; "Needs you" read from the existing notice inbox, so nothing extra on the table. Cap of 50 open trades per user accepted |
 
 ## Issues collected (not blocking)
 
@@ -70,6 +72,10 @@ sides is simpler.
 | 9 | Process | Merges no longer wait for the Swift code scan (about 25 minutes, not required by main). Its result is read afterwards; scans for #400 passed, #401 pending at merge | 2026-12-05 |
 | 10 | Review | Issue 6's diagnosis was the reviewer's mistake, found by the builder: the 18.5% give-up price on NVDA came from the old entry and exit card's default (twice a typical day, which for NVDA is 9.4% of the price), not from the trade screen's prefill, which gives 10.5%. The band added in A3b is a harmless guard. A4 corrects the code comment that repeated the mistake | 2026-12-05 |
 | 11 | A3 | Correction to issue 8: Put on the sample chain was seen by the builder in A3 | 2026-12-05 |
+| 12 | A2b | A total in a currency other than the stock's is sized as if it were the same money. Until there is a conversion it should give no size and say why. Sent to B4 | 2026-12-05, from the diff |
+| 13 | A2b | Before the broker link has loaded, the trade screen reads "Link a broker" even for a linked user, and it is not confirmed that an open screen updates when the value arrives. Sent to B4 | 2026-12-05, from the diff |
+| 14 | A2b | Not seen by anyone: a real linked account, a non-USD account | 2026-12-05 |
+| 15 | A3 | Correction to issue 8: signed out was seen by the reviewer during the A2b check | 2026-12-05 |
 
 ## Stops
 
