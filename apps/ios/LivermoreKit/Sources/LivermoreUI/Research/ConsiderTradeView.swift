@@ -424,6 +424,14 @@ struct ConsiderTradeView: View {
     }
 
     private func tile(_ reference: Reference, odds: TradeOdds?) -> Tile {
+        // Prices in the wrong order cannot be tried: say that, not that the
+        // history is short.
+        if !idea.isValid, reference == .odds || reference == .duration {
+            return Tile(
+                title: reference == .odds ? "Odds" : "Duration", headline: "—", detail: "Check the three prices",
+                dot: .inkSecondary, fill: 0, fillColor: .inkSecondary, mark: nil
+            )
+        }
         switch reference {
         case .timing:
             let timing = timing
@@ -533,6 +541,9 @@ struct ConsiderTradeView: View {
     }
 
     private func working(_ reference: Reference, odds: TradeOdds?) -> String {
+        if !idea.isValid, reference == .odds || reference == .duration {
+            return "These prices are in the wrong order, so they cannot be tried. Fix them above."
+        }
         switch reference {
         case .timing:
             let timing = timing
@@ -629,7 +640,7 @@ struct ConsiderTradeView: View {
             Text(countsLine(odds)).font(.caption).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("trade-odds-counts")
         } else {
-            Notice(text: "Not enough price history to try these prices.")
+            Notice(text: idea.isValid ? "Not enough price history to try these prices." : "Put the three prices in order to try them.")
         }
     }
 
@@ -718,7 +729,7 @@ struct ConsiderTradeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Trading days to settle: " + zip(TradeOdds.bins, counts).map { "\($0.lowerBound) to \($0.upperBound) days, \($1)" }.joined(separator: "; "))
         } else {
-            Notice(text: "No try in this range reached either price.")
+            Notice(text: idea.isValid ? "No try in this range reached either price." : "Put the three prices in order to try them.")
         }
     }
 
