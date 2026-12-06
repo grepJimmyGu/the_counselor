@@ -417,7 +417,7 @@ reviews those and tells Jimmy before merging them. The job ships switched off.
 | Stored trades | **Built (B1, #406).** `/api/trades` and the table `trade_plans`: save, list, move prices, record the entry, close with how it ended. Saved strategies, position states and option plans are left alone |
 | Monitor on a price the user set | **Built (B2, #407), switched off.** A job every 5 minutes, 9:30–16:30 New York time, reminds once each for entry, give-up and target, in the app and by email, and never changes a trade. It runs only when `TRADE_MONITOR_ENABLED` is set, which is Jimmy's to do. Regular hours only. The older position-exit check (every 5 minutes, Mon–Fri 14:00–20:59 UTC, and daily) is unchanged |
 | Reminders | Notice inbox (`/api/me/notices`) and email exist |
-| Signals on the server | None. They are computed on the device |
+| Signals on the server | **Built (B3, #408).** The device's arithmetic ported to the server and held equal by one fixture both test suites read. The monitor reminds when two of the three weighted signals turn against a trade, once per turn. Same off switch as the monitor |
 | Today's move against a normal day | None as an endpoint. Quotes and daily bars exist |
 | Sector money flow | `/api/market/pulse` gives one current 20-day value per sector, not a history |
 | Watchlist | Stored on the agent profile (`/api/agent/profile`). Removing the Agent tab must not remove it |

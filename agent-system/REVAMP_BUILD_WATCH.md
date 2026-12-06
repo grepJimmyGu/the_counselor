@@ -36,8 +36,8 @@ with IOS:Livermore, hand off work when needed."
 | Rows | Session | State |
 |---|---|---|
 | A1, A3, A3b, A4, A2b (iOS), A2 (backend) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403, #404, #405 |
-| B1, B2 (backend) | "IOS: Livermore" | **Merged**: #406, #407 |
-| B3, B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Building B3 (signals on the server), plan approved |
+| B1, B2, B3 (backend) | "IOS: Livermore" | **Merged**: #406, #407, #408 |
+| B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Writing the B4 plan (I placed it, Watch, the Plans tab) |
 
 The "Revamp A1" session is idle and does not act on messages. A separate
 backend session was proposed twice as a card and withdrawn: the reviewer may
@@ -61,6 +61,7 @@ sides is simpler.
 | 2026-12-05 | B2 plan from IOS: Livermore (the trade monitor, backend) | Go-ahead. Its own job on New York time, every 5 minutes in regular hours; one setting, `TRADE_MONITOR_ENABLED`, default off, that holds back the price fetch, the write, the notice and the email; entry, give-up and target only (signals wait for B3); the job never changes a trade. Six changes: the notice says when the price was reached; only bars after the save count; an entry at the saved price is defined; a row lock so two runs cannot send two reminders; the price provider's limit stated as a fact and the cap set from it; trade notices kept off every existing screen and count |
 | 2026-12-05 | PR #407, B2 the trade monitor (backend) | Reviewed, on plan, with the six changes in. Every line of the job, the email, the inbox and route changes read. Run by the reviewer on its own checkout at f52479e: 53 tests pass across the two files; the switch defaults to off and a run while off returns at once; and a scenario of the reviewer's own (a dip entry saved at 10:02 ET; the 10:00 and 10:05 bars did not count; the 10:35 bar fired one notice and one email, titled with the time; a second run fired nothing; no price fetch while off; the trade unchanged apart from `fired`). Held one check so that Jimmy was told first what it writes and sends once switched on (told at 21:20 PST; no objection). backend-ci, the API-contract check and the iOS tests and build passed on the reviewed head. **Merged 2026-12-05 as 435f0b3.** Production, read within a minute: health 200, ten at once all 200; the new response fields are in the live API description; `/api/trades`, `/api/me/notifications/pending` and `/api/me/notices` answer 401 signed out. The switch is off, so the job does nothing. Not checkable by any session: the job with the switch on, which is Jimmy's to turn |
 | 2026-12-05 | B3 plan from IOS: Livermore (signals on the server and the "signals against" reminder, backend) | Go-ahead. The device's arithmetic is ported line for line and held equal by one shared fixture that both the Swift and the Python tests read; the reminder fires once per turn against and re-arms only on a completed daily close; no new endpoint, no schema change, the same off switch. Five changes: the baseline is what the user saw when saving, not the last close; today's bar is appended only when it is today's and not already stored; completed closes are computed at most once per symbol per day so the job stays light in the web process, with one run's time stated; the daily price top-up it triggers is listed among its production writes; the production comparison for five symbols is shown as a table |
+| 2026-12-05 | PR #408, B3 signals on the server and the "signals against" reminder | Reviewed, on plan, with the five changes in. Every line of the port, the reminder logic, the job changes and the app change read; the app gains one stored number per signal and nothing shown changes. Run by the reviewer on its own checkout at de46d26: 77 tests pass across the four backend files, and NVDA's nine signals recomputed from the shared fixture with the reviewer's own code equal the app's expected values to 1e-15. backend-ci, the API-contract check and the iOS tests and build passed. **Merged 2026-12-05 as 8143da6.** Production: Railway's deployment status for that commit is success; health 200, ten at once all 200; the trade and notice routes answer 401 signed out. The switch is off. Not checkable by any session: the reminder with the switch on |
 
 ## Issues collected (not blocking)
 
@@ -87,6 +88,9 @@ sides is simpler.
 | 19 | B2 | The reminder's time is the 5-minute bar's label, so "at 10:35" can be up to five minutes off | 2026-12-05, from the diff |
 | 20 | B2 | The price provider's per-minute limit for this account is not on record; the per-run cap is 60 symbols for that reason. The number of production replicas is not on record either; a row lock covers two overlapping | 2026-12-05, from the PR |
 | 21 | B2 | Emails carry a placeholder postal address unless `CAN_SPAM_ADDRESS` is set on Railway. Existing emails have the same placeholder; outside the revamp | 2026-12-05, from the diff |
+| 22 | B3 | No holiday calendar exists in the code, so a stock's daily closes count as current when they reach SPY's last close, and SPY's when within four days of the expected session. A stated assumption | 2026-12-05, from the PR |
+| 23 | B3 | The production comparison used the public daily-prices endpoint for both sides, because the builder has no production database access. It shows the two computations agree on the same prices, not that the job reads the same rows; the job's query is the endpoint's own | 2026-12-05, from the PR |
+| 24 | B2, B3 | With the switch on, the monitor also triggers the daily price top-up (Alpha Vantage, about one call per watched stock per day), writing `price_bars` | 2026-12-05, from the PR |
 
 ## Stops
 
