@@ -24,11 +24,18 @@ plan. Squash merge, delete the branch, confirm it is on `main`.
 
 ## Who is building what
 
-| Row | Session | State |
+Jimmy, 2026-12-05: "the revamp A1 session still going, you should manage it
+with IOS:Livermore, hand off work when needed." Assignments as of that
+evening:
+
+| Rows | Session | State |
 |---|---|---|
-| A1 Price tab signals | Started by "Revamp A1" in `/Users/jimmygu/the_counselor-a1`, branch `claude/feat/ios-price-horizon-signals`; to be handed to "IOS: Livermore" | In progress, uncommitted (2026-12-05) |
-| A2 Account value (backend) | Nobody. A session card is proposed and not started | Not started. A3 needs it |
-| A3 onward | "IOS: Livermore" | Waiting on A1 |
+| A1 Price tab signals | "Revamp A1", worktree `/Users/jimmygu/the_counselor-a1`, branch `claude/feat/ios-price-horizon-signals` | Written and tested, being verified in the simulator; no commit yet. It finishes A1 and opens the PR |
+| A2 Account value (backend), then the other backend rows as they come due | "Revamp A1", after A1 | Not started. Its plan comes to the reviewer first |
+| A3, A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | Preparing the A3 plan; no code until A1 is merged |
+
+An earlier instruction to "Revamp A1" to stop and hand A1 over was replaced:
+the work was nearly done and on plan, so finishing it there wastes nothing.
 
 ## Sign-offs
 
