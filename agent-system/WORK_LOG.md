@@ -69,7 +69,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
 - **Slice E, phone (2026-12-06):** E3 (#424) is merged: Today opens with
   Market today's short index cards and their search, both sections have Add,
   and the watchlist lives inside Prices you care about. E4, the trend panel,
-  is being built.
+  is draft PR #426 and merges next. The S&P stocks section is switched off
+  from the backend (#427), so the panel ships with the chart only until Jimmy
+  chooses how the ranking gets prices; #427 also stopped the ranking from
+  stalling the server.
 - **Slice E so far (2026-12-06):** E1 (#417) and E1b (#418) are merged and
   live: `/api/today/markets`, `/api/today/markets/{id}/series`, and the daily
   job keeps the catalogue's funds and five index levels current. The planning

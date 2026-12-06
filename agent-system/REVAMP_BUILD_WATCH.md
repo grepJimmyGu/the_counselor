@@ -472,6 +472,23 @@ asked: while zoomed the header still describes the whole range. Not yet
 checked: the S&P card (it calls the movers route), disabled ranges, the
 method card, dark mode, large text.
 
+### The movers fix, PR #427 at 335647d: merged as 65b86a1 (2026-12-06)
+
+Every stored-price query of the route runs off the event loop; the last
+stored day looks back 30 days; the members' splits are read once a day and
+applied in Python (no index); the sp500 entry's `members` is none with the
+note "Livermore isn't ranking this index's stocks yet.", and `preview=true`
+still ranks for a caller who asks. 105 tests pass on my checkout.
+
+After deploy, one `preview=true` call per range a minute apart, with `/health`
+and a chart request alongside: 1M 2.01 s (first call), 5Y 0.36 s, 10Y 0.29 s;
+`/health` stayed at 0.16 to 0.24 s and the chart at 0.40 to 0.43 s. The stall
+is gone. The default answer and the catalogue both carry the note, so the app
+will not call the route.
+
+The preview answers remain the stored fallback (through Dec 2, unscreened):
+that is the decision waiting on Jimmy.
+
 ## Stops
 
 None.
