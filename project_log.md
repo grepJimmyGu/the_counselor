@@ -8,6 +8,25 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp A2: account value for sizing a trade
+
+`GET /api/snaptrade/account-value`: each linked account's value, currency
+and the broker's last holdings sync, and a total to size a trade against.
+Read-only and one provider call: the value is `balance.total` on the record
+`list_user_accounts` already returns, which the SDK describes as the
+account's "Total market value ... (includes cash, equity, fixed income,
+etc)". The accounts route had been dropping it.
+
+Rules: a missing value is null, never 0; paper, closed, archived,
+unavailable, bank-deposit and line-of-credit accounts are listed but not
+counted, each with its reason; no total across currencies; `as_of` is the
+stalest date among the accounts in the total. Not set up, not registered and
+no accounts are each a 200 with `linked: false` and a reason; a provider
+failure is a 502 with a message. Logs carry counts only. No table, no job,
+no write. Not yet seen against a real linked account.
+
+---
+
 ## 2026-12-06 — Revamp A4: the company page leads to the trade screen
 
 The company page's five entry points from plan §3.3: the bottom bar's
