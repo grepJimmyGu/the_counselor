@@ -106,6 +106,7 @@ def db(engine) -> Session:
     session.commit()
     markets_svc._stored.clear()
     routes._movers_cache.clear()
+    routes._split_set.update(day=None, rows=None)
     try:
         yield session
     finally:
@@ -161,7 +162,11 @@ def api(db: Session, monkeypatch):
 
 
 def movers(api, entry="sp500", **params) -> dict:
-    r = api.http.get(f"/api/today/markets/{entry}/movers", params={k: v.isoformat() for k, v in params.items()})
+    # The section is switched off for the app (2026-12-06); these tests rank
+    # through `preview=true`, which keeps the ranking code exercised.
+    query = {k: v.isoformat() for k, v in params.items()}
+    query["preview"] = "true"
+    r = api.http.get(f"/api/today/markets/{entry}/movers", params=query)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -433,3 +438,66 @@ def test_a_quote_with_no_market_value_is_not_screened(api) -> None:
     # The fixture's quotes carry no market value at all.
     body = movers(api, start=NOV2)
     assert body["not_ranked"]["not_large"] == 0 and body["ranked"] == 9
+
+
+# ── switched off, and off the event loop (2026-12-06) ────────────────────────
+
+
+def test_the_stocks_section_is_switched_off_for_the_app(api) -> None:
+    from app.data import today_markets as catalogue
+
+    sp500 = catalogue.BY_ID["sp500"]
+    assert sp500.members is None and sp500.members_note == "Livermore isn't ranking this index's stocks yet."
+    r = api.http.get("/api/today/markets/sp500/movers")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["members"] is None and body["top"] == []
+    assert body["reason"] == "Livermore isn't ranking this index's stocks yet."
+    entry = next(e for e in api.http.get("/api/today/markets").json()["entries"] if e["id"] == "sp500")
+    assert entry["members"] is None
+
+
+def test_the_stored_price_queries_never_run_on_the_event_loop(api, monkeypatch) -> None:
+    import asyncio as _asyncio
+
+    from app.services import today_movers_service as movers_mod
+
+    seen: List[str] = []
+
+    def off_loop(name, real):
+        def wrapper(*args, **kwargs):
+            try:
+                _asyncio.get_running_loop()
+                seen.append(f"{name} on the loop")
+            except RuntimeError:
+                seen.append(name)
+            return real(*args, **kwargs)
+        return wrapper
+
+    for name in ("end_used", "previous_session", "closes_on", "split_rows", "last_stored", "names"):
+        monkeypatch.setattr(movers_mod, name, off_loop(name, getattr(movers_mod, name)))
+    movers(api, start=NOV2, end=DEC4)
+    movers(api, start=NOV2)
+    movers(api)
+    assert seen and not [s for s in seen if s.endswith("on the loop")], seen
+
+
+def test_the_split_set_is_read_once_and_reused(api, monkeypatch) -> None:
+    from app.services import today_movers_service as movers_mod
+
+    calls: List[int] = []
+    real = movers_mod.split_rows
+    monkeypatch.setattr(movers_mod, "split_rows", lambda *a, **k: calls.append(1) or real(*a, **k))
+    movers(api, start=NOV2, end=DEC4)
+    movers(api, start=NOV2, end=DEC3)
+    movers(api, start=NOV2)
+    assert len(calls) == 1
+
+
+def test_a_ranges_splits_from_the_set_equal_the_querys(db: Session) -> None:
+    from app.services import today_movers_service as movers_mod
+
+    rows = movers_mod.split_rows(db, MEMBERS)
+    assert rows == {"J": [(date(2026, 11, 20), 3.0)]}
+    for start, through in [(NOV2, DEC4), (NOV2, None), (date(2026, 11, 20), DEC4), (NOV2, date(2026, 11, 19))]:
+        assert movers_mod.splits_between(rows, start, through) == movers_mod.splits_after(db, MEMBERS, start, through)
