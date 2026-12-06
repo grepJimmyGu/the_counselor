@@ -407,6 +407,21 @@ with bulk quotes; (2) rank from daily closes kept current by a daily job
 paced under a rate limit we do not know. The builder is told to build none of
 them yet. E3 and E4's chart do not depend on this.
 
+### E3 rebased as PR #424 at f35f3b8, and the E4 plan (2026-12-06)
+
+#424 fixes the card height (one line, truncated) and the collected points (no
+largest-companies flash for a returning user with holdings; one Today load;
+the keyboard moves to the price field). Checked on my simulator: the cards are
+one height. It conflicts with main again, because E2c merged during its
+rebase; one more rebase and an `openapi.json` refresh are needed, then ios-ci
+and the contract check.
+
+E4 plan (the panel) given the go-ahead. Condition: E4 does not merge while the
+movers route answers stale and unscreened; either Jimmy's decision lands and
+the route is fixed, or the stocks section is switched off from the backend
+(the sp500 entry's `members` set to none). Asked for fund short names of the
+form "Semis · SOXQ" so a truncated card name keeps its meaning.
+
 ## Stops
 
 None.
