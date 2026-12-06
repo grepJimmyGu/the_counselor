@@ -331,7 +331,12 @@ Order on the screen: **Market today**, Ask, Your stocks, Prices you care about, 
   - **Cards (`MarketTodayStore`).** The chosen cards, their last quotes and the catalogue (`GET /api/today/markets`) are kept in UserDefaults. A launch draws the last numbers at once, with one time line under the row, and refreshes behind. A new install starts from the four broad indexes.
   - **Catalogue.** Re-read in the background at most once a day, and on pull to refresh.
   - **Choosing cards.** "Edit" or the last card opens a search over the catalogue with a switch per entry. The last one stays on and says so.
-  - **Tapping a card** opens its panel from E4.
+  - **Tapping a card** opens its panel (E4) under the row; tapping it again, or Close, shuts it. The panel (`MarketPanelView`, `MarketPanelStore`, `MarketPanelMath`):
+    - the number, the change for the range shown and the dates both refer to; an (i) with the basis;
+    - 1D to 10Y from `/api/today/markets/{id}/series`; a range in the catalogue's `not_covered` is disabled and says where stored prices start (R30); `covered: false` shows the route's reason;
+    - a dashed line at the value the range is measured from (the previous close for 1D/1W, R28); a slide reads a date and its change from that value; hold 0.4 s then slide selects a range, "Zoom in" redraws on it from the points already loaded, "Reset zoom" returns;
+    - Top 3 / Bottom 3 exactly as `/movers` answers (or its reason, or the catalogue's `members_note`), asked for when a range opens or a selection is released (R32, R37), once per query, never again on its own;
+    - series kept for the session (1D/1W re-read after a minute); the chart on screen stays until the next one arrives.
 - **Add,** on Your stocks and on Prices you care about, opens one sheet: search, and "Add from a screenshot of Stocks". From Prices you care about it also takes an optional price to watch (`WatchedPrices`, on the device, never a reminder, R33). Adding follows the stock, so it shows in both sections.
 - **Prices you care about** lists every followed stock:
   - **First, rows with a level:** an open trade's entry, give-up or target, or a watched price, nearest to its level first.
