@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, func, select
@@ -54,6 +54,11 @@ END_LOOKBACK_DAYS = 14      # calendar days searched back for end_used
 # A live price this far from the member's last stored close, when that close
 # is older than the quote, may be a split not stored yet (E1's JUMP_GUARD).
 SPLIT_GUARD = 0.40
+# The list is kept by hand and holds tickers that are no longer large
+# companies: a failed bank trading for cents (SBNY), a ticker now used by a
+# tiny company (PARA). A member is ranked only if its live quote shows a
+# market value of at least this. A quote with no market value isn't screened.
+MIN_MARKET_VALUE = 1_000_000_000
 
 BASIS_TEXT = "Price change as traded, adjusted for splits. Dividends are not included."
 LIST_LABEL = "Livermore's large-company list"
@@ -76,6 +81,7 @@ class NotRanked:
     no_end_close: int = 0
     no_current_price: int = 0
     price_basis_unsure: int = 0
+    not_large: int = 0
 
 
 @dataclass
@@ -175,6 +181,27 @@ def order(movers: List[Mover]) -> Tuple[List[Mover], List[Mover]]:
     return top, bottom
 
 
+def small_companies(quotes: Dict[str, object]) -> Set[str]:
+    """Members whose quote shows a market value under $1 billion."""
+    out: Set[str] = set()
+    for symbol, q in quotes.items():
+        value = getattr(q, "market_cap", None)
+        if value is not None and float(value) < MIN_MARKET_VALUE:
+            out.add(symbol)
+    return out
+
+
+def _say_small(r: Ranking, past: bool) -> None:
+    n = r.not_ranked.not_large
+    if not n:
+        return
+    today = " today" if past else ""
+    r.warnings.append(
+        f"{n} member{'s' if n > 1 else ''} left out: market value{today} under $1 billion, so no longer a "
+        "large company" + (" (today's value is used for a past range too)." if past else ".")
+    )
+
+
 def _finish(r: Ranking, movers: List[Mover]) -> Ranking:
     r.ranked = len(movers)
     if r.ranked < MIN_RANKED_SHARE * r.member_count:
@@ -187,11 +214,12 @@ def _finish(r: Ranking, movers: List[Mover]) -> Ranking:
 
 def stored_ranking(
     members: Sequence[str], start: Optional[date], end: date, closes: Dict[Tuple[str, date], float],
-    splits: Dict[str, float], used: Optional[date], lag: int,
+    splits: Dict[str, float], used: Optional[date], lag: int, small: Optional[Set[str]] = None,
 ) -> Ranking:
     """End on a stored session. `used`: end_used; `lag`: sessions between it
     and `end`. `start` None ranks the session before `used` (closes must
-    hold both)."""
+    hold both). `small`: members screened out on today's market value; None
+    when market values couldn't be had (nothing screened, and said so)."""
     r = Ranking(member_count=len(members), start=start, end_requested=end, end_used=used)
     if used is None:
         r.reason = f"Too few members have a stored close on or before {_fmt(end)}."
@@ -202,8 +230,13 @@ def stored_ranking(
         return r
     if lag > 0:
         r.warnings.append(f"Ranked through {_fmt(used)}, the latest day most members have a stored close.")
+    if small is None:
+        r.warnings.append("Market values couldn't be checked, so companies under $1 billion were not left out.")
     movers: List[Mover] = []
     for s in members:
+        if small and s in small:
+            r.not_ranked.not_large += 1
+            continue
         first, last = closes.get((s, start)), closes.get((s, used))
         if first is None or first <= 0:
             r.not_ranked.no_start_close += 1
@@ -214,6 +247,7 @@ def stored_ranking(
         adjusted_first = first / splits.get(s, 1.0)
         movers.append(Mover(symbol=s, name=None, start_close=adjusted_first, end_close=last,
                             change_pct=last / adjusted_first - 1))
+    _say_small(r, past=True)
     return _finish(r, movers)
 
 
@@ -264,11 +298,15 @@ def live_ranking(
     times = [float(q.as_of) for s, q in quotes.items() if sessions.get(s) == newest and getattr(q, "as_of", None)]
     r.quotes_as_of = datetime.fromtimestamp(max(times), tz=timezone.utc) if times else None
     stored_last = stored_last or {}
+    small = small_companies(quotes)
     movers: List[Mover] = []
     for s in members:
         q = quotes.get(s)
         if q is None or newest is None or sessions.get(s) != newest:
             r.not_ranked.no_current_price += 1
+            continue
+        if s in small:
+            r.not_ranked.not_large += 1
             continue
         price = float(q.price)
         if start is None:
@@ -296,4 +334,5 @@ def live_ranking(
             f"{n} member{'s' if n > 1 else ''} left out: {'their' if n > 1 else 'its'} latest price is more "
             "than 40% from the last stored close, so a split may not be stored yet."
         )
+    _say_small(r, past=False)
     return _finish(r, movers)

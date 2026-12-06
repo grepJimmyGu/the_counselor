@@ -506,6 +506,9 @@ class NotRankedView(BaseModel):
     # The latest price is more than 40% from the last stored close, which is
     # older than the quote: a split may not be stored yet.
     price_basis_unsure: int = 0
+    # Market value today under $1 billion: no longer a large company (a
+    # failed bank, a ticker now used by a tiny company).
+    not_large: int = 0
 
 
 class MoversView(BaseModel):
@@ -532,15 +535,37 @@ class MoversView(BaseModel):
     reason: Optional[str] = None
 
 
-def _stored_movers(db: Session, members: List[str], start: Optional[date], end: date) -> movers_svc.Ranking:
-    """Stored closes: four grouped queries, whatever the member count."""
-    used = movers_svc.end_used(db, members, end)
-    lag = markets_svc.market_days(db).count(used, end) if used else 0
-    first = start or (movers_svc.previous_session(db, members, used) if used else None)
-    wanted = [d for d in (first, used) if d is not None]
-    closes = movers_svc.closes_on(db, members, wanted) if wanted else {}
-    splits = movers_svc.splits_after(db, members, first, used) if first and used else {}
-    return movers_svc.stored_ranking(members, first, end, closes, splits, used, lag)
+def _stored_inputs(db: Session, members: List[str], start: Optional[date], end: date):
+    """Stored closes: four grouped queries, whatever the member count; kept
+    five minutes."""
+    key = ("stored_inputs", start, end)
+    found = _movers_cache.peek(key)
+    if found is None:
+        used = movers_svc.end_used(db, members, end)
+        lag = markets_svc.market_days(db).count(used, end) if used else 0
+        first = start or (movers_svc.previous_session(db, members, used) if used else None)
+        wanted = [d for d in (first, used) if d is not None]
+        closes = movers_svc.closes_on(db, members, wanted) if wanted else {}
+        splits = movers_svc.splits_after(db, members, first, used) if first and used else {}
+        found = (first, used, lag, closes, splits)
+        _movers_cache.put(key, found)
+    return found
+
+
+def _stored_movers(inputs, members: List[str], end: date, small) -> movers_svc.Ranking:
+    first, used, lag, closes, splits = inputs
+    return movers_svc.stored_ranking(members, first, end, closes, splits, used, lag, small)
+
+
+async def _member_quotes(members: List[str]):
+    """The shared quote cache for every member, bounded; None with the reason
+    when it doesn't answer."""
+    try:
+        return await asyncio.wait_for(asyncio.shield(_quotes().get_quotes(members)), MOVERS_QUOTE_WAIT_SECONDS), None
+    except asyncio.TimeoutError:
+        return None, "didn't arrive in time"
+    except Exception:
+        return None, "couldn't be fetched"
 
 
 def _movers_view(entry, r: movers_svc.Ranking, named: dict) -> MoversView:
@@ -579,11 +604,13 @@ async def market_movers(
     members = list_members()
 
     if end is not None:
-        key = ("stored", entry.id, start, end)
-        ranking = _movers_cache.peek(key)
-        if ranking is None:
-            ranking = _stored_movers(db, members, start, end)
-            _movers_cache.put(key, ranking)
+        inputs = _stored_inputs(db, members, start, end)
+        db.close()  # trap 13: no connection held while the quotes come
+        # Today's market values screen out members that are no longer large
+        # companies, for a past range too.
+        quotes, _ = await _member_quotes(members)
+        small = movers_svc.small_companies(quotes) if quotes is not None else None
+        ranking = _stored_movers(inputs, members, end, small)
     else:
         key = ("live_inputs", start)
         inputs = _movers_cache.peek(key)
@@ -592,13 +619,12 @@ async def market_movers(
                       movers_svc.last_stored(db, members)) if start else ({}, {}, {})
             _movers_cache.put(key, inputs)
         db.close()  # trap 13: no connection held while the quotes come
-        try:
-            quotes = await asyncio.wait_for(asyncio.shield(_quotes().get_quotes(members)), MOVERS_QUOTE_WAIT_SECONDS)
+        quotes, why = await _member_quotes(members)
+        if quotes is not None:
             ranking = movers_svc.live_ranking(members, start, quotes, *inputs)
-        except Exception as exc:
+        else:
             latest = last_completed_session(_now())
-            ranking = _stored_movers(db, members, start, latest)
-            why = "didn't arrive in time" if isinstance(exc, asyncio.TimeoutError) else "couldn't be fetched"
+            ranking = _stored_movers(_stored_inputs(db, members, start, latest), members, latest, None)
             ranking.warnings.insert(0, f"Latest prices {why}; ranked on stored closes instead.")
     named = movers_svc.names(db, [m.symbol for m in ranking.top + ranking.bottom])
     db.close()

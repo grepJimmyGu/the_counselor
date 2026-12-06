@@ -8,6 +8,19 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E2b: movers leave out members that are no longer large companies
+
+Ranking every member against an outside source matched E2's arithmetic, and
+showed the list itself putting junk at the bottom: SBNY (a failed bank
+trading for cents) at −60% on a day, PARA (a ticker now used by a tiny
+company) at −91% over a month. Without touching the list (issue 32, Jimmy's
+decision), a member is now ranked only if its live quote shows a market value
+of at least $1 billion; the rest are counted as `not_large`. A past range is
+screened on today's value and says so; if market values don't arrive, it is
+ranked unscreened with a warning.
+
+---
+
 ## 2026-12-06 — Revamp E2: Market today's top 3 and bottom 3 (backend)
 
 `GET /api/today/markets/{id}/movers?start=&end=` ranks an entry's members
