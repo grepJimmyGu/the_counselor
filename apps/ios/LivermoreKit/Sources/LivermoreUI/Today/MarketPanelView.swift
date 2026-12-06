@@ -90,7 +90,18 @@ struct MarketPanelView: View {
             Button("Close", action: close).font(.subheadline)
                 .accessibilityIdentifier("panel-close")
         }
-        if let shown, shown.covered, let last = shown.last, let first = shown.first {
+        if zoom != nil, let zFirst = points.first, let zLast = points.last {
+            // Zoomed: the header describes what is drawn (R28, R35): the span's
+            // last value, its change and its two dates. "Reset zoom" returns.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(MarketToday.number(zLast.v, unit: entry.unit))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                ChangePill(fraction: MarketPanelMath.change(from: zFirst.v, to: zLast.v), compact: true)
+            }
+            Text("Zoomed: \(MarketPanelMath.label(zFirst.t)) to \(MarketPanelMath.label(zLast.t))")
+                .font(.caption).foregroundStyle(.inkSecondary)
+                .accessibilityIdentifier("panel-dates")
+        } else if let shown, shown.covered, let last = shown.last, let first = shown.first {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(MarketToday.number(last.v, unit: entry.unit))
                     .font(.title3.weight(.semibold).monospacedDigit())
