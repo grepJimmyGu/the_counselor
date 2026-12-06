@@ -134,9 +134,9 @@ public struct TradeIdea: Equatable, Sendable {
     /// - the target is the nearest key level on the winning side at least
     ///   twice the give-up distance away, or exactly twice when there is none.
     ///
-    /// The band keeps a level far away from setting a give-up price no short
-    /// trade would use (NVDA, 2026-12-04: the nearest level below was 18.5%
-    /// away).
+    /// The band keeps a level many days' travel away from becoming the
+    /// starting give-up price: past three typical ranges the trade would be
+    /// sized on a loss few trades of this kind would take.
     public static func starting(
         _ instrument: Instrument, price: Double, levels: PriceLevels?, riskPercent: Double = defaultRisk
     ) -> TradeIdea {

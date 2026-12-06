@@ -17,7 +17,7 @@ What the app does, and how far each part has been checked.
 | Act on a strategy | Buy at your broker from a strategy or company page; tell Livermore about a position you hold so its exits are watched | Sample data only |
 | Actions | Exits a strategy signalled, each resolved by selling at the broker, recording a sale made elsewhere, or keeping the position; updates from strategies and screens, one row per source, most important first: read, mute (notices and emails), see a source's history, open the strategy | Sample data only |
 | Brokerage | Link Robinhood, Schwab or another SnapTrade broker; accounts and holdings; order ticket (fill in → broker's numbers → confirm → receipt) | Sample data only |
-| Options | From a company page: pick what you want from the stock (up, down, income on shares held, protection for them); the app fills in a real call or put and shows cost, the most you can lose and make, the breakeven and a payoff chart; change expiry, strike and size; save the plan; get the order written out for your own broker, with the steps to enter it; open Schwab's or Robinhood's app from the ticket; ask the linked account whether the order is in | Sample data only; the backend against the real provider |
+| Options | Until A4, from a company page (the row is gone; a call or put is now chosen on the trade screen): pick what you want from the stock (up, down, income on shares held, protection for them); the app fills in a real call or put and shows cost, the most you can lose and make, the breakeven and a payoff chart; change expiry, strike and size; save the plan; get the order written out for your own broker, with the steps to enter it; open Schwab's or Robinhood's app from the ticket; ask the linked account whether the order is in | Sample data only; the backend against the real provider |
 | Account | Sign in with a password, Face ID or Google; create an account under the password rules; reset a forgotten password by emailed code; change the password; sign out | Sign-up, the breach refusal, show/hide and Face ID on the simulator against a local backend. Google, the iPhone's suggested password and automatic saving are not yet seen working: see "Signing in" |
 
 **"Sample data only" means the screens and the full flow run, but against
@@ -108,9 +108,14 @@ UserDefaults). They are not the website's community watchlist.
 
 ## The company page: what changed, and where the price stands
 
-Two tabs, both ending in the same card — *Decide yourself* (Buy / Sell
-through the linked broker) or *Let a rule decide* (strategies matched to the
-setup, each opening ready to backtest on this stock).
+Two tabs, Financials and Price, with one button in the bottom bar:
+**Consider a trade**, which opens the trade screen on the key levels (revamp
+PR A4, 2026-12-06). Until A4 the bar had "Test a strategy" and "Trade", both
+tabs ended in a *Decide yourself / Let a rule decide* card, "More on" had an
+Options row, and the Price tab had the entry and exit test; all of those
+ways in are gone from this page. The screens behind them stay in the app:
+the template gallery and the order ticket are reached from other tabs, and
+saved option plans open from Strategies.
 
 The page has three rules, set by Jimmy on 2026-11-17:
 
@@ -157,7 +162,7 @@ All computed on the device from the daily history the chart uses.
 | Signals | A Short-term / Long-term switch. The three signals weighed most for the horizon are large cards (value, lean, a marker on a scale) under a count ("2 of 3 lean down"); the other three are a compact list. Tapping any signal opens its arithmetic with the real numbers, a chart with its reference drawn, and "Method and source" | `SignalHorizon`, `SignalChart`, `MethodNote` |
 | Trend model | A log-linear fit over 3, 6 or 12 months: annual rate, R², how many standard deviations today's price sits from the line, and a ±2σ band. It measures the window; it does not project past it | `TrendModel` |
 | Key levels | What levels are for, then the 50- and 200-day averages, 20-day and 52-week highs and lows and the last turning points, each with its distance from the live price and the use it commonly has; a typical day's range (14-day ATR); "Method and source" behind the ⓘ | `PriceLevels`, `PriceLevel.use` |
-| Test an entry and exit | Set an entry, a stop and a target. The plan is tried on every trading day of the past five years: how often the target was reached, the stop was hit, or neither within the horizon; the average result; and the same again for days on the same side of the 200-day average as today | `BracketTest` |
+| ~~Test an entry and exit~~ | Removed from the page in A4: the trade screen ("Consider a trade") tries the user's prices on past days instead. `EntryExitCard` is kept, unused, until C3 | `BracketTest` |
 
 #### Signals by horizon (revamp PR A1, 2026-12-05)
 
@@ -251,6 +256,20 @@ over-budget line show on the sample NVDA chain.
 
 Not checked: a session under way; a signed-out session; dark mode;
 VoiceOver; larger text sizes (the screen scrolls there).
+
+#### The way in (revamp PR A4, 2026-12-06)
+
+The company page's bottom bar has one button, "Consider a trade", which
+opens the trade screen with the prices from `TradeIdea.starting`. It is off
+until the price history has loaded. What a current user can no longer do from
+the company page: open the strategy template gallery ("Test a strategy" and
+"Let a rule decide"), open the in-app order ticket ("Trade", "Buy", "Sell",
+"Buy at your broker"), open the options builder ("Options"), run the entry
+and exit test, or send its stop and target to a strategy backtest.
+
+Checked 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA: both tabs
+scrolled top to bottom before and after; the only differences are those
+five. NVDA opens from the new button at $138.81 / $124.30 / $171.22.
 
 #### Trade now (revamp PR A3b, 2026-12-06)
 

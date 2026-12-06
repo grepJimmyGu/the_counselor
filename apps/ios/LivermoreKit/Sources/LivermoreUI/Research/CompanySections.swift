@@ -207,6 +207,9 @@ struct PriceContextCard: View {
 
 /// The two ways to act on what the page shows: decide yourself, or pick a
 /// rule and let it decide.
+///
+/// Not shown since revamp A4, which took it off the company page. Kept until
+/// the revamp's lean-down (C3) decides.
 struct DecisionCard: View {
     @Environment(AppSession.self) private var session
     let symbol: String

@@ -19,20 +19,12 @@ struct CompanyView: View {
     @State private var phase: Phase = .loading
     @State private var trend: CompanyTrend?
     @State private var trendFailed = false
-    @State private var isTrading = false
-    @State private var tradeSide: TradeSide = .buy
     @State private var tab: CompanyTab = .financials
     @State private var filings: FilingsState = .loading
     /// The stock's and the benchmark's daily closes, once fetched: the chart
     /// and the signals both read these.
     @State private var history: (stock: [DailyClose], benchmark: [DailyClose])?
     @State private var historyFailed = false
-
-    private enum TradeSide: String, CaseIterable, Identifiable {
-        case buy = "Buy"
-        case sell = "Sell"
-        var id: String { rawValue }
-    }
 
     private var quote: LiveQuote? { session.quotes.quotes[symbol.uppercased()] }
 
@@ -82,10 +74,10 @@ struct CompanyView: View {
         }
         // The benchmark too: the comparison has to end on the same moment.
         .liveQuotes([symbol, PriceHistory.benchmarkSymbol])
-        .sheet(isPresented: $isTrading) { tradeSheet }
         .task(id: session.isSignedIn) {
-            // Whether to offer a trade depends on the brokerage link, which a
-            // signed-in user may never have opened the Actions tab to load.
+            // The trade screen's hand-off to the broker depends on the
+            // brokerage link, which a signed-in user may never have opened
+            // the Actions tab to load.
             if session.isSignedIn, session.brokerageLink.status == nil { await session.brokerageLink.refresh() }
         }
         .task(id: symbol) { await keepHistoryCurrent() }
@@ -178,43 +170,6 @@ struct CompanyView: View {
         }
     }
 
-    /// Buy, or — when the broker shows a holding — choose between buying
-    /// more and selling it.
-    @ViewBuilder
-    private var tradeSheet: some View {
-        if let holding = session.brokerageLink.holding(of: symbol) {
-            VStack(spacing: 0) {
-                Picker("Side", selection: $tradeSide) {
-                    ForEach(TradeSide.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding()
-                OrderTicketView(
-                    symbol: symbol,
-                    side: tradeSide == .sell ? .sell(holding: holding, suggested: nil) : .buy(suggestedDollars: nil)
-                )
-                // A different side is a different order: start the ticket over.
-                .id(tradeSide)
-            }
-        } else {
-            OrderTicketView(symbol: symbol, side: .buy(suggestedDollars: nil))
-        }
-    }
-
-    private func decision(_ overview: CompanyOverview, _ read: TechnicalRead?) -> some View {
-        DecisionCard(
-            symbol: symbol, read: read, peers: overview.marketPosition.keyCompetitors ?? [],
-            onBuy: {
-                tradeSide = .buy
-                isTrading = true
-            },
-            onSell: {
-                tradeSide = .sell
-                isTrading = true
-            }
-        )
-    }
-
     /// What the filings show: the latest quarter, what changed in it, and
     /// every metric's run — then how the market prices it.
     @ViewBuilder
@@ -264,11 +219,9 @@ struct CompanyView: View {
             NavigationLink { SupplyChainView(symbol: overview.symbol) } label: {
                 MoreRow(title: "Supply chain", detail: "Where it sits and what could choke it", systemImage: "point.3.connected.trianglepath.dotted")
             }
-            Divider()
-            NavigationLink { OptionGoalView(symbol: overview.symbol) } label: {
-                MoreRow(title: "Options", detail: "What a call or put would make or lose", systemImage: "arrow.triangle.branch")
-            }
-            .accessibilityIdentifier("company-options")
+            // Revamp A4: the "Options" row is gone; a call or a put is chosen
+            // on the trade screen. The options builder stays in the code
+            // (saved option plans still open from Strategies).
         }
         .buttonStyle(.plain)
     }
@@ -313,10 +266,8 @@ struct CompanyView: View {
                         HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
                         TrendModelCard(closes: history.stock)
                         if let levels { LevelsCard(levels: levels, isLive: quote != nil) }
-                        EntryExitCard(symbol: symbol, closes: history.stock, benchmark: history.benchmark, levels: levels, livePrice: quote?.price) {
-                            tradeSide = .buy
-                            isTrading = true
-                        }
+                        // Revamp A4: the entry and exit test card is gone; the
+                        // trade screen, from the bottom bar, replaces it.
                     } else if historyFailed {
                         Card { Notice(text: "The price history isn't available right now, so the signals and models can't be worked out.", systemImage: "chart.line.downtrend.xyaxis") }
                     } else {
@@ -324,7 +275,8 @@ struct CompanyView: View {
                     }
                     PriceContextCard(overview: overview, read: read, trend: trend, price: price)
                 }
-                decision(overview, read)
+                // Revamp A4: the "Decide yourself / Let a rule decide" card
+                // that ended both tabs is gone.
 
                 if let disclaimer = overview.disclaimer {
                     Text(disclaimer).font(.caption2).foregroundStyle(.inkSecondary)
@@ -332,26 +284,26 @@ struct CompanyView: View {
             }
             .padding(Metrics.screenPadding)
         }
+        // Revamp A4: one button. "Test a strategy" (the template gallery)
+        // and "Trade" (the in-app order ticket) are gone from this page; the
+        // trade screen starts from the key levels. It waits for the history,
+        // which the odds and the levels are worked out from.
         .bottomBar {
-            HStack(spacing: 10) {
-                NavigationLink {
-                    TemplateGalleryView(presetTicker: overview.symbol)
-                } label: {
-                    Label("Test a strategy", systemImage: "chart.xyaxis.line")
+            NavigationLink {
+                if let history {
+                    ConsiderTradeView(
+                        symbol: symbol, closes: history.stock, benchmark: history.benchmark, levels: levels,
+                        // The history ends at the live price when there is one.
+                        priceNow: quote?.price ?? history.stock.last?.close ?? 0, isLive: quote != nil,
+                        accountValue: session.accountValue
+                    )
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("test-strategy")
-
-                if session.brokerageLink.canTrade {
-                    Button {
-                        isTrading = true
-                    } label: {
-                        Label("Trade", systemImage: "arrow.left.arrow.right")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("trade-at-broker")
-                }
+            } label: {
+                Label("Consider a trade", systemImage: "scalemass")
             }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(history?.stock.isEmpty ?? true)
+            .accessibilityIdentifier("consider-trade")
         }
     }
 }
