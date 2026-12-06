@@ -542,8 +542,13 @@ stored history does not reach returns no points and says where history starts.
 the script on the pattern of `apps/api/scripts/backfill_gspc.py`; until it has
 run, R30 applies). Decide a paid data source if he wants industry index
 levels rather than their funds. Decide the daily price refresh (issue 33),
-which the stock ranking depends on. Name each PR to merge, unless he appoints a
-merger again.
+which the stock ranking depends on.
+
+**Who merges Slice E.** On 2026-12-06 Jimmy told the planning session: "you
+can merge the Slice E PRs". It reviews and merges E1, E1b, E2, E3 and E4 as it
+did rows A to D, and tells Jimmy before merging E1b, which starts a scheduled
+write. The authority covers Slice E only. The Bitcoin rows stored by the
+planning session's mistaken read stay, at his word.
 
 **After E4: the accuracy pass.** The planning session recomputes, against
 production and independently of the builder's code: each card's number and
