@@ -65,7 +65,7 @@ struct ScreenshotImportView: View {
                     }
                 }
             }
-            .navigationTitle("Add from a screenshot")
+            .navigationTitle("From a screenshot")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

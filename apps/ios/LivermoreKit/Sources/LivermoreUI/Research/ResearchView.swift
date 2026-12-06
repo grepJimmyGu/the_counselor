@@ -65,7 +65,7 @@ struct ResearchView: View {
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visibleHeight = $0 }
             .sheet(item: $todaySheet) { $0.content }
             .screenBackground()
-            .navigationTitle("Research")
+            .navigationTitle("Today")
             .navigationDestination(for: String.self) { symbol in
                 CompanyView(symbol: symbol)
             }
@@ -76,6 +76,7 @@ struct ResearchView: View {
                     ToolbarItem(placement: .primaryAction) { EditButton() }
                 }
                 #endif
+                ToolbarItem(placement: .primaryAction) { AccountButton() }
             }
             // Always shown: by default iOS hides the field until the list is
             // pulled down, which hides the one thing this tab is for.
@@ -103,6 +104,9 @@ struct ResearchView: View {
             // and with the tab's existing quote timer at most once a minute;
             // no second timer. Sectors change once a day: once per open.
             .task { await loadToday(sectors: true) }
+            // The list changed (a star, an import, a removal, a new order):
+            // read its moves now rather than at the next refresh.
+            .onChange(of: session.watchlist.symbols) { _, _ in Task { await loadToday(sectors: false) } }
             #if DEBUG
             .onAppear {
                 if ProcessInfo.processInfo.arguments.contains("-demoImportImage") { todaySheet = .importing }

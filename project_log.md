@@ -8,6 +8,22 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp C3: two tabs, Today and Plans, and an Account button
+
+The iOS app is now two tabs: Today (the Research screen, renamed, with search,
+the company page and the trade screen) and Plans (every trade kept with Watch
+or "I placed it", badge = trades with unread reminders). Account opens as a
+sheet from a button at the top right; signed out it opens sign-in.
+Unlinked, not deleted: the template gallery and strategy builder, Strategies
+and tracked positions, the Agent tab, the Actions tab (exits, notices, mutes),
+saved option plans, and both order tickets. The brokerage screen no longer
+offers trading. Account can turn the portfolio agent off for anyone who left
+it on. Launch now reads only `/api/trades`, `/api/trades/reminders` and
+`/api/agent/profile`. A static test (`TwoTabsTests`) parses the UI sources and
+fails if any removed screen becomes reachable from the root. Backend untouched.
+
+---
+
 ## 2026-12-06 — Revamp C2: Today on the Research tab
 
 Your stocks as a fixed-height treemap sized by today's move ÷ normal day
