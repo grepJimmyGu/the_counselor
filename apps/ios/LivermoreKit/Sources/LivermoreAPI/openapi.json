@@ -22266,6 +22266,18 @@
        "title": "End",
        "type": "string"
       }
+     },
+     {
+      "description": "Rank although the section is switched off (testing, evidence).",
+      "in": "query",
+      "name": "preview",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Rank although the section is switched off (testing, evidence).",
+       "title": "Preview",
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
