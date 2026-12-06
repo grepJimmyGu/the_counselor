@@ -422,6 +422,30 @@ the route is fixed, or the stocks section is switched off from the backend
 (the sp500 entry's `members` set to none). Asked for fund short names of the
 form "Semis · SOXQ" so a truncated card name keeps its meaning.
 
+### E3, PR #424 at f93af4e: merged as 8a8bfd6; #425 merged as 35f635f (2026-12-06)
+
+#424: 399 app tests pass on my checkout; the contract check, the Postgres
+check, the iOS package tests and the simulator build are green. On my
+simulator: cards one height; Add from Your stocks has no price field.
+The builder's fixes for the largest-companies flash and the keyboard focus
+are in; I confirmed neither on a real account (none exists).
+
+#425: a failed member-quote fetch is not retried by the next request (the
+cadence is timed from the last attempt); 34 tests pass on my checkout.
+
+**Stored market values for the 522 members** (production, read-only): 11 have
+none; read between 2026-08-31 and 2026-12-06, median 2026-11-03, 357 older
+than 30 days. Nine are under $1 billion by the stored value: PARA ($2.2M),
+SBNY ($7.6M), SAVE, AIV, PINE, FMC, FRC, BMBL, JBLU. A stored screen would
+catch PARA and SBNY. It would not catch ANSS (stored $32.9B, no current
+quote, ranked at −96.95% on the stored path). Members' stored daily closes:
+149 through Dec 4, 2 through Dec 3, 328 through Dec 2, 10 through Dec 1; 516
+of 522 have any.
+
+E4 (the panel) is being built. It will not merge while the sp500 ranking is
+stale and unscreened, unless the stocks section is switched off from the
+backend.
+
 ## Stops
 
 None.

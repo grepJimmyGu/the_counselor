@@ -66,6 +66,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   "you take over backfill and merge as well, as long as you can confirm data
   quality and calculation accuracy"), dry run first; it needs him to run
   `railway login` once.
+- **Slice E, phone (2026-12-06):** E3 (#424) is merged: Today opens with
+  Market today's short index cards and their search, both sections have Add,
+  and the watchlist lives inside Prices you care about. E4, the trend panel,
+  is being built.
 - **Slice E so far (2026-12-06):** E1 (#417) and E1b (#418) are merged and
   live: `/api/today/markets`, `/api/today/markets/{id}/series`, and the daily
   job keeps the catalogue's funds and five index levels current. The planning
