@@ -10810,6 +10810,52 @@
     "title": "TrackedPosition",
     "type": "object"
    },
+   "TradeClose": {
+    "properties": {
+     "price": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Price",
+      "type": "number"
+     },
+     "reason": {
+      "enum": [
+       "target",
+       "give_up",
+       "other"
+      ],
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "TradeClose",
+    "type": "object"
+   },
+   "TradeEntered": {
+    "description": "\"I placed it\": the price it was entered at, and the size if it differs\nfrom what the screen showed.",
+    "properties": {
+     "price": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Price",
+      "type": "number"
+     },
+     "quantity": {
+      "maximum": 10000000.0,
+      "minimum": 1.0,
+      "title": "Quantity",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "price"
+    ],
+    "title": "TradeEntered",
+    "type": "object"
+   },
    "TradeEvent": {
     "description": "One row in the chronological trade-log table.",
     "properties": {
@@ -10930,6 +10976,296 @@
      "total"
     ],
     "title": "TradeLogResponse",
+    "type": "object"
+   },
+   "TradeOption": {
+    "properties": {
+     "contract_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Contract Id",
+      "type": "string"
+     },
+     "expiration": {
+      "maxLength": 10,
+      "minLength": 10,
+      "title": "Expiration",
+      "type": "string"
+     },
+     "is_estimate": {
+      "default": false,
+      "title": "Is Estimate",
+      "type": "boolean"
+     },
+     "kind": {
+      "enum": [
+       "call",
+       "put"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "premium": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Premium",
+      "type": "number"
+     },
+     "strike": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Strike",
+      "type": "number"
+     }
+    },
+    "required": [
+     "kind",
+     "strike",
+     "premium",
+     "expiration",
+     "contract_id"
+    ],
+    "title": "TradeOption",
+    "type": "object"
+   },
+   "TradePlanCreate": {
+    "properties": {
+     "entered_price": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Entered Price",
+      "type": "number"
+     },
+     "entry": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Entry",
+      "type": "number"
+     },
+     "give_up": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Give Up",
+      "type": "number"
+     },
+     "horizon": {
+      "enum": [
+       "short",
+       "long"
+      ],
+      "title": "Horizon",
+      "type": "string"
+     },
+     "instrument": {
+      "enum": [
+       "shares",
+       "call",
+       "put"
+      ],
+      "title": "Instrument",
+      "type": "string"
+     },
+     "option": {
+      "$ref": "#/components/schemas/TradeOption"
+     },
+     "price_at_save": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Price At Save",
+      "type": "number"
+     },
+     "quantity": {
+      "maximum": 10000000.0,
+      "minimum": 1.0,
+      "title": "Quantity",
+      "type": "integer"
+     },
+     "risk_percent": {
+      "maximum": 5.0,
+      "minimum": 0.1,
+      "title": "Risk Percent",
+      "type": "number"
+     },
+     "state": {
+      "default": "watching",
+      "enum": [
+       "watching",
+       "in_trade"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "target": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Target",
+      "type": "number"
+     }
+    },
+    "required": [
+     "symbol",
+     "instrument",
+     "entry",
+     "give_up",
+     "target",
+     "horizon",
+     "price_at_save"
+    ],
+    "title": "TradePlanCreate",
+    "type": "object"
+   },
+   "TradePlanUpdate": {
+    "description": "Move a price. Give-up and target while watching or in a trade; the\nentry only while watching. Omitted fields stay as they are.",
+    "properties": {
+     "entry": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Entry",
+      "type": "number"
+     },
+     "give_up": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Give Up",
+      "type": "number"
+     },
+     "target": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Target",
+      "type": "number"
+     }
+    },
+    "title": "TradePlanUpdate",
+    "type": "object"
+   },
+   "TradePlanView": {
+    "properties": {
+     "closed_at": {
+      "format": "date-time",
+      "title": "Closed At",
+      "type": "string"
+     },
+     "closed_price": {
+      "title": "Closed Price",
+      "type": "number"
+     },
+     "closed_reason": {
+      "enum": [
+       "target",
+       "give_up",
+       "other"
+      ],
+      "title": "Closed Reason",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "entered_at": {
+      "format": "date-time",
+      "title": "Entered At",
+      "type": "string"
+     },
+     "entered_price": {
+      "title": "Entered Price",
+      "type": "number"
+     },
+     "entry": {
+      "title": "Entry",
+      "type": "number"
+     },
+     "fired": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Fired",
+      "type": "object"
+     },
+     "give_up": {
+      "title": "Give Up",
+      "type": "number"
+     },
+     "horizon": {
+      "enum": [
+       "short",
+       "long"
+      ],
+      "title": "Horizon",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "instrument": {
+      "enum": [
+       "shares",
+       "call",
+       "put"
+      ],
+      "title": "Instrument",
+      "type": "string"
+     },
+     "option": {
+      "$ref": "#/components/schemas/TradeOption"
+     },
+     "price_at_save": {
+      "title": "Price At Save",
+      "type": "number"
+     },
+     "quantity": {
+      "title": "Quantity",
+      "type": "integer"
+     },
+     "risk_percent": {
+      "title": "Risk Percent",
+      "type": "number"
+     },
+     "state": {
+      "enum": [
+       "watching",
+       "in_trade",
+       "closed"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "number"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "instrument",
+     "entry",
+     "give_up",
+     "target",
+     "horizon",
+     "price_at_save",
+     "state",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "TradePlanView",
     "type": "object"
    },
    "TradingBehaviorView": {
@@ -20672,6 +21008,328 @@
     "summary": "Get Symbol",
     "tags": [
      "market-data"
+    ]
+   }
+  },
+  "/api/trades": {
+   "get": {
+    "operationId": "list_trades_api_trades_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "enum": [
+        "watching",
+        "in_trade",
+        "closed"
+       ],
+       "title": "State",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TradePlanView"
+         },
+         "title": "Response List Trades Api Trades Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Trades",
+    "tags": [
+     "trades"
+    ]
+   },
+   "post": {
+    "operationId": "create_trade_api_trades_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TradePlanCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradePlanView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Trade",
+    "tags": [
+     "trades"
+    ]
+   }
+  },
+  "/api/trades/{trade_id}": {
+   "delete": {
+    "operationId": "delete_trade_api_trades__trade_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "trade_id",
+      "required": true,
+      "schema": {
+       "title": "Trade Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Trade",
+    "tags": [
+     "trades"
+    ]
+   },
+   "get": {
+    "operationId": "get_trade_api_trades__trade_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "trade_id",
+      "required": true,
+      "schema": {
+       "title": "Trade Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradePlanView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Trade",
+    "tags": [
+     "trades"
+    ]
+   },
+   "patch": {
+    "description": "Move a price. A moved price's reminder may fire again, for the new\nprice: its entry in `fired` is cleared.",
+    "operationId": "update_trade_api_trades__trade_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "trade_id",
+      "required": true,
+      "schema": {
+       "title": "Trade Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TradePlanUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradePlanView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Trade",
+    "tags": [
+     "trades"
+    ]
+   }
+  },
+  "/api/trades/{trade_id}/close": {
+   "post": {
+    "description": "The user closes a trade and says how it ended. Closed is final.",
+    "operationId": "close_trade_api_trades__trade_id__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "trade_id",
+      "required": true,
+      "schema": {
+       "title": "Trade Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TradeClose"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradePlanView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close Trade",
+    "tags": [
+     "trades"
+    ]
+   }
+  },
+  "/api/trades/{trade_id}/entered": {
+   "post": {
+    "description": "\"I placed it\": the user entered the order at their broker.",
+    "operationId": "record_entry_api_trades__trade_id__entered_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "trade_id",
+      "required": true,
+      "schema": {
+       "title": "Trade Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TradeEntered"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradePlanView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Record Entry",
+    "tags": [
+     "trades"
     ]
    }
   },

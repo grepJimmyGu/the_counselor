@@ -1,0 +1,214 @@
+"""Stored trades (revamp B1): considered on the trade screen, kept to be
+watched or tracked.
+
+Livermore places no order. "Watch" saves a trade watching; "I placed it"
+records the entry the user made at their broker; the user closes it, with
+how it ended. The monitor (B2) reminds from these rows and never changes a
+trade's state.
+
+Signed in only, and a user sees and changes only their own trades: another
+user's id is a 404, never a 403, so ids cannot be probed.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.db.session import get_db
+from app.models.trade_plan import TradePlan
+from app.models.user import User
+from app.schemas.trade_plans import (
+    TradeClose,
+    TradeEntered,
+    TradePlanCreate,
+    TradePlanUpdate,
+    TradePlanView,
+    TradeState,
+    order_problem,
+)
+
+router = APIRouter(prefix="/api/trades", tags=["trades"])
+
+# Trades not yet closed, per user: bounds the monitor's work. Closed ones do
+# not count.
+MAX_OPEN_TRADES_PER_USER = 50
+
+
+def _view(row: TradePlan) -> TradePlanView:
+    return TradePlanView(
+        id=row.id, symbol=row.symbol, instrument=row.instrument,  # type: ignore[arg-type]
+        entry=row.entry, give_up=row.give_up, target=row.target,
+        risk_percent=row.risk_percent, quantity=row.quantity,
+        horizon=row.horizon,  # type: ignore[arg-type]
+        option=row.option, price_at_save=row.price_at_save,
+        state=row.state,  # type: ignore[arg-type]
+        entered_price=row.entered_price, entered_at=row.entered_at,
+        closed_at=row.closed_at, closed_reason=row.closed_reason,  # type: ignore[arg-type]
+        closed_price=row.closed_price,
+        fired=dict(row.fired or {}),
+        created_at=row.created_at, updated_at=row.updated_at,
+    )
+
+
+def _own(db: Session, user: User, trade_id: str) -> TradePlan:
+    row = db.execute(
+        select(TradePlan).where(TradePlan.id == trade_id, TradePlan.user_id == user.id)
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such trade.")
+    return row
+
+
+def _conflict(detail: str) -> HTTPException:
+    return HTTPException(status_code=409, detail=detail)
+
+
+@router.post("", response_model=TradePlanView, status_code=201)
+def create_trade(
+    payload: TradePlanCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradePlanView:
+    open_count = db.execute(
+        select(func.count()).select_from(TradePlan)
+        .where(TradePlan.user_id == user.id, TradePlan.state != "closed")
+    ).scalar_one()
+    if open_count >= MAX_OPEN_TRADES_PER_USER:
+        raise _conflict(
+            f"You have {MAX_OPEN_TRADES_PER_USER} trades open or watched, the most there can be. "
+            "Close one to add another."
+        )
+    now = datetime.utcnow()
+    row = TradePlan(
+        id=str(uuid.uuid4()), user_id=user.id, symbol=payload.symbol, instrument=payload.instrument,
+        entry=payload.entry, give_up=payload.give_up, target=payload.target,
+        risk_percent=payload.risk_percent, quantity=payload.quantity, horizon=payload.horizon,
+        option=payload.option.model_dump(mode="json") if payload.option else None,
+        price_at_save=payload.price_at_save, state=payload.state,
+        entered_price=payload.entered_price, entered_at=now if payload.state == "in_trade" else None,
+        fired={}, created_at=now, updated_at=now,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _view(row)
+
+
+@router.get("", response_model=List[TradePlanView])
+def list_trades(
+    state: Optional[TradeState] = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[TradePlanView]:
+    query = select(TradePlan).where(TradePlan.user_id == user.id)
+    if state is not None:
+        query = query.where(TradePlan.state == state)
+    rows = db.execute(query.order_by(TradePlan.created_at.desc(), TradePlan.id)).scalars().all()
+    return [_view(row) for row in rows]
+
+
+@router.get("/{trade_id}", response_model=TradePlanView)
+def get_trade(
+    trade_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradePlanView:
+    return _view(_own(db, user, trade_id))
+
+
+@router.patch("/{trade_id}", response_model=TradePlanView)
+def update_trade(
+    trade_id: str,
+    payload: TradePlanUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradePlanView:
+    """Move a price. A moved price's reminder may fire again, for the new
+    price: its entry in `fired` is cleared."""
+    row = _own(db, user, trade_id)
+    if row.state == "closed":
+        raise _conflict("This trade is closed; its prices can't change.")
+    if payload.entry is not None and row.state != "watching":
+        raise _conflict("The entry can't change once the trade is entered.")
+    entry = payload.entry if payload.entry is not None else row.entry
+    give_up = payload.give_up if payload.give_up is not None else row.give_up
+    target = payload.target if payload.target is not None else row.target
+    problem = order_problem(row.instrument, entry, give_up, target)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+
+    fired = dict(row.fired or {})
+    for key, new, old in (("entry", payload.entry, row.entry), ("give_up", payload.give_up, row.give_up),
+                          ("target", payload.target, row.target)):
+        if new is not None and new != old:
+            fired.pop(key, None)
+    row.entry, row.give_up, row.target = entry, give_up, target
+    # Reassigned, not changed in place, so the JSON column is always saved.
+    row.fired = fired
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _view(row)
+
+
+@router.post("/{trade_id}/entered", response_model=TradePlanView)
+def record_entry(
+    trade_id: str,
+    payload: TradeEntered,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradePlanView:
+    """"I placed it": the user entered the order at their broker."""
+    row = _own(db, user, trade_id)
+    if row.state != "watching":
+        raise _conflict("Only a watched trade can be recorded as entered.")
+    now = datetime.utcnow()
+    row.state = "in_trade"
+    row.entered_price = payload.price
+    row.entered_at = now
+    if payload.quantity is not None:
+        row.quantity = payload.quantity
+    row.updated_at = now
+    db.commit()
+    db.refresh(row)
+    return _view(row)
+
+
+@router.post("/{trade_id}/close", response_model=TradePlanView)
+def close_trade(
+    trade_id: str,
+    payload: TradeClose,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradePlanView:
+    """The user closes a trade and says how it ended. Closed is final."""
+    row = _own(db, user, trade_id)
+    if row.state == "closed":
+        raise _conflict("This trade is already closed.")
+    now = datetime.utcnow()
+    row.state = "closed"
+    row.closed_at = now
+    row.closed_reason = payload.reason
+    row.closed_price = payload.price
+    row.updated_at = now
+    db.commit()
+    db.refresh(row)
+    return _view(row)
+
+
+@router.delete("/{trade_id}", status_code=204, response_class=Response)
+def delete_trade(
+    trade_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    row = _own(db, user, trade_id)
+    db.delete(row)
+    db.commit()
+    return Response(status_code=204)
