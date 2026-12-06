@@ -35,11 +35,13 @@ with IOS:Livermore, hand off work when needed."
 
 | Rows | Session | State |
 |---|---|---|
-| A1 Price tab signals | "Revamp A1" | **Merged**, PR #400 |
-| A2 Account value (backend), then the other backend rows | Nobody yet | The "Revamp A1" session received the brief but does not act on messages. A fresh session is proposed as a card; it needs Jimmy to start it, because the reviewer may not start sessions from a turn another session began |
-| A3 the trade screen | "IOS: Livermore" | **Merged**, PR #401 |
-| A3b Trade now | "IOS: Livermore" | **Merged**, PR #402 |
-| A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | A4 has the go-ahead; told to start |
+| A1, A3, A3b, A4 (iOS) | "Revamp A1" (A1), "IOS: Livermore" (the rest) | **Merged**: #400, #401, #402, #403 |
+| A2, A2b, B1–B4, C1–C3, D1, D2 | "IOS: Livermore", backend and iOS | Told to send the A2 plan |
+
+The "Revamp A1" session is idle and does not act on messages. A separate
+backend session was proposed twice as a card and withdrawn: the reviewer may
+not start sessions from a turn another session began, and one writer for both
+sides is simpler.
 
 ## Sign-offs
 
@@ -49,6 +51,7 @@ with IOS:Livermore, hand off work when needed."
 | 2026-12-05 | PR #400, A1 | Reviewed, on plan. Diff read in full for the logic; eight files, all in the Price tab's scope. The two new signals match the hand calculation in the PR (NVDA: -11.5%, -7.6%) and the same numbers were seen in the app on an iPhone 17e simulator against production: both horizons, a signal opened to its arithmetic and chart, and a method sheet. All ten checks passed. **Merged 2026-12-05 as 3cc3c98** |
 | 2026-12-05 | PR #401, A3 the trade screen | Reviewed, on plan and on the prototype. Read: the replay changes line by line, the structure of the new arithmetic, the hand-check table (screen = independent replay = old test). Seen on an iPhone 17e (390 × 844) in sample-account mode: the way in, the whole screen with the slider, the Odds clip. R20 holds there with about 12 pt to spare once a 70 pt bottom bar is added. iOS tests (326) and the simulator build passed; the Swift scan was not waited for. **Merged 2026-12-05 as ff0af25.** Two fixes sent to A3b: the odds denominator, and an upper bound on the prefilled give-up distance |
 | 2026-12-05 | PR #402, A3b Trade now | Reviewed, on plan. The ticket is text and the clipboard only; no network call. Odds now read 3 of 73 (4%) on NVDA with "167 of 240 ran out" beside it. Seen on an iPhone 17e in sample-account mode: R20 holds with about 30 pt clear with the bar in place. iOS tests (332) and the build passed. **Merged 2026-12-05 as 9571c77.** A4 given the go-ahead with its five changes spelled out |
+| 2026-12-05 | PR #403, A4 company-page entry points | Reviewed, on plan. Every changed line read: the five entries removed or repointed, nothing else on the page touched, the screens behind them kept. After-screenshots seen: the page ends at its disclaimer with one "Consider a trade" button; NVDA opens from it at 138.81 / 124.30 / 171.22. The decision card had ended both tabs, not only Price as the plan said; removed from both. iOS tests (332) and the build passed. **Merged 2026-12-05 as 4ba382b.** Slice A's iOS rows are complete |
 
 ## Issues collected (not blocking)
 

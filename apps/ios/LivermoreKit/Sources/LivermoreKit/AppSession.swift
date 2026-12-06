@@ -205,6 +205,13 @@ public final class AppSession {
         if case .signedIn = state { true } else { false }
     }
 
+    /// The linked brokerage account's value, which sizes a trade. Nil until
+    /// the backend returns one (revamp row A2); the sample account has a
+    /// made-up value so the sizing can be seen in `-demo`.
+    public var accountValue: Double? {
+        isDemo ? DemoData.sampleAccountValue : nil
+    }
+
     public func signIn(email: String, password: String) async throws(SignInError) {
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let output: Operations.PasswordLoginApiAuthPasswordLoginPost.Output

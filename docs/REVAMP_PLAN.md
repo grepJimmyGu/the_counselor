@@ -361,6 +361,7 @@ can test.
 |---|---|---|---|
 | A1 | iOS | Price tab: horizon switch, the two new signals, weighted cards, arithmetic and chart on tap, method cards | R9, R10 pass against production prices; the two new signals match a hand calculation for one symbol |
 | A2 | backend | Account value for a linked brokerage account, absent rather than zero without one | A linked account returns a current value; an unlinked user gets none; the trading switch is untouched |
+| A2b | iOS | Wire the account value into the app, so a signed-in user with a linked broker gets the risk slider and sizes | A linked sample response sizes the trade; an unlinked user still sees the per-share payoff |
 | A3 | iOS | The trade screen: payoff card, Shares / Call / Put, typed inputs, risk slider, four reference cards with clips, history bar to 3 years | R11–R20 pass; odds and duration for one symbol match the existing entry and exit test run by hand on the same prices |
 | A3b | iOS | "Trade now" in the trade screen's bottom bar: the order to enter at the broker, with the broker hand-off the app already has. No recording, no backend | R21 passes; a network trace shows no order request; R20 still holds |
 | A4 | iOS | Company page entry points (§3.3); the entry and exit test folds into the trade screen; A3's temporary way in is removed | A screenshot comparison shows no other change to the company page |
@@ -394,11 +395,17 @@ data source is chosen (`docs/PROJECT_BACKLOG.md` §4).
 
 **Order: A → B → C → D.** A has started.
 
-**Who builds:** one iOS building session carries every iOS row in order, one
-PR at a time (A1, A3, A3b, A4, B4, C2, C3, D2). Backend rows (A2, B1–B3, C1, D1) go
-to a backend session and land before the iOS row that needs them. The planning
-session owns this file, answers questions, and checks results; it does not
-implement.
+**Who builds:** the "IOS: Livermore" session carries every row, backend and
+iOS, one PR at a time and in this order: A2, A2b, B1, B2, B3, B4, C1, C2, C3,
+D1, D2. (A1, A3, A3b and A4 are merged.) The first plan gave backend rows to a
+separate session; none was available, and one writer for both sides removes
+the hand-off. For each backend row the builder sends its plan to the planning
+session first. The planning session owns this file, gives the go-ahead,
+reviews and merges; it does not implement.
+
+**Production.** Backend merges deploy. A2 is read-only. B1 adds a table and B2
+adds a scheduled job that writes notices and sends email: the planning session
+reviews those and tells Jimmy before merging them. The job ships switched off.
 
 ---
 

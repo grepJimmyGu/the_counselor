@@ -17,7 +17,7 @@ What the app does, and how far each part has been checked.
 | Act on a strategy | Buy at your broker from a strategy or company page; tell Livermore about a position you hold so its exits are watched | Sample data only |
 | Actions | Exits a strategy signalled, each resolved by selling at the broker, recording a sale made elsewhere, or keeping the position; updates from strategies and screens, one row per source, most important first: read, mute (notices and emails), see a source's history, open the strategy | Sample data only |
 | Brokerage | Link Robinhood, Schwab or another SnapTrade broker; accounts and holdings; order ticket (fill in → broker's numbers → confirm → receipt) | Sample data only |
-| Options | From a company page: pick what you want from the stock (up, down, income on shares held, protection for them); the app fills in a real call or put and shows cost, the most you can lose and make, the breakeven and a payoff chart; change expiry, strike and size; save the plan; get the order written out for your own broker, with the steps to enter it; open Schwab's or Robinhood's app from the ticket; ask the linked account whether the order is in | Sample data only; the backend against the real provider |
+| Options | Until A4, from a company page (the row is gone; a call or put is now chosen on the trade screen): pick what you want from the stock (up, down, income on shares held, protection for them); the app fills in a real call or put and shows cost, the most you can lose and make, the breakeven and a payoff chart; change expiry, strike and size; save the plan; get the order written out for your own broker, with the steps to enter it; open Schwab's or Robinhood's app from the ticket; ask the linked account whether the order is in | Sample data only; the backend against the real provider |
 | Account | Sign in with a password, Face ID or Google; create an account under the password rules; reset a forgotten password by emailed code; change the password; sign out | Sign-up, the breach refusal, show/hide and Face ID on the simulator against a local backend. Google, the iPhone's suggested password and automatic saving are not yet seen working: see "Signing in" |
 
 **"Sample data only" means the screens and the full flow run, but against
@@ -108,9 +108,14 @@ UserDefaults). They are not the website's community watchlist.
 
 ## The company page: what changed, and where the price stands
 
-Two tabs, both ending in the same card — *Decide yourself* (Buy / Sell
-through the linked broker) or *Let a rule decide* (strategies matched to the
-setup, each opening ready to backtest on this stock).
+Two tabs, Financials and Price, with one button in the bottom bar:
+**Consider a trade**, which opens the trade screen on the key levels (revamp
+PR A4, 2026-12-06). Until A4 the bar had "Test a strategy" and "Trade", both
+tabs ended in a *Decide yourself / Let a rule decide* card, "More on" had an
+Options row, and the Price tab had the entry and exit test; all of those
+ways in are gone from this page. The screens behind them stay in the app:
+the template gallery and the order ticket are reached from other tabs, and
+saved option plans open from Strategies.
 
 The page has three rules, set by Jimmy on 2026-11-17:
 
@@ -153,16 +158,138 @@ All computed on the device from the daily history the chart uses.
 
 | Card | Shows | Code |
 |---|---|---|
-| The setup, Signals | Six direction signals with a tally, and the 14-day RSI reading | `TechnicalRead` |
+| The setup | Six direction signals as a tally and a sentence | `TechnicalRead` |
+| Signals | A Short-term / Long-term switch. The three signals weighed most for the horizon are large cards (value, lean, a marker on a scale) under a count ("2 of 3 lean down"); the other three are a compact list. Tapping any signal opens its arithmetic with the real numbers, a chart with its reference drawn, and "Method and source" | `SignalHorizon`, `SignalChart`, `MethodNote` |
 | Trend model | A log-linear fit over 3, 6 or 12 months: annual rate, R², how many standard deviations today's price sits from the line, and a ±2σ band. It measures the window; it does not project past it | `TrendModel` |
-| Key levels | 50- and 200-day averages, 20-day and 52-week highs and lows, the last turning points, each with its distance from the live price; a typical day's range (14-day ATR) | `PriceLevels` |
-| Test an entry and exit | Set an entry, a stop and a target. The plan is tried on every trading day of the past five years: how often the target was reached, the stop was hit, or neither within the horizon; the average result; and the same again for days on the same side of the 200-day average as today | `BracketTest` |
+| Key levels | What levels are for, then the 50- and 200-day averages, 20-day and 52-week highs and lows and the last turning points, each with its distance from the live price and the use it commonly has; a typical day's range (14-day ATR); "Method and source" behind the ⓘ | `PriceLevels`, `PriceLevel.use` |
+| ~~Test an entry and exit~~ | Removed from the page in A4: the trade screen ("Consider a trade") tries the user's prices on past days instead. `EntryExitCard` is kept, unused, until C3 | `BracketTest` |
+
+#### Signals by horizon (revamp PR A1, 2026-12-05)
+
+| Horizon | Weighed most | Background |
+|---|---|---|
+| Short-term | Price against the 20-day average · five-day move · RSI | Price against the 50-day average · three-month momentum · 52-week range |
+| Long-term | Price against the 200-day average · 50-day against 200-day · against the market | Three-month momentum · price against the 50-day average · 52-week range |
+
+- **The 20-day average and the five-day move are new.** They lean past 1% and
+  2%. RSI counts as a lean only above 70 (up) or below 30 (down). These lines,
+  like the 5%, 3-point and 70%/30% ones that were already there, are
+  Livermore's own choice, and each method card says so.
+- **"The setup" is unchanged.** Its tally and "Uptrend / Downtrend" still come
+  from the same six signals, so the strategy suggestions under it are what
+  they were. The three short-term signals are not in that tally. The tab
+  therefore shows two counts: of 6 in The setup, of 3 in Signals.
+- **"Against the market" is three months** (63 sessions against SPY), as
+  before. The revamp prototype's card said one year; the card in the app
+  describes what the code does.
+- **Sources.** RSI and true range cite J. Welles Wilder Jr., *New Concepts in
+  Technical Trading Systems* (Trend Research, 1978), checked on 2026-12-05.
+  Moving averages, rate of change, the 52-week range and relative strength
+  are standard definitions and the cards say there is no single source. The
+  use beside each key level is trading convention, and its card says it was
+  not measured on this stock.
+- **The horizon is remembered** (`price-horizon` in UserDefaults) so the trade
+  screen (PR A3) can read the same choice.
+
+Checked against production on 2026-12-05 (a Saturday), in `-demo` on the
+iPhone 17 simulator, NVDA: the 20-day average (−11.5%) and the five-day move
+(−7.6%) match a hand calculation from `/api/data/daily/NVDA`; switching
+horizon changes the three large cards; a weighted and a background signal
+each open to arithmetic and a chart; the method sheet and the key-levels
+uses show.
+
+Not checked: a session under way (the market was closed, so every read ended
+on Friday's close, not the price now); a stock with under 200 days of
+history in the app (covered by tests only); dark mode; other screen sizes;
+VoiceOver.
 
 The defaults for the test come from the stock: the stop is two typical days'
 range away and the target twice the stop. A day that touched both levels
 counts as stopped, and each day starts its own trial, so trials overlap —
 the card says so. From the result, "Backtest a strategy with this stop and
 target" opens the trend-following template with that exit plan filled in.
+
+#### Consider a trade (revamp PR A3, 2026-12-06)
+
+One screen, `ConsiderTradeView`, reached for now from "Consider this as a
+trade" under the entry and exit test, which carries its three prices over.
+PR A4 moves the way in to the bottom bar and folds that card into this screen.
+
+| Part | Shows | Code |
+|---|---|---|
+| Payoff | The loss at the give-up price and the gain at the target, at the user's size, with the ratio, the odds against break-even, and a tag: ahead of, about, or behind break-even (3 points either way) | `TradePayoff`, `TradeReading` |
+| Shares / Call / Put | A call or put is priced on the strike nearest the price, at the options builder's default expiry, from the estimated chain. Contracts come from the same risk budget; when one costs more, the screen says so. Signed out: "Sign in to price an option" | `TradeOption` |
+| Three prices | Typed, or moved by half a percent of the price. They start from the key levels: entry at the price now, give-up at the nearest level one to three typical days' ranges away on the losing side (two ranges when none is in that band), target at the nearest level twice as far on the winning side (exactly twice when none). Prices in the wrong order blank the payoff and say what to fix | `TradeIdea` |
+| Risk | A slider from 0.1% to 5% of the account, with the dollars. With no broker linked there is no slider: one line says to link one, and the payoff is per share (per contract for an option) | `TradeIdea.budget` |
+| Timing, Odds, Duration, Wind | Each opens to a clip: the prices on a ladder of key levels; the most recent winning try drawn on a chart and the last 30 finished tries as dots, with every count and its dates; a histogram of days to settle; the three weighted signals for the Price tab's horizon, each with or against the trade. Every clip ends with its working and "Method and source" | `TradeOdds`, `TradeTiming`, `TradeWind`, `MethodNote` |
+| History | 1M to 3Y: the days the odds and duration are drawn from | `TradeHistory` |
+
+- **The odds come from `BracketTest`**, extended rather than copied: an
+  entry above the price fills when a day's high reaches it (at the entry
+  price; a day that opens past it would fill worse), the put side is the
+  mirror image, and every try is listed. Existing results are unchanged.
+- **Tries too recent to have finished are counted apart** ("N still open"),
+  so 1M and 3M still have odds. The ones left in finished quickly, and the
+  odds card says so.
+- **The odds are the target's share of the tries that reached one price or
+  the other** (A3b): break-even is about those tries, so the odds are too.
+  The tries that ran out of time are shown beside them ("167 of 240 ran
+  out"), not inside them. A3 first counted them in, which read NVDA as 1%
+  against 33% when the comparable figure was 3 of 73, 4%.
+- **Duration is the median over tries that reached either price**; tries
+  that ran out of the 60 days are not in it. The 60 days, the 3-point line
+  and the starting rule are Livermore's own choices, and each card says so.
+- **Sizing waits for the backend** (revamp PR A2). `AppSession.accountValue`
+  is nil until then, except the sample account's made-up $40,000 in `-demo`.
+- **Sources.** Break-even and risk per trade cite Van K. Tharp, *Trade Your
+  Way to Financial Freedom* (McGraw-Hill, 1998; second edition 2006), checked
+  2026-12-06. Odds, duration, timing and wind are Livermore's own
+  calculation, and their cards say so.
+
+Checked on 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA at the
+Friday 2026-12-04 close ($138.81), against production daily prices: the
+screen's 1Y counts (252 days tried; 3 reached the target, 70 the give-up
+price, 167 ran out of time, 12 still open; median 28 days) match an
+independent Python replay and the existing entry and exit test's two blocks
+added together, for shares and for the call's prices. Call pricing and the
+over-budget line show on the sample NVDA chain.
+
+Not checked: a session under way; a signed-out session; dark mode;
+VoiceOver; larger text sizes (the screen scrolls there).
+
+#### The way in (revamp PR A4, 2026-12-06)
+
+The company page's bottom bar has one button, "Consider a trade", which
+opens the trade screen with the prices from `TradeIdea.starting`. It is off
+until the price history has loaded. What a current user can no longer do from
+the company page: open the strategy template gallery ("Test a strategy" and
+"Let a rule decide"), open the in-app order ticket ("Trade", "Buy", "Sell",
+"Buy at your broker"), open the options builder ("Options"), run the entry
+and exit test, or send its stop and target to a strategy backtest.
+
+Checked 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA: both tabs
+scrolled top to bottom before and after; the only differences are those
+five. NVDA opens from the new button at $138.81 / $124.30 / $171.22.
+
+#### Trade now (revamp PR A3b, 2026-12-06)
+
+"Trade now" in the trade screen's bottom bar opens "Take it to your broker"
+(`TradeNowView`, `TradeTicket`): the order to enter, dated, with Copy and,
+for a linked Schwab or Robinhood account, "Copy and open <broker>" (the
+hand-off the options ticket already uses). Livermore sends no order request.
+The button is off while the trade cannot be entered: prices in the wrong
+order, an option not yet priced, or no contract within the budget.
+
+The order type follows the entry: at the price now, "Limit, about"; below
+it, a limit that waits; above it, a buy stop order, with a line saying why
+(a limit above the price would fill at once). A call or put shows the
+contracts, the premium as a limit, the most it can lose, and the stock
+prices that end it. "I placed it" and Watch are B4.
+
+Checked 2026-12-06 in `-demo` on the iPhone 17 simulator, NVDA: the bar
+leaves the history bar 44 pt clear; the ticket reads 15 NVDA, limit about
+$138.81, stop $113.13, target $190.17, $385 at risk. The sample broker is
+not Schwab or Robinhood, so only Copy shows there.
 
 The cash-flow stress test (`CashFlowModel`, `RevenueShock`, `ValuationView`)
 is unchanged: five years of free cash flow at one growth rate, a terminal
@@ -320,7 +447,7 @@ apps/ios/
       Options/                      option chains, the payoff engine, plans, tickets
       Demo/                         the sample account (debug builds only)
     Sources/LivermoreUI/          SwiftUI screens, same folders
-    Tests/LivermoreKitTests/      235 tests; `swift test` runs them in a second
+    Tests/LivermoreKitTests/      302 tests; `swift test` runs them in a second
   scripts/refresh_openapi.py      refreshes openapi.json from the backend
   scripts/gen_scoring_golden.mjs  regenerates the scoring parity fixture
   scripts/gen_templates.mjs       regenerates the strategy templates

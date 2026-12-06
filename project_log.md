@@ -8,6 +8,68 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp A4: the company page leads to the trade screen
+
+The company page's five entry points from plan §3.3: the bottom bar's
+"Test a strategy" becomes "Consider a trade" (the trade screen on the key
+levels); "Trade" is gone; the "Options" row under "More on" is gone; the
+entry and exit test card is gone with its three buttons and A3's temporary
+link; the "Decide yourself / Let a rule decide" card is gone. That card
+ended both tabs, not only Price, so both lose it. Everything else on the
+page is unchanged, shown by before and after screenshots of both tabs.
+The screens behind the removed entries stay (other tabs still reach them;
+saved option plans open from Strategies). The backlog row on where the
+options entry point sits is closed: it is the trade screen now.
+
+---
+
+## 2026-12-06 — Revamp A3b: Trade now, and two fixes from review
+
+"Trade now" in the trade screen's bottom bar: the order written out for the
+user's broker (`TradeTicket`, `TradeNowView`), with Copy and the existing
+Schwab / Robinhood hand-off. No order request is sent; recording and Watch
+are B4.
+
+Two fixes the reviewer found by using A3 on NVDA:
+
+- **Odds.** Symptom: "Target first on 1% of past tries; needs 33%". Cause:
+  the odds divided by every finished try, 167 of 240 of which ran out of
+  time, while break-even is about tries that end at a price. Fix: odds =
+  target ÷ (target + give-up), 3 of 73 = 4%; "167 of 240 ran out" shown
+  beside it. Tests changed openly.
+- **Starting give-up price** now comes only from a key level one to three
+  typical days' ranges away (two ranges otherwise). Note: the 18.5% NVDA
+  give-up the reviewer saw came from the entry and exit card's own default,
+  carried over by the temporary way in; A4 removes that path.
+
+---
+
+## 2026-12-06 — Revamp A3: "Consider a trade", one screen
+
+The trade screen of the revamp plan (`docs/REVAMP_PLAN.md` §3.4, R11–R20),
+built by the iOS session after A1. Payoff at the user's size on top; Shares,
+Call or Put; three typed prices that start from the key levels; a risk
+slider; Timing, Odds, Duration and Wind cards that open to their working and
+a method card; history from 1 month to 3 years. Reached for now from the
+entry and exit test ("Consider this as a trade"); A4 moves it to the bottom
+bar. No bottom bar yet: A3b adds "Trade now", B4 adds "Watch".
+
+**Odds and duration** come from the existing `BracketTest`, extended: an
+entry above the price, the put side, and a list of every try. Its existing
+results are unchanged (the old tests pass as they were). Tries too recent to
+finish are counted apart, so a 1-month range still has odds.
+
+**Checked** against production daily prices for NVDA at the 2026-12-04
+close: the screen's counts match an independent Python replay and the old
+entry and exit test's two blocks added together. Sizing uses a sample
+$40,000 in `-demo` only; real accounts wait for A2 (backend).
+
+**Livermore's own choices, stated on the cards:** the 60-day time limit, the
+3-point "about break-even" band, and the rule the prices start from. Jimmy
+may overrule the entry starting at the price now (the prototype put it at a
+level above); it is one function.
+
+---
 ## 2026-12-05 — The revamp plan is rewritten around one trade screen (docs only)
 
 Planning session. No application code changed.

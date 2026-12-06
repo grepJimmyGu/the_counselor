@@ -85,8 +85,18 @@ struct LevelsCard: View {
     /// the last close.
     var isLive = true
 
+    @State private var showsMethod = false
+
     var body: some View {
         Card("Key levels") {
+            Button { showsMethod = true } label: {
+                Image(systemName: "info.circle").font(.body.weight(.semibold))
+                    .frame(minWidth: 36, minHeight: 28, alignment: .trailing)
+            }
+            .accessibilityLabel("Method and source")
+            .accessibilityIdentifier("levels-method")
+        } content: {
+            Text(MethodNote.levels.meaning).font(.footnote).foregroundStyle(.inkSecondary)
             let above = levels.levels.filter(\.isAbove)
             let below = levels.levels.filter { !$0.isAbove }
             ForEach(above) { LevelRow(level: $0) }
@@ -103,6 +113,7 @@ struct LevelsCard: View {
             Text("Averages, the highs and lows of the last 20 days and 52 weeks, and the most recent turning points, each with its distance from the price. A turning point is a high or low not passed for five days either side.")
                 .font(.caption2).foregroundStyle(.inkSecondary)
         }
+        .sheet(isPresented: $showsMethod) { MethodSheet(note: .levels) }
     }
 }
 
@@ -110,14 +121,21 @@ private struct LevelRow: View {
     let level: PriceLevel
 
     var body: some View {
-        HStack {
-            Text(level.name).font(.subheadline).foregroundStyle(.inkSecondary)
-            Spacer(minLength: 8)
-            Text(Fmt.price(level.price)).font(.subheadline.monospacedDigit())
-            Text(Fmt.percent(level.distance, signed: true))
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.inkSecondary)
-                .frame(width: 62, alignment: .trailing)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(level.name).font(.subheadline).foregroundStyle(.inkSecondary)
+                Spacer(minLength: 8)
+                Text(Fmt.price(level.price)).font(.subheadline.monospacedDigit())
+                Text(Fmt.percent(level.distance, signed: true))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.inkSecondary)
+                    .frame(width: 62, alignment: .trailing)
+            }
+            // What the level is commonly used for, by convention.
+            if !level.use.isEmpty {
+                Text(level.use).font(.caption2).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 10)
         .accessibilityElement(children: .combine)
@@ -128,6 +146,9 @@ private struct LevelRow: View {
 
 /// Set an entry, a stop and a target, and see how often each was reached
 /// when the same plan was tried on every day of a chosen period.
+///
+/// Not shown since revamp A4: the trade screen (`ConsiderTradeView`) replaced
+/// it on the Price tab. Kept until the revamp's lean-down (C3) decides.
 struct EntryExitCard: View {
     @Environment(AppSession.self) private var session
     let symbol: String
