@@ -53,13 +53,17 @@ def test_the_refresh_is_scheduled_for_every_trading_day():
     scheduler.start.assert_called_once()
 
 
-def test_the_job_refreshes_the_etfs_and_then_the_index():
+def test_the_job_refreshes_the_etfs_then_the_index_then_the_other_index_levels():
+    # Revamp E1b added the other index levels, after ^GSPC: its stored dates
+    # are the calendar they are written against.
     order: list[str] = []
     etfs = AsyncMock(side_effect=lambda: order.append("etfs"))
     gspc = AsyncMock(side_effect=lambda: order.append("gspc"))
-    with patch.object(m, "_warmup_market_etfs", etfs), patch.object(m, "_warmup_gspc", gspc):
+    levels = AsyncMock(side_effect=lambda: order.append("index_levels"))
+    with patch.object(m, "_warmup_market_etfs", etfs), patch.object(m, "_warmup_gspc", gspc), \
+            patch.object(m, "_warmup_index_levels", levels):
         m.refresh_market_data_job()
-    assert order == ["etfs", "gspc"]
+    assert order == ["etfs", "gspc", "index_levels"]
 
 
 def test_a_failing_refresh_does_not_raise_into_the_scheduler():

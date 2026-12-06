@@ -27,6 +27,7 @@ primitives per event loop (trap 22).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -239,6 +240,12 @@ class IntradayChartService:
         now = self._now()
         today = now.astimezone(ET).date()
         start = today - timedelta(days=spec.lookback_days)
+        # The official closes are asked for alongside the bars, not after
+        # them: on a cold cache the two provider calls in a row took 1.7 to
+        # 2.3 s in production (2026-12-06, R38's 2 s limit). The closes never
+        # raise and are cached, so a request that fails on the bars leaves
+        # nothing behind but a warm cache.
+        closes_task = asyncio.ensure_future(self._official_closes(symbol, today))
         try:
             raw = await self._client.fetch_intraday_bars(
                 symbol, interval=spec.interval, outputsize="full",
@@ -251,7 +258,7 @@ class IntradayChartService:
                 _log.warning("intraday chart: FMP bars failed for %s %s: %s", symbol, range_key, exc)
                 raise IntradayUnavailable(symbol) from exc
             raw = await self._five_minute_fallback(symbol, range_key, today, exc)
-        closes = await self._official_closes(symbol, today)
+        closes = await closes_task
         return build_chart(symbol, range_key, raw, closes, today, now=now)
 
     async def _five_minute_fallback(
