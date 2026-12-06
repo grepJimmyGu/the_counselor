@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E2: Market today's top 3 and bottom 3 (backend)
+
+`GET /api/today/markets/{id}/movers?start=&end=` ranks an entry's members
+between two points on one basis (price as traded, adjusted for splits, from
+`close` and `split_coefficient`). Only the S&P 500 entry has members, on
+Livermore's large-company list, named as such; the provider's index member
+lists are not on our plan (402). With `end` omitted the end is each member's
+live quote, so the stocks agree with a chart that ends on the latest price;
+a quote from an older session counts as no current price (the list holds
+tickers that no longer trade). With no `start` either, 1D is each quote's own
+change. A past `end` ranks stored closes through the latest day 90% of
+members have; too stale or too few ranked shows no stocks, with the reason.
+Four grouped queries whatever the member count; the quote lookup waits at
+most 2 s, then ranks stored closes and says so. Writes nothing.
 ## 2026-12-06 — Revamp E1b: Market today's series kept current; two speed fixes
 
 The daily market-data job (17:40 New York, weekdays) now also refreshes

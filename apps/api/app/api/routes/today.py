@@ -470,3 +470,132 @@ async def market_series(
     )
     body = await _series_cache.get(key, load)
     return Response(content=body, media_type="application/json")
+
+
+# ── Market today: top and bottom movers (revamp E2) ──────────────────────────
+
+from app.core.concurrency import TTLCache as _MoversCache  # noqa: E402
+from app.services import today_movers_service as movers_svc  # noqa: E402
+from app.services.today_service import list_members  # noqa: E402
+
+# The live end asks the shared quote cache for every member (six provider
+# calls when cold). It never holds the answer up: past this the ranking falls
+# back to stored closes and says so; the shielded fetch carries on and fills
+# the cache for the next request.
+MOVERS_QUOTE_WAIT_SECONDS = 2.0
+MOVERS_STORED_TTL = 300.0
+_movers_cache = _MoversCache(ttl=MOVERS_STORED_TTL, max_entries=256)
+
+
+class MoverView(BaseModel):
+    symbol: str
+    name: Optional[str] = None
+    # On today's share basis: a close before a split is divided by it.
+    start_close: float
+    # A stored close, or the live quote when `end_is_live`.
+    end_close: float
+    change_pct: float
+
+
+class NotRankedView(BaseModel):
+    no_start_close: int = 0
+    no_end_close: int = 0
+    # The quote is missing or from an older session (a ticker that no longer trades).
+    no_current_price: int = 0
+
+
+class MoversView(BaseModel):
+    id: str
+    # The member list, or None for an entry without one (`reason` says why).
+    members: Optional[str] = None
+    members_label: Optional[str] = None
+    members_source: Optional[str] = None
+    members_as_of: Optional[date] = None
+    member_count: int = 0
+    ranked: int = 0
+    # The session the change is measured from; None for 1D (the provider's previous close).
+    start: Optional[date] = None
+    end_requested: Optional[date] = None
+    # The session ranked through: a stored date, or the quotes' session.
+    end_used: Optional[date] = None
+    end_is_live: bool = False
+    quotes_as_of: Optional[datetime] = None
+    basis_text: str = movers_svc.BASIS_TEXT
+    top: List[MoverView] = []
+    bottom: List[MoverView] = []
+    not_ranked: NotRankedView = NotRankedView()
+    warnings: List[str] = []
+    reason: Optional[str] = None
+
+
+def _stored_movers(db: Session, members: List[str], start: Optional[date], end: date) -> movers_svc.Ranking:
+    """Stored closes: four grouped queries, whatever the member count."""
+    used = movers_svc.end_used(db, members, end)
+    lag = markets_svc.market_days(db).count(used, end) if used else 0
+    first = start or (movers_svc.previous_session(db, members, used) if used else None)
+    wanted = [d for d in (first, used) if d is not None]
+    closes = movers_svc.closes_on(db, members, wanted) if wanted else {}
+    splits = movers_svc.splits_after(db, members, first, used) if first and used else {}
+    return movers_svc.stored_ranking(members, first, end, closes, splits, used, lag)
+
+
+def _movers_view(entry, r: movers_svc.Ranking, named: dict) -> MoversView:
+    view = lambda m: MoverView(symbol=m.symbol, name=named.get(m.symbol), start_close=round(m.start_close, 6),  # noqa: E731
+                               end_close=m.end_close, change_pct=m.change_pct)
+    return MoversView(
+        id=entry.id, members=entry.members, members_label=movers_svc.LIST_LABEL,
+        members_source=movers_svc.LIST_SOURCE, members_as_of=movers_svc.LIST_AS_OF,
+        member_count=r.member_count, ranked=r.ranked, start=r.start, end_requested=r.end_requested,
+        end_used=r.end_used, end_is_live=r.end_is_live, quotes_as_of=r.quotes_as_of,
+        top=[view(m) for m in r.top], bottom=[view(m) for m in r.bottom],
+        not_ranked=NotRankedView(**r.not_ranked.__dict__), warnings=r.warnings, reason=r.reason,
+    )
+
+
+@router.get("/markets/{entry_id}/movers", response_model=MoversView)
+async def market_movers(
+    entry_id: str,
+    start: Optional[date] = Query(None, description="The session the range is measured from. "
+                                                    "Omitted with `end` omitted: 1D, from each quote's previous close."),
+    end: Optional[date] = Query(None, description="A past session to rank through. Omitted: the latest price."),
+    db: Session = Depends(get_db),
+) -> MoversView:
+    """The entry's top 3 and bottom 3 members between two points, on one
+    basis, with how many of how many were ranked (R31). Reads stored rows
+    and the shared quote cache; writes nothing."""
+    entry = catalogue.BY_ID.get(entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Not in the Market today catalogue.")
+    if entry.members != catalogue.LARGE_COMPANY_LIST:
+        return MoversView(id=entry.id, reason=entry.members_note or "Livermore has no member list for this.")
+    if end is not None and start is None:
+        raise HTTPException(status_code=422, detail="A past `end` needs a `start`.")
+    if start is not None and end is not None and start >= end:
+        raise HTTPException(status_code=422, detail="`start` must be before `end`.")
+    members = list_members()
+
+    if end is not None:
+        key = ("stored", entry.id, start, end)
+        ranking = _movers_cache.peek(key)
+        if ranking is None:
+            ranking = _stored_movers(db, members, start, end)
+            _movers_cache.put(key, ranking)
+    else:
+        key = ("live_inputs", start)
+        inputs = _movers_cache.peek(key)
+        if inputs is None:
+            inputs = (movers_svc.closes_on(db, members, [start]), movers_svc.splits_after(db, members, start, None)) \
+                if start else ({}, {})
+            _movers_cache.put(key, inputs)
+        db.close()  # trap 13: no connection held while the quotes come
+        try:
+            quotes = await asyncio.wait_for(asyncio.shield(_quotes().get_quotes(members)), MOVERS_QUOTE_WAIT_SECONDS)
+            ranking = movers_svc.live_ranking(members, start, quotes, *inputs)
+        except Exception as exc:
+            latest = last_completed_session(_now())
+            ranking = _stored_movers(db, members, start, latest)
+            why = "didn't arrive in time" if isinstance(exc, asyncio.TimeoutError) else "couldn't be fetched"
+            ranking.warnings.insert(0, f"Latest prices {why}; ranked on stored closes instead.")
+    named = movers_svc.names(db, [m.symbol for m in ranking.top + ranking.bottom])
+    db.close()
+    return _movers_view(entry, ranking, named)
