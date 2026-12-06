@@ -295,7 +295,7 @@ struct CompanyView: View {
                         symbol: symbol, closes: history.stock, benchmark: history.benchmark, levels: levels,
                         // The history ends at the live price when there is one.
                         priceNow: quote?.price ?? history.stock.last?.close ?? 0, isLive: quote != nil,
-                        accountValue: session.accountValue
+                        sizing: session.tradeSizing
                     )
                 }
             } label: {

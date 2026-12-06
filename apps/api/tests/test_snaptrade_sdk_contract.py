@@ -191,3 +191,25 @@ def test_the_connection_type_we_send_is_one_the_sdk_defines() -> None:
 
     values = SnapTradeLoginUserRequestBody.MetaOapg.properties.connectionType.MetaOapg.enum_value_to_name
     assert "trade" in values, f"The SDK's connection types are {sorted(values)}."
+
+
+def test_the_account_fields_the_value_is_read_from_are_the_sdks() -> None:
+    """Revamp A2 reads `balance.total.{amount, currency}` and
+    `sync_status.holdings.last_successful_sync` off each account record.
+
+    A mock would agree with any field name, and a wrong one would make every
+    account's value None: no total, no sizing, no error. So the names are
+    pinned against the SDK's own models.
+    """
+    try:
+        from snaptrade_client.model.account_balance import AccountBalance
+        from snaptrade_client.type.account import RequiredAccount, OptionalAccount
+        from snaptrade_client.type.holdings_status import OptionalHoldingsStatus
+    except ImportError:  # pragma: no cover - SDK layout changed
+        pytest.skip("SDK account modules moved; update this test's imports")
+
+    total = AccountBalance.MetaOapg.properties.total.MetaOapg.properties
+    assert {"amount", "currency"} <= set(total.__annotations__)
+    account_fields = set(RequiredAccount.__annotations__) | set(OptionalAccount.__annotations__)
+    assert {"balance", "sync_status", "is_paper", "status", "account_category"} <= account_fields
+    assert "last_successful_sync" in OptionalHoldingsStatus.__annotations__

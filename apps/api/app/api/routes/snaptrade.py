@@ -16,6 +16,7 @@ inside `snaptrade_service` for the duration of a call.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -716,6 +717,81 @@ def snaptrade_accounts(
             institution_name=inst,
         ))
     return out
+
+
+class AccountValueItem(BaseModel):
+    account_id: str
+    name: Optional[str] = None
+    institution_name: Optional[str] = None
+    # As the provider masks it.
+    number: Optional[str] = None
+    # The account's whole market value (cash and positions), as the broker
+    # reports it. None when the broker gave none — never 0.
+    value: Optional[float] = None
+    currency: Optional[str] = None
+    # When the broker last synced the holdings behind `value`.
+    as_of: Optional[str] = None
+    counted: bool
+    not_counted_because: Optional[str] = None
+
+
+class AccountValueView(BaseModel):
+    """What a trade is sized against (revamp A2).
+
+    `linked` is false for every case with nothing to size against, and
+    `reason` says which; the app treats them all alike. `total` is null,
+    never 0, when there is no honest single number, and `note` says why.
+    """
+    linked: bool
+    reason: Optional[str] = None   # not_configured | not_registered | no_accounts
+    accounts: List[AccountValueItem] = []
+    total: Optional[float] = None
+    currency: Optional[str] = None
+    # The stalest date among the accounts in `total`; null when any lacks one.
+    as_of: Optional[str] = None
+    # When Livermore read it.
+    read_at: str
+    note: Optional[str] = None
+
+
+@router.get("/account-value", response_model=AccountValueView)
+def snaptrade_account_value(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AccountValueView:
+    """The linked accounts' values and their total, for sizing a trade.
+
+    Read-only: one provider call, nothing written. Not set up, not
+    registered and no accounts are all a 200 with `linked: false`, as
+    `/status` reports an unconfigured feature, so the app hides sizing
+    rather than handling an error.
+    """
+    read_at = datetime.now(timezone.utc).isoformat()
+    try:
+        values = st.account_values(db, current_user.id)
+    except st.SnapTradeNotConfigured:
+        return AccountValueView(linked=False, reason="not_configured", read_at=read_at)
+    except Exception as exc:  # noqa: BLE001
+        # Counts and reasons only in the log: no values, no account numbers.
+        _log.exception("snaptrade: account value failed user=%s", current_user.id)
+        raise HTTPException(status_code=502, detail="Couldn't read your account value.") from exc
+    return AccountValueView(
+        linked=values.linked,
+        reason=values.reason,
+        accounts=[
+            AccountValueItem(
+                account_id=a.account_id, name=a.name, institution_name=a.institution_name,
+                number=a.number, value=a.value, currency=a.currency, as_of=a.as_of,
+                counted=a.counted, not_counted_because=a.not_counted_because,
+            )
+            for a in values.accounts
+        ],
+        total=values.total,
+        currency=values.currency,
+        as_of=values.as_of,
+        read_at=read_at,
+        note=values.note,
+    )
 
 
 class PreviewOrderRequest(BaseModel):

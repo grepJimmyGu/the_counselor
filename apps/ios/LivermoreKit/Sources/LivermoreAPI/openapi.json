@@ -1,6 +1,99 @@
 {
  "components": {
   "schemas": {
+   "AccountValueItem": {
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "as_of": {
+      "title": "As Of",
+      "type": "string"
+     },
+     "counted": {
+      "title": "Counted",
+      "type": "boolean"
+     },
+     "currency": {
+      "title": "Currency",
+      "type": "string"
+     },
+     "institution_name": {
+      "title": "Institution Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "not_counted_because": {
+      "title": "Not Counted Because",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "account_id",
+     "counted"
+    ],
+    "title": "AccountValueItem",
+    "type": "object"
+   },
+   "AccountValueView": {
+    "description": "What a trade is sized against (revamp A2).\n\n`linked` is false for every case with nothing to size against, and\n`reason` says which; the app treats them all alike. `total` is null,\nnever 0, when there is no honest single number, and `note` says why.",
+    "properties": {
+     "accounts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/AccountValueItem"
+      },
+      "title": "Accounts",
+      "type": "array"
+     },
+     "as_of": {
+      "title": "As Of",
+      "type": "string"
+     },
+     "currency": {
+      "title": "Currency",
+      "type": "string"
+     },
+     "linked": {
+      "title": "Linked",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "read_at": {
+      "title": "Read At",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "number"
+     }
+    },
+    "required": [
+     "linked",
+     "read_at"
+    ],
+    "title": "AccountValueView",
+    "type": "object"
+   },
    "AcknowledgeResponse": {
     "properties": {
      "last_acted_at": {
@@ -19407,6 +19500,28 @@
     "summary": "List Ticker Subscriptions",
     "tags": [
      "signals"
+    ]
+   }
+  },
+  "/api/snaptrade/account-value": {
+   "get": {
+    "description": "The linked accounts' values and their total, for sizing a trade.\n\nRead-only: one provider call, nothing written. Not set up, not\nregistered and no accounts are all a 200 with `linked: false`, as\n`/status` reports an unconfigured feature, so the app hides sizing\nrather than handling an error.",
+    "operationId": "snaptrade_account_value_api_snaptrade_account_value_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountValueView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Snaptrade Account Value",
+    "tags": [
+     "snaptrade"
     ]
    }
   },

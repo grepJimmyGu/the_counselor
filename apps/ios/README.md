@@ -239,8 +239,16 @@ PR A4 moves the way in to the bottom bar and folds that card into this screen.
 - **Duration is the median over tries that reached either price**; tries
   that ran out of the 60 days are not in it. The 60 days, the 3-point line
   and the starting rule are Livermore's own choices, and each card says so.
-- **Sizing waits for the backend** (revamp PR A2). `AppSession.accountValue`
-  is nil until then, except the sample account's made-up $40,000 in `-demo`.
+- **Sizing reads the linked accounts' value** (revamp A2 / A2b): the
+  brokerage link reads `GET /api/snaptrade/account-value` once when it loads,
+  and the trade screen sizes against its `total`. The risk row shows the
+  total and the date it is from ("of $40,000 · Dec 4"), and any `note` beside
+  the size, so a total that leaves an account out says so. With no total
+  (none linked, two currencies, no value from the broker, a failed read)
+  there is no size, and the line says why. `-demo` answers with a made-up
+  $40,000 account through the same call. Checked 2026-12-06 on the iPhone 17
+  simulator, including a partial total's note (a temporary sample answer).
+  Not yet seen against a real linked account.
 - **Sources.** Break-even and risk per trade cite Van K. Tharp, *Trade Your
   Way to Financial Freedom* (McGraw-Hill, 1998; second edition 2006), checked
   2026-12-06. Odds, duration, timing and wind are Livermore's own

@@ -15,8 +15,6 @@ import OpenAPIURLSession
 /// The fixtures double as decoding tests: `StrategyServiceTests` runs them
 /// through the generated client, so they cannot drift from the schema.
 public enum DemoData {
-    /// The sample account's value, for sizing a trade. Made up.
-    public static let sampleAccountValue = 40_000.0
 
     public static let session = StoredSession(
         token: "demo-token", userID: "demo-user", email: "demo@example.com", displayName: "Sample account"
@@ -133,6 +131,11 @@ public enum DemoData {
     [{"id":"acct-1","name":"Individual","number":"30014821","institution_name":"Sample Brokerage"}]
     """
 
+    /// The sample account's value, for sizing a trade. Made up.
+    public static let brokerageAccountValue = """
+    {"linked":true,"reason":null,"accounts":[{"account_id":"acct-1","name":"Individual","institution_name":"Sample Brokerage","number":"30014821","value":40000.0,"currency":"USD","as_of":"2026-12-04T21:05:00.123456+00:00","counted":true,"not_counted_because":null}],"total":40000.0,"currency":"USD","as_of":"2026-12-04T21:05:00.123456+00:00","read_at":"2026-12-05T15:00:00+00:00","note":null}
+    """
+
     public static let brokerageHoldings = """
     [{"account_id":"acct-1","symbol":"NVDA","units":40,"average_purchase_price":142.50,"last_price":156.14,"open_pnl":545.60,"cash_equivalent":false},
      {"account_id":"acct-1","symbol":"AAPL","units":25,"average_purchase_price":358.20,"last_price":352.78,"open_pnl":-135.50,"cash_equivalent":false},
@@ -172,6 +175,7 @@ public enum DemoData {
         "snaptrade_status_api_snaptrade_status_get": brokerageStatus,
         "snaptrade_accounts_api_snaptrade_accounts_get": brokerageAccounts,
         "snaptrade_positions_api_snaptrade_positions_get": brokerageHoldings,
+        "snaptrade_account_value_api_snaptrade_account_value_get": brokerageAccountValue,
         "snaptrade_connect_api_snaptrade_connect_post": #"{"redirect_uri":"https://livermorealpha.com/account/brokerage"}"#,
         "place_order_api_snaptrade_orders_place_post": #"{"status":"ACCEPTED (sample — nothing was sent)","brokerage_order_id":"SAMPLE-0001"}"#,
         "snaptrade_option_orders_api_snaptrade_orders_option_get": #"{"contract":"SAMPLE","live":true,"orders":[{"account_id":"acct-1","status":"ACCEPTED","state":"working","action":"BUY_OPEN","quantity":1,"filled_quantity":0,"limit_price":9.5,"order_type":"Limit","time_in_force":"Day","time_placed":"2026-11-23T20:31:00Z"}]}"#,

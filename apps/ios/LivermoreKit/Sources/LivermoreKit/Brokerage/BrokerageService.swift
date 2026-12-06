@@ -111,6 +111,19 @@ public struct BrokerageService: Sendable {
         }
     }
 
+    /// The linked accounts' value and the total a trade is sized against.
+    /// Read-only, one provider call on the backend.
+    public func accountValue() async throws(APIFailure) -> AccountValueReading {
+        let output = try await APIFailure.perform { try await client.snaptradeAccountValueApiSnaptradeAccountValueGet() }
+        switch output {
+        case .ok(let ok):
+            guard case .json(let reading) = ok.body else { throw .server(status: 200) }
+            return reading
+        case .undocumented(let status, let payload):
+            throw await APIFailure.from(status: status, payload: payload)
+        }
+    }
+
     /// What the brokers say the user holds — their view, not Livermore's
     /// tracked positions.
     public func holdings() async throws(APIFailure) -> [BrokerHolding] {
