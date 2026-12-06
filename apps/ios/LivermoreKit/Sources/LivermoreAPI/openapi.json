@@ -1935,6 +1935,37 @@
     "title": "CompanyProfile",
     "type": "object"
    },
+   "CompanyView": {
+    "properties": {
+     "market_cap": {
+      "title": "Market Cap",
+      "type": "number"
+     },
+     "market_cap_as_of": {
+      "format": "date-time",
+      "title": "Market Cap As Of",
+      "type": "string"
+     },
+     "move": {
+      "$ref": "#/components/schemas/MoveView"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "market_cap",
+     "move"
+    ],
+    "title": "CompanyView",
+    "type": "object"
+   },
    "CompetitorRankingEntry": {
     "properties": {
      "name": {
@@ -4075,6 +4106,47 @@
     "title": "KeyMetrics",
     "type": "object"
    },
+   "LargestView": {
+    "properties": {
+     "companies": {
+      "items": {
+       "$ref": "#/components/schemas/CompanyView"
+      },
+      "title": "Companies",
+      "type": "array"
+     },
+     "market_open": {
+      "title": "Market Open",
+      "type": "boolean"
+     },
+     "missing_market_cap": {
+      "title": "Missing Market Cap",
+      "type": "integer"
+     },
+     "oldest_as_of": {
+      "format": "date-time",
+      "title": "Oldest As Of",
+      "type": "string"
+     },
+     "universe": {
+      "default": "S&P 500",
+      "title": "Universe",
+      "type": "string"
+     },
+     "universe_count": {
+      "title": "Universe Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "universe_count",
+     "missing_market_cap",
+     "market_open",
+     "companies"
+    ],
+    "title": "LargestView",
+    "type": "object"
+   },
    "LeakTradeView": {
     "description": "One position behind a finding.\n\nA four-trade claim is only believable if you can see the four trades. The\nclient renders this table directly, so every field the contract declares\nmust be serialised here \u2014 a value the service computes and this model\nomits reaches the browser as `undefined`, which is how the WHEN section\nonce took the whole page down with it.",
     "properties": {
@@ -4735,6 +4807,98 @@
      "return_pct"
     ],
     "title": "MonthlyReturnItem",
+    "type": "object"
+   },
+   "MoveView": {
+    "properties": {
+     "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+     },
+     "move_pct": {
+      "title": "Move Pct",
+      "type": "number"
+     },
+     "previous_close": {
+      "title": "Previous Close",
+      "type": "number"
+     },
+     "price": {
+      "title": "Price",
+      "type": "number"
+     },
+     "quote_as_of": {
+      "format": "date-time",
+      "title": "Quote As Of",
+      "type": "string"
+     },
+     "range": {
+      "title": "Range",
+      "type": "number"
+     },
+     "range_behind": {
+      "default": false,
+      "title": "Range Behind",
+      "type": "boolean"
+     },
+     "range_pct": {
+      "title": "Range Pct",
+      "type": "number"
+     },
+     "range_sessions": {
+      "default": 14,
+      "title": "Range Sessions",
+      "type": "integer"
+     },
+     "range_through": {
+      "format": "date",
+      "title": "Range Through",
+      "type": "string"
+     },
+     "ratio": {
+      "title": "Ratio",
+      "type": "number"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "session_date": {
+      "format": "date",
+      "title": "Session Date",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol"
+    ],
+    "title": "MoveView",
+    "type": "object"
+   },
+   "MovesView": {
+    "properties": {
+     "market_open": {
+      "title": "Market Open",
+      "type": "boolean"
+     },
+     "moves": {
+      "items": {
+       "$ref": "#/components/schemas/MoveView"
+      },
+      "title": "Moves",
+      "type": "array"
+     }
+    },
+    "required": [
+     "market_open",
+     "moves"
+    ],
+    "title": "MovesView",
     "type": "object"
    },
    "MutedSourceView": {
@@ -8258,6 +8422,91 @@
      }
     },
     "title": "SectorBreakdown",
+    "type": "object"
+   },
+   "SectorStocksView": {
+    "properties": {
+     "etf": {
+      "title": "Etf",
+      "type": "string"
+     },
+     "market_open": {
+      "title": "Market Open",
+      "type": "boolean"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "stocks": {
+      "items": {
+       "$ref": "#/components/schemas/MoveView"
+      },
+      "title": "Stocks",
+      "type": "array"
+     },
+     "universe": {
+      "default": "S&P 500",
+      "title": "Universe",
+      "type": "string"
+     },
+     "universe_count": {
+      "title": "Universe Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "etf",
+     "sector",
+     "universe_count",
+     "market_open",
+     "stocks"
+    ],
+    "title": "SectorStocksView",
+    "type": "object"
+   },
+   "SectorView": {
+    "properties": {
+     "as_of": {
+      "format": "date",
+      "title": "As Of",
+      "type": "string"
+     },
+     "etf": {
+      "title": "Etf",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "return_5d": {
+      "title": "Return 5D",
+      "type": "number"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "weeks": {
+      "items": {
+       "$ref": "#/components/schemas/WeekView"
+      },
+      "title": "Weeks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "etf",
+     "name",
+     "sector",
+     "weeks"
+    ],
+    "title": "SectorView",
     "type": "object"
    },
    "SegmentYearSchema": {
@@ -12349,6 +12598,35 @@
      "count"
     ],
     "title": "WatchlistResponse",
+    "type": "object"
+   },
+   "WeekView": {
+    "properties": {
+     "cmf": {
+      "title": "Cmf",
+      "type": "number"
+     },
+     "sessions": {
+      "title": "Sessions",
+      "type": "integer"
+     },
+     "week_end": {
+      "format": "date",
+      "title": "Week End",
+      "type": "string"
+     },
+     "week_start": {
+      "format": "date",
+      "title": "Week Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "week_start",
+     "week_end",
+     "sessions"
+    ],
+    "title": "WeekView",
     "type": "object"
    },
    "_RefreshSessionTokenRequest": {
@@ -21119,6 +21397,178 @@
     "summary": "Get Symbol",
     "tags": [
      "market-data"
+    ]
+   }
+  },
+  "/api/today/largest": {
+   "get": {
+    "description": "For someone with no stocks yet: the largest S&P 500 companies by\nstored market value, each with its move today. Every row says when its\nmarket value was last read.",
+    "operationId": "largest_api_today_largest_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 12,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LargestView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Largest",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/moves": {
+   "get": {
+    "description": "Today's move against each stock's normal day.",
+    "operationId": "moves_api_today_moves_get",
+    "parameters": [
+     {
+      "description": "Comma-separated tickers, at most 50.",
+      "in": "query",
+      "name": "symbols",
+      "required": true,
+      "schema": {
+       "description": "Comma-separated tickers, at most 50.",
+       "title": "Symbols",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovesView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Moves",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/sectors": {
+   "get": {
+    "description": "Where money moved: five weekly Chaikin Money Flow values per sector\nfund, and its 5-day return. Changes once a day; computed once per stored\nsession.",
+    "operationId": "sectors_api_today_sectors_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SectorView"
+         },
+         "title": "Response Sectors Api Today Sectors Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Sectors",
+    "tags": [
+     "today"
+    ]
+   }
+  },
+  "/api/today/sectors/{etf}/stocks": {
+   "get": {
+    "description": "A sector's S&P 500 members, most unusual today first. Rows whose\nnormal day is behind the market come after the current ones, flagged.",
+    "operationId": "sector_stocks_api_today_sectors__etf__stocks_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "etf",
+      "required": true,
+      "schema": {
+       "title": "Etf",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SectorStocksView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sector Stocks",
+    "tags": [
+     "today"
     ]
    }
   },
