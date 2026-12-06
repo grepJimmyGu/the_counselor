@@ -72,7 +72,7 @@ sides is simpler.
 | 6 | A3 | Fixed in A3b: the prefill could open with a give-up price 18.5% from the entry when key levels were far away | 2026-12-05, seen on NVDA |
 | 7 | A3 | On a 390 × 844 phone the payoff line wraps to three lines and leaves about 12 pt above the future bottom bar. It fits, with no room to add height | 2026-12-05 |
 | 8 | A3 | Not seen by anyone: Put on the sample chain, signed out, dark mode, VoiceOver, larger text sizes | 2026-12-05 |
-| 9 | Process | Merges no longer wait for the Swift code scan (about 25 minutes, not required by main). Its result is read afterwards; scans for #400 passed, #401 pending at merge | 2026-12-05 |
+| 9 | Process | Merges no longer wait for the Swift code scan (about 25 minutes, not required by main). Its result is read afterwards. Read at 21:15 PST: the scans on main passed for the merges of #403, #404 and #405; the one for #406 was still running | 2026-12-05 |
 | 10 | Review | Issue 6's diagnosis was the reviewer's mistake, found by the builder: the 18.5% give-up price on NVDA came from the old entry and exit card's default (twice a typical day, which for NVDA is 9.4% of the price), not from the trade screen's prefill, which gives 10.5%. The band added in A3b is a harmless guard. A4 corrects the code comment that repeated the mistake | 2026-12-05 |
 | 11 | A3 | Correction to issue 8: Put on the sample chain was seen by the builder in A3 | 2026-12-05 |
 | 12 | A2b | A total in a currency other than the stock's is sized as if it were the same money. Until there is a conversion it should give no size and say why. Sent to B4 | 2026-12-05, from the diff |
