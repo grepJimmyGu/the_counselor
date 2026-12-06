@@ -533,6 +533,9 @@ class MoversView(BaseModel):
     not_ranked: NotRankedView = NotRankedView()
     warnings: List[str] = []
     reason: Optional[str] = None
+    # The first live prices since a deploy are still on their way: ask once
+    # more in a few seconds for a ranking on them. Not a loop.
+    prices_pending: bool = False
 
 
 def _stored_inputs(db: Session, members: List[str], start: Optional[date], end: date):
@@ -557,18 +560,13 @@ def _stored_movers(inputs, members: List[str], end: date, small) -> movers_svc.R
     return movers_svc.stored_ranking(members, first, end, closes, splits, used, lag, small)
 
 
-async def _member_quotes(members: List[str]):
-    """The shared quote cache for every member, bounded; None with the reason
-    when it doesn't answer."""
-    try:
-        return await asyncio.wait_for(asyncio.shield(_quotes().get_quotes(members)), MOVERS_QUOTE_WAIT_SECONDS), None
-    except asyncio.TimeoutError:
-        return None, "didn't arrive in time"
-    except Exception:
-        return None, "couldn't be fetched"
+def _members():
+    """The members' quote set (revamp E2c). A seam for tests."""
+    from app.services.member_quotes import member_quotes
+    return member_quotes
 
 
-def _movers_view(entry, r: movers_svc.Ranking, named: dict) -> MoversView:
+def _movers_view(entry, r: movers_svc.Ranking, named: dict, pending: bool = False) -> MoversView:
     view = lambda m: MoverView(symbol=m.symbol, name=named.get(m.symbol), start_close=round(m.start_close, 6),  # noqa: E731
                                end_close=m.end_close, change_pct=m.change_pct)
     return MoversView(
@@ -578,6 +576,7 @@ def _movers_view(entry, r: movers_svc.Ranking, named: dict) -> MoversView:
         end_used=r.end_used, end_is_live=r.end_is_live, quotes_as_of=r.quotes_as_of,
         top=[view(m) for m in r.top], bottom=[view(m) for m in r.bottom],
         not_ranked=NotRankedView(**r.not_ranked.__dict__), warnings=r.warnings, reason=r.reason,
+        prices_pending=pending,
     )
 
 
@@ -607,10 +606,12 @@ async def market_movers(
         inputs = _stored_inputs(db, members, start, end)
         db.close()  # trap 13: no connection held while the quotes come
         # Today's market values screen out members that are no longer large
-        # companies, for a past range too.
-        quotes, _ = await _member_quotes(members)
-        small = movers_svc.small_companies(quotes) if quotes is not None else None
+        # companies, for a past range too: whatever set of member quotes is
+        # at hand, however old.
+        snap = await _members().snapshot(members, MOVERS_QUOTE_WAIT_SECONDS)
+        small = movers_svc.small_companies(snap.quotes) if snap.quotes else None
         ranking = _stored_movers(inputs, members, end, small)
+        pending = False
     else:
         key = ("live_inputs", start)
         inputs = _movers_cache.peek(key)
@@ -619,13 +620,23 @@ async def market_movers(
                       movers_svc.last_stored(db, members)) if start else ({}, {}, {})
             _movers_cache.put(key, inputs)
         db.close()  # trap 13: no connection held while the quotes come
-        quotes, why = await _member_quotes(members)
-        if quotes is not None:
-            ranking = movers_svc.live_ranking(members, start, quotes, *inputs)
+        snap = await _members().snapshot(members, MOVERS_QUOTE_WAIT_SECONDS)
+        pending = snap.pending
+        if snap.current and snap.quotes:
+            ranking = movers_svc.live_ranking(members, start, snap.quotes, *inputs)
         else:
             latest = last_completed_session(_now())
-            ranking = _stored_movers(_stored_inputs(db, members, start, latest), members, latest, None)
-            ranking.warnings.insert(0, f"Latest prices {why}; ranked on stored closes instead.")
+            # Screened on whatever market values are at hand, so a ticker that
+            # is no longer a large company can't come back through here.
+            small = movers_svc.small_companies(snap.quotes) if snap.quotes else None
+            ranking = _stored_movers(_stored_inputs(db, members, start, latest), members, latest, small)
+            if snap.pending:
+                why = "Latest prices are on their way; ranked on stored closes for now."
+            elif snap.quotes:
+                why = "Latest prices aren't current yet; ranked on stored closes for now."
+            else:
+                why = "Latest prices couldn't be fetched; ranked on stored closes instead."
+            ranking.warnings.insert(0, why)
     named = movers_svc.names(db, [m.symbol for m in ranking.top + ranking.bottom])
     db.close()
-    return _movers_view(entry, ranking, named)
+    return _movers_view(entry, ranking, named, pending)
