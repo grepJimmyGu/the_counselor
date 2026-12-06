@@ -166,7 +166,7 @@ def test_a_past_range_ranks_stored_closes_on_one_basis(api) -> None:
     assert body["members_label"] == "Livermore's large-company list"
     assert body["members_as_of"] == "2026-05-20"
     assert (body["member_count"], body["ranked"]) == (10, 8)
-    assert body["not_ranked"] == {"no_start_close": 1, "no_end_close": 1, "no_current_price": 0, "price_basis_unsure": 0}
+    assert body["not_ranked"] == {"no_start_close": 1, "no_end_close": 1, "no_current_price": 0, "price_basis_unsure": 0, "not_large": 0}
     assert (body["start"], body["end_requested"], body["end_used"], body["end_is_live"]) == (
         "2026-11-02", "2026-12-04", "2026-12-04", False)
     assert picks(body["top"]) == [("A", 0.1), ("B", 0.05), ("J", 0.03)]
@@ -207,7 +207,7 @@ def test_a_range_ending_now_ranks_each_members_live_quote(api) -> None:
     assert body["end_is_live"] is True
     assert body["end_used"] == "2026-12-07" and body["end_requested"] is None
     assert body["quotes_as_of"].startswith("2026-12-07T14:55")
-    assert (body["ranked"], body["not_ranked"]) == (9, {"no_start_close": 0, "no_end_close": 0, "no_current_price": 1, "price_basis_unsure": 0})
+    assert (body["ranked"], body["not_ranked"]) == (9, {"no_start_close": 0, "no_end_close": 0, "no_current_price": 1, "price_basis_unsure": 0, "not_large": 0})
     assert picks(body["top"]) == [("H", 0.3), ("A", 0.21), ("J", 0.05)]
     assert picks(body["bottom"]) == [("F", -0.2), ("E", -0.06), ("D", -0.02)]
     assert body["top"][2]["start_close"] == 200.0 and body["top"][2]["end_close"] == 210.0
@@ -266,14 +266,16 @@ def test_bad_dates_are_refused(api) -> None:
     assert get("/api/today/markets/nope/movers").status_code == 404
 
 
-def test_the_stored_path_writes_nothing_and_asks_no_provider(api, db: Session) -> None:
+def test_nothing_is_written_and_a_past_range_asks_only_for_market_values(api, db: Session) -> None:
+    # Changed in E2b: a past range now reads the shared quote cache once, for
+    # today's market values (the $1 billion screen). It still writes nothing.
     def counts():
         return (db.execute(select(func.count()).select_from(PriceBar)).scalar(),
                 db.execute(select(func.count()).select_from(DataFetchLog)).scalar())
 
     before = counts()
     movers(api, start=NOV2, end=DEC4)
-    assert api.quotes.calls == 0
+    assert api.quotes.calls == 1
     movers(api, start=NOV2)
     movers(api)
     assert counts() == before
@@ -373,3 +375,54 @@ def test_the_newest_session_half_the_quotes_share_wins() -> None:
     assert movers_svc.newest_session([DEC4, DEC4, DEC4, DEC7]) == DEC4
     assert movers_svc.newest_session([None, DEC3]) == DEC3
     assert movers_svc.newest_session([]) is None
+
+
+# ── E2b: members that are no longer large companies ──────────────────────────
+
+
+def sized(price, cap, change=0.0, at=QUOTED):
+    q = quote(price, change, at)
+    q.market_cap = cap
+    return q
+
+
+def test_a_cents_quote_and_a_tiny_company_are_left_out_on_the_live_path(api) -> None:
+    # E is SBNY's shape (cents, a tiny value), F is PARA's (a ticker now used
+    # by a tiny company); A is just over $1 billion and stays.
+    api.quotes.quotes.update({"E": sized(0.08, 4.5e6, -0.12), "F": sized(0.5, 5.2e7, -0.2), "A": sized(121, 1.2e9, 1.21)})
+    body = movers(api, start=NOV2)
+    assert body["not_ranked"]["not_large"] == 2 and body["ranked"] == 7
+    assert "E" not in [m["symbol"] for m in body["top"] + body["bottom"]]
+    assert "F" not in [m["symbol"] for m in body["top"] + body["bottom"]]
+    assert ("A", 0.21) in picks(body["top"])
+    assert "2 members left out: market value under $1 billion, so no longer a large company." in body["warnings"]
+    one_day = movers(api)
+    assert one_day["not_ranked"]["not_large"] == 2
+
+
+def test_a_past_range_is_screened_on_todays_market_value(api) -> None:
+    api.quotes.quotes.update({"E": sized(0.08, 4.5e6), "F": sized(0.5, 5.2e7)})
+    body = movers(api, start=NOV2, end=DEC4)
+    assert body["not_ranked"]["not_large"] == 2 and body["ranked"] == 6
+    assert picks(body["bottom"]) == [("D", -0.01), ("C", 0.01), ("I", 0.02)]
+    assert ("2 members left out: market value today under $1 billion, so no longer a large company "
+            "(today's value is used for a past range too).") in body["warnings"]
+
+
+def test_without_market_values_a_past_range_is_ranked_unscreened_and_says_so(api, monkeypatch) -> None:
+    class Slow:
+        async def get_quotes(self, symbols, max_age=None):
+            await asyncio.sleep(5)
+
+    monkeypatch.setattr(routes, "_quotes", lambda: Slow())
+    monkeypatch.setattr(routes, "MOVERS_QUOTE_WAIT_SECONDS", 0.05)
+    body = movers(api, start=NOV2, end=DEC4)
+    assert body["not_ranked"]["not_large"] == 0 and body["ranked"] == 8
+    assert body["warnings"] == ["Market values couldn't be checked, so companies under $1 billion were not left out."]
+    assert picks(body["bottom"])[0] == ("F", -0.1)
+
+
+def test_a_quote_with_no_market_value_is_not_screened(api) -> None:
+    # The fixture's quotes carry no market value at all.
+    body = movers(api, start=NOV2)
+    assert body["not_ranked"]["not_large"] == 0 and body["ranked"] == 9
