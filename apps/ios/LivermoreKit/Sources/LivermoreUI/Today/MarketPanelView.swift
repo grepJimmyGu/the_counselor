@@ -41,6 +41,12 @@ struct MarketPanelView: View {
         return points.first
     }
 
+    /// The dates shown carry their year when what is drawn (with the value it
+    /// is measured from) spans more than one calendar year.
+    private var yearsShown: Bool {
+        MarketPanelMath.spansYears((baseline.map { [$0] } ?? []) + points)
+    }
+
     /// The points drawn: the whole range, or the zoom.
     private var points: [MarketPoint] {
         let all = shown?.points ?? []
@@ -98,7 +104,7 @@ struct MarketPanelView: View {
                     .font(.title3.weight(.semibold).monospacedDigit())
                 ChangePill(fraction: MarketPanelMath.change(from: zFirst.v, to: zLast.v), compact: true)
             }
-            Text("Zoomed: \(MarketPanelMath.label(zFirst.t)) to \(MarketPanelMath.label(zLast.t))")
+            Text("Zoomed: \(MarketPanelMath.label(zFirst.t, withYear: yearsShown)) to \(MarketPanelMath.label(zLast.t, withYear: yearsShown))")
                 .font(.caption).foregroundStyle(.inkSecondary)
                 .accessibilityIdentifier("panel-dates")
         } else if let shown, shown.covered, let last = shown.last, let first = shown.first {
@@ -113,9 +119,10 @@ struct MarketPanelView: View {
             }
             // The chart on screen's own range: while a new range loads, the old
             // chart (and this line) stay as they are.
-            Text("\(shown.range): \(shown.firstLabel ?? MarketPanelMath.label(first.t)) to "
-                 + (shown.lastIsLive == true ? "the latest price, \(MarketPanelMath.label(last.t))"
-                                              : MarketPanelMath.label(last.t)))
+            let years = MarketPanelMath.spansYears([first, last])
+            Text("\(shown.range): \(shown.firstLabel ?? MarketPanelMath.label(first.t, withYear: years)) to "
+                 + (shown.lastIsLive == true ? "the latest price, \(MarketPanelMath.label(last.t, withYear: years))"
+                                              : MarketPanelMath.label(last.t, withYear: years)))
                 .font(.caption).foregroundStyle(.inkSecondary)
                 .accessibilityIdentifier("panel-dates")
         } else if let quote {
@@ -239,7 +246,7 @@ struct MarketPanelView: View {
                 Text(shownFirstLabel(first)).lineLimit(1)
                     .accessibilityIdentifier("panel-first-label")
                 Spacer()
-                Text(MarketPanelMath.label(pts.last!.t)).lineLimit(1)
+                Text(MarketPanelMath.label(pts.last!.t, withYear: yearsShown)).lineLimit(1)
             }
             .font(.caption2).foregroundStyle(.inkSecondary)
         }
@@ -250,7 +257,7 @@ struct MarketPanelView: View {
 
     private func shownFirstLabel(_ first: MarketPoint) -> String {
         if zoom == nil, let label = shown?.firstLabel, shown?.first?.t == first.t { return label }
-        return MarketPanelMath.label(first.t)
+        return MarketPanelMath.label(first.t, withYear: yearsShown)
     }
 
     private func track(_ location: CGPoint, _ proxy: ChartProxy, _ geo: GeometryProxy, count: Int) {
@@ -281,7 +288,7 @@ struct MarketPanelView: View {
         let pts = points
         if let span, span.upperBound < pts.count {
             VStack(alignment: .leading, spacing: 6) {
-                Text(MarketPanelMath.selection(pts[span.lowerBound], pts[span.upperBound]))
+                Text(MarketPanelMath.selection(pts[span.lowerBound], pts[span.upperBound], withYear: yearsShown))
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .accessibilityIdentifier("panel-selection")
                 HStack(spacing: 16) {
@@ -292,7 +299,7 @@ struct MarketPanelView: View {
                 .font(.caption.weight(.semibold))
             }
         } else if let reading, reading < pts.count, let first = baseline {
-            Text(MarketPanelMath.readout(pts[reading], from: first, unit: entry.unit))
+            Text(MarketPanelMath.readout(pts[reading], from: first, unit: entry.unit, withYear: yearsShown))
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .accessibilityIdentifier("panel-readout")
         } else if zoom != nil {

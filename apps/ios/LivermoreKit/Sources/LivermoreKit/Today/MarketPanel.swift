@@ -72,10 +72,28 @@ public enum MarketPanelMath {
         first > 0 ? last / first - 1 : nil
     }
 
-    /// "Dec 4" for a trading date, "Dec 4, 3:55 PM" for a time, in New York.
-    public static func label(_ t: String) -> String {
+    /// The New York calendar year of a point's time.
+    public static func year(_ t: String) -> Int? {
+        date(t).map { Calendar.newYork.component(.year, from: $0) }
+    }
+
+    /// Whether the dates of what is shown need their year (R29, R35): the
+    /// points span more than one calendar year. A single date outside the
+    /// current year gets its year anyway (`label`).
+    public static func spansYears(_ points: [MarketPoint]) -> Bool {
+        guard let a = points.first.flatMap({ year($0.t) }), let b = points.last.flatMap({ year($0.t) }) else { return false }
+        return a != b
+    }
+
+    /// "Dec 4" for a trading date, "Dec 4, 3:55 PM" for a time, in New York;
+    /// with the year ("Oct 5, 2022") when `withYear`, or when the date isn't
+    /// in the current year.
+    public static func label(_ t: String, withYear: Bool = false, now: Date = .now) -> String {
         guard let d = date(t) else { return t }
-        var day = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US"))
+        let showYear = withYear || Calendar.newYork.component(.year, from: d) != Calendar.newYork.component(.year, from: now)
+        var day = showYear
+            ? Date.FormatStyle.dateTime.month(.abbreviated).day().year().locale(Locale(identifier: "en_US"))
+            : Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US"))
         day.timeZone = Calendar.newYork.timeZone
         if t.count == 10 { return d.formatted(day) }
         var time = Date.FormatStyle(date: .omitted, time: .shortened).locale(Locale(identifier: "en_US"))
@@ -90,15 +108,18 @@ public enum MarketPanelMath {
 
     /// The read-out for a point: its date or time, its value, and the change
     /// from the first value of what is shown (R29).
-    public static func readout(_ point: MarketPoint, from first: MarketPoint, unit: String) -> String {
-        var text = "\(label(point.t)) · \(MarketToday.number(point.v, unit: unit))"
-        if let c = change(from: first.v, to: point.v) { text += " · \(percent(c)) since \(label(first.t))" }
+    public static func readout(_ point: MarketPoint, from first: MarketPoint, unit: String,
+                               withYear: Bool = false, now: Date = .now) -> String {
+        var text = "\(label(point.t, withYear: withYear, now: now)) · \(MarketToday.number(point.v, unit: unit))"
+        if let c = change(from: first.v, to: point.v) {
+            text += " · \(percent(c)) since \(label(first.t, withYear: withYear, now: now))"
+        }
         return text
     }
 
     /// The read-out for a selection: its two dates and the change between them.
-    public static func selection(_ a: MarketPoint, _ b: MarketPoint) -> String {
-        var text = "\(label(a.t)) – \(label(b.t))"
+    public static func selection(_ a: MarketPoint, _ b: MarketPoint, withYear: Bool = false, now: Date = .now) -> String {
+        var text = "\(label(a.t, withYear: withYear, now: now)) – \(label(b.t, withYear: withYear, now: now))"
         if let c = change(from: a.v, to: b.v) { text += " · \(percent(c))" }
         return text
     }
@@ -118,7 +139,7 @@ public enum MarketPanelMath {
 
     public static func notOfferedLine(_ entry: MarketEntry) -> String {
         if let starts = entry.historyStarts {
-            return "Stored prices for this start on \(label(starts)), \(starts.prefix(4))."
+            return "Stored prices for this start on \(label(starts, withYear: true))."
         }
         return "Livermore has no stored daily prices for this yet."
     }

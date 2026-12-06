@@ -49,6 +49,31 @@ struct MarketPanelTests {
         #expect(MarketPanelMath.selection(point("2026-11-13", 280), point("2026-11-27", 300)) == "Nov 13 – Nov 27 · +7.14%")
     }
 
+    @Test("dates carry their year when what is shown spans years or isn't this year (R29, R35)")
+    func years() throws {
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-06T18:00:00Z"))
+        // 1M inside one year: no year.
+        let month = [point("2026-11-04", 7688.62), point("2026-11-20", 6910.39), point("2026-12-04", 7297.07)]
+        #expect(!MarketPanelMath.spansYears(month))
+        #expect(MarketPanelMath.readout(month[1], from: month[0], unit: "points", withYear: false, now: now)
+                == "Nov 20 · 6,910.39 · -10.12% since Nov 4")
+        // 1Y crosses a year: every date carries it.
+        let year = [point("2025-12-04", 6800.0), point("2026-03-02", 7000.0), point("2026-12-04", 7297.07)]
+        #expect(MarketPanelMath.spansYears(year))
+        #expect(MarketPanelMath.readout(year[1], from: year[0], unit: "points", withYear: true, now: now)
+                == "Mar 2, 2026 · 7,000.00 · +2.94% since Dec 4, 2025")
+        #expect(MarketPanelMath.selection(year[0], year[2], withYear: true, now: now)
+                == "Dec 4, 2025 – Dec 4, 2026 · +7.31%")
+        // 10Y: the reviewer's read-out.
+        let tenYears = [point("2016-12-02", 2191.95), point("2022-10-05", 3783.28), point("2026-12-04", 7297.07)]
+        #expect(MarketPanelMath.spansYears(tenYears))
+        #expect(MarketPanelMath.readout(tenYears[1], from: tenYears[0], unit: "points", withYear: true, now: now)
+                == "Oct 5, 2022 · 3,783.28 · +72.60% since Dec 2, 2016")
+        // A lone date outside the current year carries its year anyway.
+        #expect(MarketPanelMath.label("2025-11-03", now: now) == "Nov 3, 2025")
+        #expect(MarketPanelMath.label("2026-11-03", now: now) == "Nov 3")
+    }
+
     @Test("a zoom is the points between two indexes, both kept, and its change uses them")
     func zoom() {
         let zoomed = MarketPanelMath.slice(dailyPoints, 1...3)
