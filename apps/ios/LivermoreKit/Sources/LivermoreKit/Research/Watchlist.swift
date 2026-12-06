@@ -49,8 +49,9 @@ public final class Watchlist {
             let names = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOG", "TSLA", "AVGO", "JPM", "LLY",
                          "V", "XOM", "UNH", "MA", "COST", "HD", "PG", "JNJ", "ORCL", "NFLX",
                          "ABBV", "BAC", "CRM", "KO", "AMD", "PEP", "CVX", "WMT", "MRK", "ADBE"]
+            // In memory only: nothing is saved, so a later launch without the
+            // argument is a new user again.
             entries = names.prefix(max(0, min(n, names.count))).map { Entry(symbol: $0, name: $0) }
-            defaults.set(true, forKey: Self.editedKey)
         }
         #endif
     }
