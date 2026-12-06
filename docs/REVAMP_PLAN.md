@@ -415,7 +415,7 @@ reviews those and tells Jimmy before merging them. The job ships switched off.
 |---|---|
 | Account value | **Built (A2, #404; in the app with A2b, #405).** `GET /api/snaptrade/account-value` returns each linked account's value and one total, with its date and a note when an account is left out |
 | Stored trades | **Built (B1, #406).** `/api/trades` and the table `trade_plans`: save, list, move prices, record the entry, close with how it ended. Saved strategies, position states and option plans are left alone |
-| Monitor on a price the user set | Position exits are checked every 5 minutes, Mon–Fri 14:00–20:59 UTC, and daily. Nothing watches an entry. No extended-hours handling was found |
+| Monitor on a price the user set | **Built (B2, #407), switched off.** A job every 5 minutes, 9:30–16:30 New York time, reminds once each for entry, give-up and target, in the app and by email, and never changes a trade. It runs only when `TRADE_MONITOR_ENABLED` is set, which is Jimmy's to do. Regular hours only. The older position-exit check (every 5 minutes, Mon–Fri 14:00–20:59 UTC, and daily) is unchanged |
 | Reminders | Notice inbox (`/api/me/notices`) and email exist |
 | Signals on the server | None. They are computed on the device |
 | Today's move against a normal day | None as an endpoint. Quotes and daily bars exist |
