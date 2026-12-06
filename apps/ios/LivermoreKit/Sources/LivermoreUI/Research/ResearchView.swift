@@ -6,6 +6,7 @@ import SwiftUI
 /// search for anything else.
 struct ResearchView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var query = ""
     @State private var results: [SymbolMatch] = []
@@ -14,6 +15,14 @@ struct ResearchView: View {
     /// A month of closes per symbol, for the sparklines. Slower than quotes,
     /// so prices show first and these fill in.
     @State private var snapshots: [String: MarketSnapshot] = [:]
+    /// The search field is open: "Add your own stocks" opens it.
+    @State private var searchOpen = false
+    /// Where the tab has navigated: Today's tiles push onto it.
+    @State private var path = NavigationPath()
+    /// The visible height, for the tile block's fixed frame.
+    @State private var visibleHeight: Double = 700
+    /// What Today has open: a method card, a sector, the screenshot import.
+    @State private var todaySheet: TodaySheet?
 
     /// The market at a glance, through the ETFs that track each index.
     private static let indices: [(symbol: String, name: String)] = [
@@ -25,7 +34,7 @@ struct ResearchView: View {
     private var watched: [String] { Self.indices.map(\.symbol) + watchlist.symbols }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if trimmedQuery.isEmpty {
                     home
@@ -53,11 +62,14 @@ struct ResearchView: View {
             #if os(iOS)
             .listSectionSpacing(.compact)
             #endif
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { visibleHeight = $0 }
+            .sheet(item: $todaySheet) { $0.content }
             .screenBackground()
             .navigationTitle("Research")
             .navigationDestination(for: String.self) { symbol in
                 CompanyView(symbol: symbol)
             }
+            .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
             .toolbar {
                 #if os(iOS)
                 if trimmedQuery.isEmpty, !watchlist.entries.isEmpty {
@@ -68,14 +80,14 @@ struct ResearchView: View {
             // Always shown: by default iOS hides the field until the list is
             // pulled down, which hides the one thing this tab is for.
             #if os(iOS)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ticker or company")
+            .searchable(text: $query, isPresented: $searchOpen, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ticker or company")
             .textInputAutocapitalization(.characters)
             // Tickers and company names are Latin text. Without this, a pinyin
             // or kana keyboard sends its half-composed text ("nv id" for
             // "nvid") as the query on every keystroke.
             .keyboardType(.asciiCapable)
             #else
-            .searchable(text: $query, prompt: "Ticker or company")
+            .searchable(text: $query, isPresented: $searchOpen, prompt: "Ticker or company")
             #endif
             .autocorrectionDisabled()
             .overlay { if isSearching && results.isEmpty { ProgressView() } }
@@ -84,13 +96,38 @@ struct ResearchView: View {
             .refreshable {
                 await session.quotes.refresh()
                 await loadSnapshots()
+                await loadToday(sectors: true)
             }
             .liveQuotes(watched)
+            // Today (revamp C2): on opening the tab, on returning to the app,
+            // and with the tab's existing quote timer at most once a minute;
+            // no second timer. Sectors change once a day: once per open.
+            .task { await loadToday(sectors: true) }
+            #if DEBUG
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-demoImportImage") { todaySheet = .importing }
+            }
+            #endif
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await loadToday(sectors: false) } }
+            }
+            .onChange(of: session.quotes.lastChecked) { _, _ in
+                guard let last = session.today.checkedAt, Date.now.timeIntervalSince(last) >= 60 else { return }
+                Task { await loadToday(sectors: false) }
+            }
         }
     }
 
     @ViewBuilder
     private var home: some View {
+        // The tile block: about a third of the visible height, never over half.
+        TodaySections(
+            openSearch: { searchOpen = true },
+            open: { path.append($0) },
+            blockHeight: min(visibleHeight / 3, visibleHeight / 2),
+            sheet: $todaySheet
+        )
+
         Section {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -152,6 +189,23 @@ struct ResearchView: View {
                 .listRowBackground(Color.clear)
             }
         }
+    }
+
+    /// The user's stocks (or the largest companies for someone with none),
+    /// plus the symbols of open trades for "Prices you care about".
+    private func loadToday(sectors: Bool) async {
+        if session.isSignedIn, session.brokerageLink.loadedAt == nil, !session.brokerageLink.isLoading {
+            await session.brokerageLink.refresh()
+        }
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
+            ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
+        let traded = session.plans.trades.filter { $0.state != .closed }.map(\.symbol)
+        if own.isEmpty { await session.today.refreshLargest() }
+        var wanted = own
+        for symbol in traded where !wanted.contains(symbol) { wanted.append(symbol) }
+        if !wanted.isEmpty { await session.today.refreshMoves(Array(wanted.prefix(TodayList.most))) }
+        if sectors || session.today.sectors.isEmpty { await session.today.refreshSectors() }
     }
 
     private func loadSnapshots() async {
