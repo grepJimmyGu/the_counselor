@@ -8,6 +8,24 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp B2: the trade monitor (off by default)
+
+`app/jobs/trade_monitor_job.py`, every five minutes 9:30–16:30 New York
+time: a watched trade whose entry was reached, or an entered one whose
+give-up price or target was, gets one in-app notice and one email, each
+saying the 5-minute bar's time ("NVDA reached your entry, $138.81, at 10:35
+ET on Dec 8"), restating the user's plan and that Livermore placed nothing.
+It never changes a trade. Behind `TRADE_MONITOR_ENABLED` (default off: no
+fetch, no write, no email) and `TRADE_MONITOR_MAX_SYMBOLS` (60 a run).
+Bars come through `IntradayBarService.get_bars`, so the `intraday_bars`
+cache is reused; only bars at least one bar length after the save or entry
+count. Each reminder is claimed under a row lock before it is sent.
+`fired` now holds `{at, sent}` per key, and each trade carries its
+`reminders`. Trade notices (`source_kind` "trade") are kept off the inbox,
+a source's history and the web's pending banners. No schema change.
+
+---
+
 ## 2026-12-06 — Revamp B1: stored trades
 
 `/api/trades`: a trade considered on the trade screen and kept, watching

@@ -85,6 +85,15 @@ class Settings(BaseSettings):
     # The scheduled job stops starting new scans this long after it began, so
     # one run can never run into the next (they are 30 minutes apart).
     agent_monitor_budget_seconds: int = 25 * 60
+    # The trade monitor (revamp B2): reminders when a watched trade reaches
+    # its entry, or an entered one its give-up price or target. OFF by
+    # default; while off it fetches nothing, writes nothing and sends no
+    # email. Turning it on is TRADE_MONITOR_ENABLED=true and a redeploy.
+    trade_monitor_enabled: bool = False
+    # Distinct symbols one five-minute run may check; the rest wait for the
+    # next run, least recently checked first. 60 because the price
+    # provider's per-minute limit for this account is not on record.
+    trade_monitor_max_symbols: int = 60
     google_client_id: str = ""
     # The iOS app's OAuth client. Its ID tokens carry this as their audience,
     # not the website's client ID.

@@ -52,6 +52,8 @@ def list_pending_banners(
         .filter(
             NotificationBannerEntry.user_id == current_user.id,
             NotificationBannerEntry.acknowledged_at.is_(None),
+            # Trade reminders are shown with their trade, not as site banners.
+            notice_inbox.not_trade(),
         )
         .order_by(NotificationBannerEntry.created_at.desc())
         .limit(10)

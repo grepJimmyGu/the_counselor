@@ -7,7 +7,7 @@ the other way round.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -110,6 +110,24 @@ class TradeClose(BaseModel):
     price: Optional[float] = Field(default=None, **_PRICE)
 
 
+class FiredReminder(BaseModel):
+    """One reminder that has gone out (B2). Both times are UTC."""
+    # When the price was reached: the start of the 5-minute bar that reached it.
+    at: datetime
+    # When the monitor found it and sent the reminder.
+    sent: datetime
+
+
+class TradeReminderNotice(BaseModel):
+    """A reminder as the user received it in the app. `id` is the notice's,
+    for marking it read through the existing notices routes."""
+    id: int
+    title: str
+    body: str
+    created_at: datetime
+    read: bool
+
+
 class TradePlanView(BaseModel):
     id: str
     symbol: str
@@ -128,7 +146,9 @@ class TradePlanView(BaseModel):
     closed_at: Optional[datetime] = None
     closed_reason: Optional[CloseReason] = None
     closed_price: Optional[float] = None
-    # Which reminders have gone out, and when (B2).
-    fired: Dict[str, str] = {}
+    # Which reminders have gone out, keyed entry | give_up | target (B2).
+    fired: Dict[str, FiredReminder] = {}
+    # The reminders sent for this trade, newest first (B2).
+    reminders: List[TradeReminderNotice] = []
     created_at: datetime
     updated_at: datetime
