@@ -505,6 +505,73 @@ and large text.
 arithmetic is right, but neither date carries its year. Asked for the year
 wherever the range spans more than one calendar year.
 
+### E4, PR #426 merged at d776b51 (2026-12-06, main `30cc8cf`)
+
+The year fix arrived at d776b51. On my simulator the S&P 500 10Y header reads
+"10Y: Close on Dec 2, 2016 to Dec 4, 2026" and the read-outs carry the year:
+"Feb 8, 2017 · 2,294.67 · +4.69% since Dec 2, 2016" and "Oct 7, 2025 ·
+6,714.58 · +206.33% since Dec 2, 2016", both equal to the series and to my
+arithmetic. 409 app tests pass on my checkout. The four required checks
+passed; merged by squash. The deploy is live: the catalogue answers "Semis ·
+SOXQ" and "Tech · XLK", `sp500` members is none, `/health` is ok.
+
+## Slice E, delivery (2026-12-06)
+
+**Merged:** #417 (E1), #418 (E1b), #420, #421, #423 (E2 and its two guards),
+#424 (E3), #425, #427, #426 (E4). #419 and #422 were closed and replaced.
+
+### The accuracy pass (production, read-only, after the last deploy)
+
+| Check | Result |
+|---|---|
+| Every catalogue entry × every range (33 × 9 = 297 requests) | 295 drawn, 2 refused with a reason (SOXQ and XLC 10Y: stored prices start in 2021 and 2018) |
+| Change = last ÷ first − 1, dates strictly increasing, no value at or below zero | Holds for all 295 |
+| Chart's last value = the card's quote | Holds, except ^RUT on daily ranges: 2772.9 stored against 2772.9048 quoted, below what the app prints |
+| Range change against an outside source (Yahoo closes), 1M to 10Y | 229 of 229 within 0.05 points of a percent |
+| Every point of the 10Y line against the same source | 77,964 points. Largest difference per entry is under 0.2%, except ^VIX on 2026-02-06 (12.8%, on record since the backfill) |
+| Anchor date per range, the same for every entry | 1M Nov 4; 3M Sep 4; 6M Jun 4; YTD Dec 31, 2025; 1Y Dec 4, 2025; 5Y Dec 3, 2021; 10Y Dec 2, 2016 |
+| Every card's number and day move against the outside last two closes | 33 of 33 |
+| Dates read off the chart on the phone against the series | Five: Nov 11, Nov 20 and Nov 25, 2026 (Nasdaq 1M), Feb 8, 2017 and Oct 7, 2025 (S&P 500 10Y) |
+| A selected range's change | Nov 11 to Nov 25: −7.38%, equal to the series |
+| Top 3 and Bottom 3 | Checked at E2 against my own ranking of all 522 members (1D, 1M, a past selection). The section is now switched off |
+
+Two notes that are not defects: the ^VIX line is drawn on the S&P 500's
+sessions, so three dates the outside source lists for ^VIX are not on it; XLE
+has no stored close for Dec 3, and its series says so in a warning.
+
+**Could not be checked:** a live session (it is Sunday; every last value is
+Friday's close), the daily refresh's first real run (Monday 5:40pm New York),
+and anything signed in.
+
+### Speed (production, from this Mac; `/health` alone takes 0.21 s)
+
+| Page | What it asks for | First call | Again |
+|---|---|---|---|
+| Today | catalogue | 0.25 s | 0.22 s |
+| Today | four index cards' quotes | 0.79 s | 0.22 s |
+| Today | six stocks' quotes | 0.58 s | 0.21 s |
+| Today | moves, six stocks | 0.44 s | 0.24 s |
+| Today | sectors | 0.22 s | 0.22 s |
+| Today | largest companies | 0.41 s | 0.27 s |
+| Trend panel | 1D | 0.39 s | 0.23 s |
+| Trend panel | 1M, 1Y | 0.22 s | 0.21 s |
+| Trend panel | 10Y (17.7 KB as sent) | 0.27 s | 0.26 s |
+| Trend panel, all 33 entries | each range once | median 0.21 to 0.38 s | slowest 0.72 s (one 10Y) |
+| Company page, opened before (AAPL) | overview, trend, filings, intraday, quote | 0.94 s slowest | 0.32 s slowest |
+| Company page, not opened that week (ROL) | overview | **6.21 s** | 0.31 s |
+| Company page, not opened that week (ROL) | intraday | 1.58 s | 0.21 s |
+| Consider a trade, Plans, Ask | need a signed-in account | not measured | |
+
+R36 to R38 hold for everything Slice E added: every route is under 0.5 s warm
+and 2 s cold, and 10Y is 17.7 KB as sent against the 100 KB limit. The one
+slow page is older than this slice: the first view of a company nobody opened
+that week rebuilds its competitor ranking inside the request. That fix is
+proposed and not started; it needs Jimmy's word.
+
+Not timed: the company page's daily-price request, because that route writes
+on production; the sentiment page, because a first view calls the language
+model.
+
 ## Stops
 
 None.

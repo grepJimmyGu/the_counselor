@@ -17,17 +17,18 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #416. The iOS revamp is built.** All fifteen rows of
-[`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged between 2026-12-05
-and 2026-12-06 (#400 to #416). The only open PR is #399, which carries the
+**`main` is at #426 (`30cc8cf`). The iOS revamp is built, Slice E included.**
+All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
+between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
+The only open PR is #399, which carries the
 plan and these records and waits for Jimmy to name it.
 
 **What the iOS app is now:** two tabs and an Account button.
 
-- **Today:** an Ask bar; the user's stocks as tiles sized by how unusual the
-  last session's move was; prices the user cares about (from their saved
-  trades); where money moved by sector over five weeks; then Markets, the
-  Watchlist and Recently viewed. A new user sees the largest companies.
+- **Today:** Market today on top (index cards, each opening a trend chart);
+  an Ask bar; the user's stocks as tiles sized by how unusual the last
+  session's move was; prices the user cares about (saved trades and added
+  stocks); where money moved by sector over five weeks; Recently viewed. A new user sees the largest companies.
 - **A company page → Consider a trade:** entry, give-up price and target give
   the payoff, odds, duration and momentum, sized from a linked broker's
   account value. "Trade now" hands the order to the user's broker app;
@@ -53,41 +54,32 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
 
 ### Next
 
-- **Slice E, Today's second pass, approved by Jimmy on 2026-12-06** and handed
-  to the "IOS: Livermore" session: rows E1 to E4 in
-  [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6. Market today moves to the
-  top as a row of short index cards the user chooses by search; tapping one
-  opens a trend chart (1D to 10Y, read a date, select and zoom a range) with
-  the top and bottom 3 stocks for that range; the Watchlist section folds into
-  "Prices you care about", with Add on both sections. The planning session
-  reviews and merges each row (Jimmy, 2026-12-06: "you can merge the Slice E
-  PRs"; Slice E only) and, once E4 is in, recomputes the numbers against
-  production. It also runs the index-history backfill (Jimmy, 2026-12-06:
-  "you take over backfill and merge as well, as long as you can confirm data
-  quality and calculation accuracy"), dry run first; it needs him to run
-  `railway login` once.
-- **Slice E, phone (2026-12-06):** E3 (#424) is merged: Today opens with
-  Market today's short index cards and their search, both sections have Add,
-  and the watchlist lives inside Prices you care about. E4, the trend panel,
-  is draft PR #426 and merges next. The S&P stocks section is switched off
-  from the backend (#427), so the panel ships with the chart only until Jimmy
-  chooses how the ranking gets prices; #427 also stopped the ranking from
-  stalling the server.
-- **Slice E so far (2026-12-06):** E1 (#417) and E1b (#418) are merged and
-  live: `/api/today/markets`, `/api/today/markets/{id}/series`, and the daily
-  job keeps the catalogue's funds and five index levels current. The planning
-  session ran the backfill for all 14 symbols (54,608 rows) after checking the
-  data against an outside source; three known differences are recorded. E2
-  (#420, top and bottom 3 stocks) is merged and its arithmetic matches an
-  independent ranking of all 522 members; a guard against stale tickers (E2b,
-  #421) and E2c (#423) are merged. **Open, waiting on Jimmy:** neither quote
-  provider serves more than one quote per call on our plans (checked with the
-  key on 2026-12-06), so a live ranking of 522 stocks costs 522 calls per
-  refresh. The movers route answers from stored closes only (stale and
-  unscreened) until he chooses: a paid plan with bulk quotes, a daily price
-  job with the ranking as of the last close, or paced single calls. Do not
-  hammer `/api/today/markets/sp500/movers` in production. Then E3 and E4
-  on the phone. Details in `REVAMP_BUILD_WATCH.md`.
+- **Slice E, Today's second pass, is built and merged (2026-12-06).** Rows E1
+  to E4 of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6: #417, #418,
+  #420, #421, #423, #424, #425, #427 and #426; `main` is at `30cc8cf`. Today
+  now opens with Market today (short index cards the user chooses by search;
+  33 entries, four on by default); a card opens a trend chart, 1D to 10Y,
+  where a date can be read and a range selected and zoomed; the Watchlist
+  section is gone and its stocks live in "Prices you care about"; both
+  sections have Add. The planning session merged these at Jimmy's word
+  (Slice E only; that authority ends here) and ran the index-history backfill
+  (14 symbols, 54,608 rows).
+- **Checked after the last merge (2026-12-06, production, read-only):** all 33
+  entries and 9 ranges answer; 229 range changes and 77,964 ten-year points
+  agree with an outside source; all 33 cards equal the outside close and day
+  move. Every Today and panel request answers in under 0.8 s; a company page
+  opened before answers in under 1 s, and one nobody opened that week took
+  6.2 s (the known rebuild in the request path, not part of this slice). The
+  table is in `REVAMP_BUILD_WATCH.md`, "Slice E, delivery".
+- **Switched off, waiting on Jimmy:** the top 3 and bottom 3 stocks. Neither
+  quote provider serves more than one quote per call on our plans, so ranking
+  522 stocks live costs 522 calls per refresh. The panel says "Livermore isn't
+  ranking this index's stocks yet." until he chooses: a daily price job with
+  the ranking as of the last close (recommended; it is issue 33), a paid plan
+  with bulk quotes, or paced single calls. Do not hammer
+  `/api/today/markets/sp500/movers` in production.
+- **Not yet seen:** the daily refresh's first real run (Monday 2026-12-07,
+  5:40pm New York); the panel during a live session; anything signed in.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no

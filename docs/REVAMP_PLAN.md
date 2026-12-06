@@ -611,7 +611,8 @@ Every backend PR in this slice reports the same measurement for its routes,
 and every iOS PR the time from launch to Today's first content and from a tap
 to the chart, before and after.
 
-**After E4: the accuracy pass.** The planning session also times every page of
+**After E4: the accuracy pass (done 2026-12-06; results in
+`agent-system/REVAMP_BUILD_WATCH.md`, "Slice E, delivery").** The planning session also times every page of
 the app (Today, the panel and each range, a company page first and second
 time, Consider a trade, Plans, Ask) and reports the table. It recomputes, against
 production and independently of the builder's code: each card's number and
@@ -620,7 +621,10 @@ against the stored series; a selected range's change; and Top 3 and Bottom 3
 for one index over three ranges, from the stored member prices. It reports what
 matched, what did not, and what could not be checked.
 
-**Order: A → B → C → D → E.** A to D are merged.
+**Order: A → B → C → D → E.** A to D are merged. E is merged too (2026-12-06):
+E1 #417, E1b #418, E2 #420 with #421 and #423, E3 #424, E4 #426, and the fixes
+#425 and #427. One part of E4 ships switched off: Top 3 and Bottom 3, until
+Jimmy chooses how the ranking gets its prices (see "Bulk quotes" above).
 
 **Who builds:** the "IOS: Livermore" session carries every row, backend and
 iOS, one PR at a time and in this order: A2, A2b, B1, B2, B3, B4, C1, C2, C3,
