@@ -8,6 +8,16 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp E3: Today's second pass on the phone
+
+Today now opens with Market today: short cards (name, number, the day's move)
+that draw their last numbers at once and refresh behind, chosen from the
+catalogue through a search sheet (at least one stays on). The Markets and
+Watchlist sections are gone: every followed stock is in Prices you care about
+(level rows nearest first, then most unusual move), both sections have an Add
+button, and a price to watch is kept on the device as a distance, never a
+reminder. Today's calls are single-flight and read together: launch made six
+requests (each Today call twice) and now makes three for a new user.
 ## 2026-12-06 — Revamp E2b: movers leave out members that are no longer large companies
 
 Ranking every member against an outside source matched E2's arithmetic, and

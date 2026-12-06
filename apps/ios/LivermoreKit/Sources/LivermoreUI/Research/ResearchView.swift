@@ -2,8 +2,8 @@ import LivermoreAPI
 import LivermoreKit
 import SwiftUI
 
-/// The research home: how the market is doing, the names you follow, and
-/// search for anything else.
+/// Today: Market today, Ask, your stocks, the prices you care about, where
+/// money moved, and what you looked at last (revamp E3); search for anything else.
 struct ResearchView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -12,10 +12,6 @@ struct ResearchView: View {
     @State private var results: [SymbolMatch] = []
     @State private var isSearching = false
     @State private var searchError: String?
-    /// A month of closes per symbol, for the sparklines. Slower than quotes,
-    /// so prices show first and these fill in.
-    @State private var snapshots: [String: MarketSnapshot] = [:]
-    /// The search field is open: "Add your own stocks" opens it.
     @State private var searchOpen = false
     /// Where the tab has navigated: Today's tiles push onto it.
     @State private var path = NavigationPath()
@@ -24,14 +20,11 @@ struct ResearchView: View {
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
 
-    /// The market at a glance, through the ETFs that track each index.
-    private static let indices: [(symbol: String, name: String)] = [
-        ("SPY", "S&P 500"), ("QQQ", "Nasdaq 100"), ("DIA", "Dow 30"), ("IWM", "Small caps"),
-    ]
-
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
     private var watchlist: Watchlist { session.watchlist }
-    private var watched: [String] { Self.indices.map(\.symbol) + watchlist.symbols }
+    /// The cards' symbols: the only live quotes Today asks for. Followed
+    /// stocks' prices come with their moves.
+    private var cardSymbols: [String] { session.marketToday.shownSymbols }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -63,7 +56,7 @@ struct ResearchView: View {
             .listSectionSpacing(.compact)
             #endif
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visibleHeight = $0 }
-            .sheet(item: $todaySheet) { $0.content }
+            .sheet(item: $todaySheet) { $0.content(present: { todaySheet = $0 }) }
             .screenBackground()
             .navigationTitle("Today")
             .navigationDestination(for: String.self) { symbol in
@@ -72,11 +65,6 @@ struct ResearchView: View {
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
             .navigationDestination(for: AskRoute.self) { _ in AskView() }
             .toolbar {
-                #if os(iOS)
-                if trimmedQuery.isEmpty, !watchlist.entries.isEmpty {
-                    ToolbarItem(placement: .primaryAction) { EditButton() }
-                }
-                #endif
                 ToolbarItem(placement: .primaryAction) { AccountButton() }
             }
             // Always shown: by default iOS hides the field until the list is
@@ -94,14 +82,19 @@ struct ResearchView: View {
             .autocorrectionDisabled()
             .overlay { if isSearching && results.isEmpty { ProgressView() } }
             .task(id: trimmedQuery) { await search() }
-            .task(id: watched) { await loadSnapshots() }
             .refreshable {
                 if session.isSignedIn { await session.ask.refreshStatus() }
-                await session.quotes.refresh()
-                await loadSnapshots()
-                await loadToday(sectors: true)
+                async let catalogue: Void = session.marketToday.refreshCatalogue(force: true)
+                async let quotes: Void = session.quotes.refresh()
+                async let today: Void = loadToday(sectors: true)
+                _ = await (catalogue, quotes, today)
             }
-            .liveQuotes(watched)
+            .liveQuotes(cardSymbols)
+            // Every card's number is kept on the device, so the next launch
+            // draws it at once (R36).
+            .onChange(of: session.quotes.quotes) { _, quotes in session.marketToday.remember(quotes) }
+            // The catalogue: from the device, re-read in the background at most once a day (R37).
+            .task { await session.marketToday.refreshCatalogue() }
             // Today (revamp C2): on opening the tab, on returning to the app,
             // and with the tab's existing quote timer at most once a minute;
             // no second timer. Sectors change once a day: once per open.
@@ -136,7 +129,9 @@ struct ResearchView: View {
 
     @ViewBuilder
     private var home: some View {
-        // Ask (revamp D2): the first row, saying what Ask can do right now.
+        // Market today (revamp E3): first on the screen.
+        MarketTodaySection(edit: { todaySheet = .markets })
+        // Ask (revamp D2).
         Section {
             AskBar(open: { path.append(AskRoute()) }, signIn: { todaySheet = .signIn })
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -144,50 +139,10 @@ struct ResearchView: View {
         }
         // The tile block: about a third of the visible height, never over half.
         TodaySections(
-            openSearch: { searchOpen = true },
             open: { path.append($0) },
             blockHeight: min(visibleHeight / 3, visibleHeight / 2),
             sheet: $todaySheet
         )
-
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(Self.indices, id: \.symbol) { index in
-                        IndexCard(
-                            name: index.name, symbol: index.symbol,
-                            quote: session.quotes.quotes[index.symbol], snapshot: snapshots[index.symbol]
-                        )
-                    }
-                }
-                .padding(.horizontal, Metrics.screenPadding)
-            }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        } header: {
-            Text("Markets")
-        } footer: {
-            QuoteFreshnessLabel()
-        }
-
-        Section {
-            if watchlist.entries.isEmpty {
-                Text("Search for a company and tap the star on its page to follow it here.")
-                    .font(.subheadline).foregroundStyle(.inkSecondary)
-            }
-            ForEach(watchlist.entries) { entry in
-                NavigationLink(value: entry.symbol) {
-                    WatchRow(
-                        symbol: entry.symbol, name: entry.name,
-                        quote: session.quotes.quotes[entry.symbol], snapshot: snapshots[entry.symbol]
-                    )
-                }
-            }
-            .onDelete { watchlist.remove(atOffsets: $0) }
-            .onMove { watchlist.move(fromOffsets: $0, toOffset: $1) }
-        } header: {
-            Text("Watchlist")
-        }
 
         let recents = watchlist.recents.filter { !watchlist.contains($0.symbol) }
         if !recents.isEmpty {
@@ -213,29 +168,58 @@ struct ResearchView: View {
         }
     }
 
-    /// The user's stocks (or the largest companies for someone with none),
-    /// plus the symbols of open trades for "Prices you care about".
+    /// Today's calls, all at once (revamp E3, R36): the stocks and the
+    /// sectors together, the brokerage beside them (the tiles never wait for
+    /// it), then the stocks again only if holdings brought new symbols. Each
+    /// store call is single-flight, so a second trigger joins the first.
+    /// Month lines come last, for the rows on screen.
     private func loadToday(sectors: Bool) async {
-        if session.isSignedIn, session.brokerageLink.loadedAt == nil, !session.brokerageLink.isLoading {
-            await session.brokerageLink.refresh()
-        }
+        async let stocks: Void = loadStocks()
+        async let sectorsDone: Void = loadSectors(sectors)
+        async let brokerage: Void = loadBrokerage()
+        _ = await (stocks, sectorsDone, brokerage)
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        if holdings.contains(where: { session.today.moves[$0] == nil }) { await loadStocks() }
+        await loadMonthLines()
+    }
+
+    /// The user's stocks (or the largest companies for someone with none),
+    /// plus the symbols of open trades.
+    private func loadStocks() async {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
         let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
         let traded = session.plans.trades.filter { $0.state != .closed }.map(\.symbol)
-        if own.isEmpty { await session.today.refreshLargest() }
         var wanted = own
         for symbol in traded where !wanted.contains(symbol) { wanted.append(symbol) }
-        if !wanted.isEmpty { await session.today.refreshMoves(Array(wanted.prefix(TodayList.most))) }
-        if sectors || session.today.sectors.isEmpty { await session.today.refreshSectors() }
+        if own.isEmpty {
+            async let largest: Void = session.today.refreshLargest()
+            async let moves: Void = wanted.isEmpty ? () : session.today.refreshMoves(Array(wanted.prefix(TodayList.most)))
+            _ = await (largest, moves)
+        } else {
+            await session.today.refreshMoves(Array(wanted.prefix(TodayList.most)))
+        }
     }
 
-    private func loadSnapshots() async {
-        let wanted = watched.filter { snapshots[$0] == nil }
-        guard !wanted.isEmpty else { return }
-        if let loaded = try? await session.research.snapshots(wanted) {
-            snapshots.merge(loaded) { _, new in new }
+    private func loadSectors(_ always: Bool) async {
+        if always || session.today.sectors.isEmpty { await session.today.refreshSectors() }
+    }
+
+    private func loadBrokerage() async {
+        if session.isSignedIn, session.brokerageLink.loadedAt == nil, !session.brokerageLink.isLoading {
+            await session.brokerageLink.refresh()
         }
+    }
+
+    /// The month lines for the plain rows on screen: after everything else,
+    /// only those not kept yet, with a time limit (MonthLines).
+    private func loadMonthLines() async {
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        let watchlist = session.watchlist.isUntouchedStarter && holdings.isEmpty ? [] : session.watchlist.symbols
+        let rows = PricesYouCareAbout.rows(trades: PricesYouCareAbout.tradeLevels(session.plans.trades), watchlist: watchlist, holdings: holdings,
+                                           watched: session.watchedPrices.levels, moves: session.today.moves)
+        let shown = rows.plain.prefix(PricesYouCareAbout.shown).map(\.symbol)
+        if !shown.isEmpty { await session.monthLines.load(Array(shown)) }
     }
 
     private func search() async {
@@ -260,82 +244,6 @@ struct ResearchView: View {
             searchError = error.message
         }
         isSearching = false
-    }
-}
-
-/// One index, through the ETF that tracks it.
-private struct IndexCard: View {
-    let name: String
-    let symbol: String
-    let quote: LiveQuote?
-    let snapshot: MarketSnapshot?
-
-    private var price: Double? { quote?.price ?? snapshot?.lastPrice }
-    /// Quotes report the day's move in percent points; snapshots as a fraction.
-    private var change: Double? { quote.map { $0.changePercent / 100 } ?? snapshot?.changePct }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(name).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 4)
-                Text(symbol).font(.caption2.weight(.semibold).monospaced()).foregroundStyle(.inkSecondary)
-            }
-            if let snapshot, snapshot.sparkline.count > 1 {
-                Sparkline(values: snapshot.sparkline).frame(height: 34)
-            } else {
-                Color.clear.frame(height: 34)
-            }
-            if let price {
-                LivePriceText(price: price).font(.subheadline.weight(.semibold))
-            } else {
-                SkeletonBlock(height: 16, width: 70)
-            }
-            ChangePill(fraction: change, compact: true)
-        }
-        .padding(12)
-        .frame(width: 148, alignment: .leading)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .strokeBorder(Color.hairline.opacity(0.6), lineWidth: 0.5)
-        )
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A followed company: who, the month's shape, the price and the day's move.
-private struct WatchRow: View {
-    let symbol: String
-    let name: String
-    let quote: LiveQuote?
-    let snapshot: MarketSnapshot?
-
-    private var price: Double? { quote?.price ?? snapshot?.lastPrice }
-    private var change: Double? { quote.map { $0.changePercent / 100 } ?? snapshot?.changePct }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(symbol).font(.headline.monospaced())
-                Text(name).font(.caption).foregroundStyle(.inkSecondary).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            if let snapshot, snapshot.sparkline.count > 1 {
-                Sparkline(values: snapshot.sparkline).frame(width: 64, height: 28)
-            }
-            VStack(alignment: .trailing, spacing: 3) {
-                if let price {
-                    LivePriceText(price: price).font(.subheadline.weight(.semibold))
-                } else {
-                    SkeletonBlock(height: 14, width: 60)
-                }
-                ChangePill(fraction: change, compact: true)
-            }
-            .frame(minWidth: 84, alignment: .trailing)
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
     }
 }
 

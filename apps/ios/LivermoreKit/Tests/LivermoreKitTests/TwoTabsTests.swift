@@ -74,6 +74,15 @@ struct TwoTabsTests {
         #expect(reach.contains("TradeNowView") && reach.contains("BrokerageView") && reach.contains("TradeDetailView"))
         // Ask (revamp D2) is reached from Today.
         #expect(reach.contains("AskBar") && reach.contains("AskView"))
+        // Market today and the Add sheet (revamp E3), and the screenshot import
+        // the Watchlist section used to hold (R34).
+        #expect(reach.contains("MarketTodaySection"))
+        // Today's sheets are TodaySheet's cases (named, not constructed, so
+        // the lexical graph doesn't follow them): ResearchView presents them.
+        #expect(graph.bodies["ResearchView"]?.contains("TodaySheet?") == true)
+        let sheets = graph.reachable(from: "TodaySheet")
+        #expect(sheets.contains("MarketSearchSheet") && sheets.contains("AddStockSheet"))
+        #expect(sheets.contains("ScreenshotImportView"))
         for name in Self.removed {
             #expect(!reach.contains(name), "\(name) is reachable from RootView")
         }

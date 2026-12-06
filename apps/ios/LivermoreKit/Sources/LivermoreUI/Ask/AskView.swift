@@ -51,7 +51,7 @@ struct AskView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .sheet(item: $sheet) { $0.content }
+        .sheet(item: $sheet) { $0.content(present: { sheet = $0 }) }
         .task {
             if ask.status == nil { await ask.refreshStatus() }
             #if DEBUG
