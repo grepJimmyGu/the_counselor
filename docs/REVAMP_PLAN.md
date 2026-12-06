@@ -198,7 +198,9 @@ and the risk row is replaced by one line, "Link a broker to size this trade".
 constant or one function, so it is cheap to change:
 
 - **Prefill.** Entry = the price now. Give-up = the nearest key level on the
-  losing side at least one average daily range away, else two ranges. Target =
+  losing side between one and three average daily ranges away, else two
+  ranges. (The upper bound was added after A3: on a stock far from its levels
+  the first rule opened with a give-up price 18.5% away.) Target =
   the nearest key level on the winning side at least twice the give-up
   distance, else twice that distance. Mirrored for a put. *This differs from
   the prototype, which put the entry at a key level above the price; see Q9.*
@@ -208,7 +210,11 @@ constant or one function, so it is cheap to change:
   count, and the dates the tries run from and to are shown.
 - **Time limit.** A try that reaches neither price in 60 trading days is
   counted as reaching neither. Same for both horizons; see Q10.
-- **Odds** are over tries that entered. When the entry is not the price now,
+- **Odds** are the target's share of the tries that reached the target or the
+  give-up price, because break-even is defined over those. The share that ran
+  out of time is shown beside it as its own number. (Changed after A3, which
+  divided by every finished try: on NVDA that read "1%, needs 33%" when 167 of
+  240 tries had simply run out of time.) When the entry is not the price now,
   the screen says on how many days it was reached. An entry above the price is
   taken to fill at the entry price.
 - **Duration** is the median over tries that reached the target or the give-up
@@ -240,7 +246,8 @@ Make                 = shares × |target − entry|
 Contracts (option)   = floor(risk budget ÷ (premium × 100)); the premium is the whole risk
 Make (option)        = contracts × 100 × max(0, distance past the strike at the target − premium)
 Break-even           = give-up distance ÷ (give-up distance + target distance)
-Odds                 = share of past tries on which the target was reached before the give-up price
+Odds                 = tries that reached the target ÷ tries that reached the target or the give-up price
+Ran out of time      = tries that reached neither in 60 trading days, shown beside the odds
 Duration             = median trading days from entry to either outcome
 Wind                 = how many of the three weighted signals lean the way the trade needs
 ```

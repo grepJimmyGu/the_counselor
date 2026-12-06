@@ -37,7 +37,8 @@ with IOS:Livermore, hand off work when needed."
 |---|---|---|
 | A1 Price tab signals | "Revamp A1" | **Merged**, PR #400 |
 | A2 Account value (backend), then the other backend rows | "Revamp A1" | Told to start A2; plan to the reviewer first, with the response shape for A3 |
-| A3, A3b, A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | A3 has the go-ahead and A1 is on main; told to start |
+| A3 the trade screen | "IOS: Livermore" | **Merged**, PR #401 |
+| A3b, A4, B4, C2, C3, D2 (iOS) | "IOS: Livermore" | Told to start A3b, with two fixes from the A3 review |
 
 ## Sign-offs
 
@@ -45,6 +46,7 @@ with IOS:Livermore, hand off work when needed."
 |---|---|---|
 | 2026-12-05 | A3 plan from IOS: Livermore | Go-ahead, with five corrections: no dead slider when no broker is linked; no dead-end (new row A3b adds "Trade now"); R20 checked with the bottom bar's height reserved; the entry-at-price-now prefill and the 60-day limit kept as single constants; three additions to the Odds card (entry reached on X of N days, the dates tried, how an entry above the price fills) |
 | 2026-12-05 | PR #400, A1 | Reviewed, on plan. Diff read in full for the logic; eight files, all in the Price tab's scope. The two new signals match the hand calculation in the PR (NVDA: -11.5%, -7.6%) and the same numbers were seen in the app on an iPhone 17e simulator against production: both horizons, a signal opened to its arithmetic and chart, and a method sheet. All ten checks passed. **Merged 2026-12-05 as 3cc3c98** |
+| 2026-12-05 | PR #401, A3 the trade screen | Reviewed, on plan and on the prototype. Read: the replay changes line by line, the structure of the new arithmetic, the hand-check table (screen = independent replay = old test). Seen on an iPhone 17e (390 × 844) in sample-account mode: the way in, the whole screen with the slider, the Odds clip. R20 holds there with about 12 pt to spare once a 70 pt bottom bar is added. iOS tests (326) and the simulator build passed; the Swift scan was not waited for. **Merged 2026-12-05 as ff0af25.** Two fixes sent to A3b: the odds denominator, and an upper bound on the prefilled give-up distance |
 
 ## Issues collected (not blocking)
 
@@ -54,6 +56,11 @@ with IOS:Livermore, hand off work when needed."
 | 2 | A1 | On a signal card, when the value is at the end of its scale the marker sits off the left end of the track, and the track starts at a different place on each card because the value's width varies | 2026-12-05, seen in the simulator |
 | 3 | A1 | Not seen by anyone: dark mode, VoiceOver, a stock with under 200 days of history (tests only), and a live market session. The PR says so | 2026-12-05 |
 | 4 | Backend | Found by the A1 builder: `/api/data/daily/{symbol}` returns different `adjusted_close` values for the same days depending on the `start` asked for. The app always asks for six years, so it agrees with itself. Outside the revamp; belongs with the price-basis work | 2026-12-05 |
+| 5 | A3 | Fixed in A3b: the odds headline divided by every finished try, so many timeouts made a trade look worse than its break-even comparison supports | 2026-12-05, seen on NVDA |
+| 6 | A3 | Fixed in A3b: the prefill could open with a give-up price 18.5% from the entry when key levels were far away | 2026-12-05, seen on NVDA |
+| 7 | A3 | On a 390 × 844 phone the payoff line wraps to three lines and leaves about 12 pt above the future bottom bar. It fits, with no room to add height | 2026-12-05 |
+| 8 | A3 | Not seen by anyone: Put on the sample chain, signed out, dark mode, VoiceOver, larger text sizes | 2026-12-05 |
+| 9 | Process | Merges no longer wait for the Swift code scan (about 25 minutes, not required by main). Its result is read afterwards; scans for #400 passed, #401 pending at merge | 2026-12-05 |
 
 ## Stops
 
