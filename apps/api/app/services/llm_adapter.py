@@ -241,6 +241,55 @@ class OpenAICompatibleProvider:
             raise LLMAdapterError(f"LLM streaming request failed: {exc}") from exc
 
 
+    async def complete(
+        self,
+        *,
+        model: str,
+        messages: list[dict],
+        max_completion_tokens: int,
+        timeout_seconds: float,
+    ) -> tuple[str, dict | None]:
+        """One non-streamed JSON completion over a full message list, with an
+        output ceiling and its own timeout (revamp D1, Ask). Returns the text
+        and the provider's `usage` dict. No tools are ever sent.
+
+        `generate` and `stream_chat` are untouched: their callers' requests
+        stay exactly as they were."""
+        endpoint = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.settings.llm_api_key}",
+            "Content-Type": "application/json",
+        }
+        body = {
+            "model": model,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "max_completion_tokens": max_completion_tokens,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+                response = await client.post(endpoint, headers=headers, json=body)
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise LLMAdapterError(f"LLM request failed: {type(exc).__name__}") from exc
+        try:
+            data = response.json()
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise LLMAdapterError("LLM response did not match the expected chat completion shape.") from exc
+        if not isinstance(content, str) or not content.strip():
+            raise LLMAdapterError("LLM returned an empty completion.")
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+        return content.strip(), usage
+
+
+@dataclass(frozen=True)
+class JSONCompletion:
+    data: dict
+    tokens_in: int
+    tokens_out: int
+
+
 class LLMGateway:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -397,6 +446,39 @@ class LLMGateway:
             raise LLMAdapterError(
                 f"LLM response could not be parsed as JSON: {exc}"
             ) from exc
+
+
+    async def complete_json(
+        self,
+        *,
+        messages: list[dict],
+        model: str,
+        max_completion_tokens: int,
+        timeout_seconds: float,
+    ) -> JSONCompletion:
+        """A JSON object from one non-streamed completion, with token counts.
+        Raises LLMAdapterError on any failure, a timeout included."""
+        if not model:
+            raise LLMAdapterError("No model is configured for this LLM task.")
+        provider = self._require_provider()
+        if not hasattr(provider, "complete"):
+            raise LLMAdapterError(f"Provider {type(provider).__name__} cannot complete a message list.")
+        text, usage = await provider.complete(
+            model=model, messages=messages,
+            max_completion_tokens=max_completion_tokens, timeout_seconds=timeout_seconds,
+        )
+        try:
+            data = json.loads(self._extract_json_object(text))
+        except (json.JSONDecodeError, LLMAdapterError) as exc:
+            raise LLMAdapterError("LLM response could not be parsed as JSON.") from exc
+        if not isinstance(data, dict):
+            raise LLMAdapterError("LLM response was not a JSON object.")
+        usage = usage or {}
+        return JSONCompletion(
+            data=data,
+            tokens_in=int(usage.get("prompt_tokens") or 0),
+            tokens_out=int(usage.get("completion_tokens") or 0),
+        )
 
 
 @lru_cache(maxsize=1)

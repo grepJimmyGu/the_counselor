@@ -146,6 +146,27 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = ""
     llm_timeout_seconds: float = 45.0
+    # Ask (revamp D1): questions answered only from news and market data
+    # Livermore collected. OFF by default: while off it calls no model,
+    # fetches nothing and writes nothing. Turning it on is ASK_ENABLED=true.
+    ask_enabled: bool = False
+    # Empty means LLM_MODEL. Same provider, key and base URL; a cheaper model
+    # the same host serves can be set here without a code change.
+    ask_model: str = ""
+    # Questions per user per rolling 24 hours that reached the model (a
+    # provider failure is not counted against the user).
+    ask_daily_cap: int = 20
+    # Questions across all users per rolling 24 hours, provider failures
+    # included: the ceiling on a day's spend.
+    ask_global_daily_cap: int = 2000
+    # Sent as max_completion_tokens; reasoning tokens count inside it.
+    ask_max_output_tokens: int = 600
+    # The model call's own timeout. The route is async and holds no database
+    # connection while it waits.
+    ask_timeout_seconds: float = 30.0
+    # Questions waiting on the model at once, per process. Past it a new one
+    # is told Ask is busy rather than queued.
+    ask_max_concurrent: int = 20
     database_url: str = "sqlite:///./strategylab_ai.db"
     # Postgres connections. SQLAlchemy's defaults are 5 + 10 overflow = 15,
     # and FastAPI runs up to 40 plain-`def` routes at once, each holding one
