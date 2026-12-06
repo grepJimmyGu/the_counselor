@@ -15,6 +15,8 @@ struct PlanRoute: Hashable {
 /// so the tab reads as it did before for someone who has none.
 struct PlansSection: View {
     @Environment(AppSession.self) private var session
+    /// The Plans tab (revamp C3): with no trades, say how one gets here.
+    var standalone = false
 
     private var plans: TradePlans { session.plans }
 
@@ -22,9 +24,14 @@ struct PlansSection: View {
         if plans.trades.isEmpty {
             if plans.loadedAt != nil {
                 Section {
-                    Label("Trades you watch or place appear here.", systemImage: "binoculars")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("plans-empty")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Trades you watch or place appear here.", systemImage: "binoculars")
+                        if standalone {
+                            Text("Open a stock, tap Consider a trade, then Watch or I placed it.")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("plans-empty")
                 }
             } else if let failure = plans.failure {
                 Section { Text(failure.message).font(.subheadline).foregroundStyle(.secondary) }

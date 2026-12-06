@@ -2,19 +2,22 @@ import LivermoreKit
 import Observation
 import SwiftUI
 
+/// The two tabs (revamp C3): Today and Plans. Account opens from a button at
+/// the top right of both.
 enum AppTab: Hashable {
-    case research, strategies, agent, actions, account
+    case today, plans
 }
 
 /// Which tab is showing. Shared so that one screen can send the user to
-/// another tab, as the agent does for exits waiting in Actions.
+/// another tab, as "Watching" on the trade screen does for Plans.
 @MainActor
 @Observable
 final class TabRouter {
-    var tab: AppTab = .research
+    var tab: AppTab = .today
 }
 
-/// The five areas of the app.
+/// The app's two areas. The Strategies, Agent and Actions tabs and the
+/// Account tab of before C3 are gone; Account is a sheet from either tab.
 struct MainTabView: View {
     @Environment(AppSession.self) private var session
     @State private var router = TabRouter()
@@ -22,40 +25,61 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $router.tab) {
             ResearchView()
-                .tabItem { Label("Research", systemImage: "magnifyingglass") }
-                .tag(AppTab.research)
+                .tabItem { Label("Today", systemImage: "sun.max") }
+                .tag(AppTab.today)
 
-            StrategiesView()
-                .tabItem { Label("Strategies", systemImage: "chart.line.uptrend.xyaxis") }
-                .tag(AppTab.strategies)
+            PlansTab()
+                .tabItem { Label("Plans", systemImage: "binoculars") }
+                // Trades with a reminder the user has not read.
+                .badge(session.plans.waitingCount)
+                .tag(AppTab.plans)
+        }
+        .environment(router)
+        // What the two tabs and Account need, before either is opened: the
+        // trades (Plans' badge) and whether the agent is on (Account's row).
+        .task(id: session.isSignedIn) {
+            if session.isSignedIn {
+                await session.plans.refresh()
+                await session.agent.loadProfile()
+            }
+        }
+    }
+}
 
-            AgentView()
-                .tabItem { Label("Agent", systemImage: "sparkles") }
-                .badge(session.agent.attentionCount)
-                .tag(AppTab.agent)
+/// The person button at the top right of both tabs: the name's initial when
+/// signed in, a plain person when not. Opens Account, or Sign in.
+struct AccountButton: View {
+    @Environment(AppSession.self) private var session
+    @State private var open = false
 
-            ActionsView()
-                .tabItem { Label("Actions", systemImage: "bell.badge") }
-                // Exits waiting on a decision, and trades with an unread reminder.
-                .badge(session.actionsBadge)
-                .tag(AppTab.actions)
+    private var initial: String? {
+        guard case .signedIn(let user) = session.state else { return nil }
+        let name = user.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? user.email
+        return name.first.map { String($0).uppercased() }
+    }
 
+    var body: some View {
+        Button { open = true } label: {
+            if let initial {
+                Text(initial)
+                    .font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Color.brand, in: Circle())
+            } else {
+                Image(systemName: "person.crop.circle").font(.title3)
+            }
+        }
+        .accessibilityLabel(session.isSignedIn ? "Account" : "Sign in")
+        .accessibilityIdentifier("account-button")
+        // Signing in from the sheet returns to the tab it was opened from.
+        .onChange(of: session.isSignedIn) { _, signedIn in if signedIn { open = false } }
+        .sheet(isPresented: $open) {
             Group {
                 if session.isSignedIn {
-                    AccountView()
+                    AccountView(asSheet: true)
                 } else {
                     SignInView()
                 }
-            }
-            .tabItem { Label("Account", systemImage: "person.crop.circle") }
-            .tag(AppTab.account)
-        }
-        .environment(router)
-        // The badges have to be right before their tabs are ever opened.
-        .task(id: session.isSignedIn) {
-            if session.isSignedIn {
-                await session.refreshWaiting()
-                await session.agent.load()
             }
         }
     }

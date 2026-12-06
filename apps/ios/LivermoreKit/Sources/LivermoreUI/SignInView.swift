@@ -6,6 +6,7 @@ import SwiftUI
 struct SignInView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(\.dismiss) private var dismiss
 
     private enum Mode: String, CaseIterable, Identifiable {
         case signIn = "Sign in"
@@ -74,6 +75,10 @@ struct SignInView: View {
             }
             .screenBackground()
             .navigationTitle("")
+            // Opened as a sheet from the Account button (C3).
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
             // The checklist sits under the keyboard while the password is being
             // typed, so what is still missing is repeated just above the keys.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -103,7 +108,7 @@ struct SignInView: View {
                     .frame(width: 52, height: 52)
                     .background(Color.brand, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 Text("Livermore").font(.largeTitle.weight(.bold))
-                Text("Research a company, test a strategy on it, and act on it through your own broker.")
+                Text("See what is moving, consider a trade, and take it to your own broker.")
                     .font(.subheadline).foregroundStyle(.inkSecondary)
             }
             .padding(.vertical, 4)
@@ -176,7 +181,7 @@ struct SignInView: View {
             .listRowBackground(Color.clear)
         } footer: {
             Text(mode == .create
-                ? "A free account saves your strategies, tracks positions against them and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
+                ? "A free account keeps the trades you watch, reminds you about them and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
                 : "Use the email and password from your Livermore account. Research tool, not advice.")
         }
     }

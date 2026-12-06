@@ -7,6 +7,10 @@ directly; the website is not in the path.
 
 What the app does, and how far each part has been checked.
 
+> **Since C3 (two tabs)** the rows for building a strategy, saved strategies,
+> acting on a strategy, Actions, the order ticket and options describe screens
+> a user can no longer reach. See "Two tabs (revamp C3)".
+
 | Area | What a user can do | Checked |
 |---|---|---|
 | Research | Market strip and a watchlist with sparklines; search; company page in two tabs — **Financials** (the latest 10-Q or 10-K: what changed, flagged; every metric's nine-quarter trend) and **Price** (chart from today in 5-minute steps to five years, signals, trend model, key levels, entry and exit test); news & sentiment; supply chain | Price tab against production. Financials against real SEC data through a local backend — the endpoint is PR #376, not yet deployed |
@@ -308,10 +312,22 @@ The sample account passes public market data (quotes, daily history, the 1D
 and 1W prices, the overview) through to the live API, so the Price tab is live
 in `-demo` too.
 
+## Two tabs (revamp C3)
+
+The app is **Today** and **Plans**, with an **Account** button at the top right of both.
+
+- **Today** is the Research screen: Today's treemap, prices you care about and where money moved, then Markets, Watchlist and Recently viewed; search, the company page and the trade screen open from it. It works signed out.
+- **Plans** lists every trade kept with Watch or "I placed it". Signed out it says to sign in with the Account button. Its badge counts trades with unread reminders.
+- **Account** opens as a sheet: the account, Brokerage (holdings and sizing only; no orders) and sign out. Signed out the button opens sign-in, which closes itself once signed in. If the user's portfolio agent is on, a row turns it off (`PUT /api/agent/profile` with `enabled: false`); there is no other agent screen.
+- **At launch, signed in:** `GET /api/trades`, `GET /api/trades/reminders`, `GET /api/agent/profile`. The notice inbox, unresolved exits and agent findings are no longer read.
+- **Unlinked, still compiled:** Strategies and strategy detail, Declare a position, the template gallery and setup, the Agent tab and its chat and settings, Actions (exits, notices, mutes), saved option plans, the option builder and both order tickets. `TwoTabsTests` parses `LivermoreUI` and fails if any of them can be reached from `RootView`. The sections below on strategies, the agent, orders and options describe those files, not what a user sees.
+- **The watchlist** stays on the device (UserDefaults), across sign-out and sign-in.
+- Checked against: `TwoTabsTests` (5); the sample account and signed out on an iPhone 17e (390 × 844), light, dark and one larger text size.
+
 ## Plans: trades kept from the trade screen (revamp B4)
 
 - **Watch** (beside "Trade now" on the trade screen) keeps the trade, watching. **"I placed it"** (on "Take it to your broker", or on a watched trade) records the price and size the user entered at the broker. Livermore places no order; the requests are `/api/trades*` and `/api/me/notices/read` only.
-- **Plans** sits at the top of the Actions tab until C3 reshapes it: "Needs you" (trades with an unread reminder, only when there is one), then every trade. With no trades it is one line. The tab's badge counts exits plus trades with unread reminders, loaded at launch (`AppSession.refreshWaiting()`).
+- **Plans** is its own tab since C3: "Needs you" (trades with an unread reminder, only when there is one), then every trade. With no trades it is one line. The tab's badge counts exits plus trades with unread reminders, loaded at launch (`AppSession.refreshWaiting()`).
 - **A trade's page** shows its prices, its reminders as sent (the server's own words and times), and what can be done: move a price, I placed it, close with how it ended (a watched trade only as "other"), delete. Opening it marks its reminders read.
 - **What is said about reminders** comes only from `GET /api/trades/reminders`: sending, not sending ("Livermore isn't sending trade reminders yet."), or couldn't check.
 - Sample account: `DemoTrades` (NVDA watched with an unread reminder, an AAPL call in a trade, AMD closed). Launch arguments `-demoNoTrades`, `-demoRemindersOff`, `-demoRemindersUnknown`, `-demoSlowBroker` show the other states.
@@ -319,7 +335,7 @@ in `-demo` too.
 
 ## Today (revamp C2)
 
-At the top of the Research tab until C3, above Markets, Watchlist and Recently viewed (unchanged):
+At the top of the Today tab (the Research screen, renamed in C3), above Markets, Watchlist and Recently viewed (unchanged):
 
 - **Your stocks.** A squarified treemap (`TileLayout`) in a frame of a third of the visible height, never over half, the same for any number of stocks.
   - Tile weight is |today's move ÷ normal day| (at least 0.25). Colour is direction and strength, in four steps.
@@ -338,8 +354,9 @@ At the top of the Research tab until C3, above Markets, Watchlist and Recently v
 
 ## The portfolio agent
 
-A fifth tab, Agent, between Strategies and Actions. Nothing that existed was
-changed: the agent opens the screens that were already there.
+**Since C3 the Agent tab is unlinked**; Account can only turn the agent off.
+What follows describes the unlinked screens and the backend, which still runs
+for anyone who leaves the agent on.
 
 | Part | What it does |
 |---|---|
@@ -407,6 +424,9 @@ The password rules exist twice, in `PasswordPolicy.swift` and the backend's
 same verdicts; change both together.
 
 ## How orders work
+
+**Since C3 neither order ticket can be reached**; the user places trades in
+their own broker's app. What follows describes the unlinked code.
 
 Livermore is a guide; the user's broker executes. Three rules are built into
 the code, not left to the screens:
