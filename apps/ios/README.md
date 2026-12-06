@@ -312,6 +312,17 @@ The sample account passes public market data (quotes, daily history, the 1D
 and 1W prices, the overview) through to the live API, so the Price tab is live
 in `-demo` too.
 
+## Ask (revamp D2)
+
+A question about a stock or the market, answered by the backend's `/api/ask` (D1) only from the news and market data Livermore collected. Signed in only; the server's `ASK_ENABLED` is off until Jimmy turns it on.
+
+- **The bar** is Today's first row. It reads `/api/ask/status` when Today opens, on returning to the app and on pull to refresh (never signed out) and says the truth before anything is typed: "Sign in to ask…" (opens sign-in), "Ask isn't switched on yet", "Ask has no language model configured", "Ask again after 3:25 AM", or the field with "17 left today". Every answer's `questions_left` / `resets_at` updates it at once.
+- **The screen** (pushed on Today's stack): the line saying where a question goes, built from the status route's `provider_host`; up to three starting questions from Today's tile order (each sends `symbol`); each answer as one paragraph, a picture drawn from `picture` (30 closes with Swift Charts, or five weekly money-flow blocks), "What this used" with source and date (news opens in Safari; the drawn item is tagged), "Open AAPL", "Also named", and a sector answer's "Open Technology" sheet. Every status has its own plain state; `rejected` never shows the paragraph. The field stops at 500 characters and shows a count past 400; a 422 puts the question back in the field.
+- **Nothing is kept:** this visit's questions and answers live in `AskStore` in memory, cleared on sign-out. No history view.
+- **Sent:** `{question, symbol?}` and the bearer token, nothing else (`AskTests`).
+- **Sample account** (`-demo`): answered from fixtures as the real route would answer (a symbol, two symbols, a sector, the market, "should I buy" described, an unknown `$TICKER` found nothing); nothing is sent. `-demoAskOff`, `-demoAskCap`, `-demoAskStatus <status|network>` and `-demoAskDraft <question>` show every state.
+- Checked against: `AskTests` (14) with the generated client; the sample account on an iPhone 17e (390 × 844), light, dark and one larger text size. Not checked: a real answer (Ask is off in production).
+
 ## Two tabs (revamp C3)
 
 The app is **Today** and **Plans**, with an **Account** button at the top right of both.

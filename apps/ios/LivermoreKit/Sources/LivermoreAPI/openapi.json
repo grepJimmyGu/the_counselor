@@ -423,6 +423,144 @@
     "title": "ArchitectureTransition",
     "type": "object"
    },
+   "AskAnswer": {
+    "properties": {
+     "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "other_symbols": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Other Symbols",
+      "type": "array"
+     },
+     "paragraph": {
+      "title": "Paragraph",
+      "type": "string"
+     },
+     "picture": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClosesPicture"
+       },
+       {
+        "$ref": "#/components/schemas/SectorFlowPicture"
+       }
+      ],
+      "title": "Picture"
+     },
+     "questions_left": {
+      "title": "Questions Left",
+      "type": "integer"
+     },
+     "resets_at": {
+      "format": "date-time",
+      "title": "Resets At",
+      "type": "string"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "answered",
+       "nothing_found",
+       "no_model",
+       "turned_off",
+       "daily_cap",
+       "busy",
+       "provider_failed",
+       "rejected"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "used": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/UsedItem"
+      },
+      "title": "Used",
+      "type": "array"
+     }
+    },
+    "required": [
+     "status",
+     "as_of"
+    ],
+    "title": "AskAnswer",
+    "type": "object"
+   },
+   "AskRequest": {
+    "properties": {
+     "question": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     },
+     "symbol": {
+      "maxLength": 12,
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "AskRequest",
+    "type": "object"
+   },
+   "AskStatusView": {
+    "properties": {
+     "daily_cap": {
+      "title": "Daily Cap",
+      "type": "integer"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "model_configured": {
+      "title": "Model Configured",
+      "type": "boolean"
+     },
+     "provider_host": {
+      "title": "Provider Host",
+      "type": "string"
+     },
+     "questions_left": {
+      "title": "Questions Left",
+      "type": "integer"
+     },
+     "resets_at": {
+      "format": "date-time",
+      "title": "Resets At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "model_configured",
+     "daily_cap",
+     "questions_left"
+    ],
+    "title": "AskStatusView",
+    "type": "object"
+   },
    "AssetBehaviorFingerprintResponse": {
     "properties": {
      "asset_type": {
@@ -1464,6 +1602,52 @@
     ],
     "title": "ClarificationState",
     "type": "string"
+   },
+   "ClosePoint": {
+    "properties": {
+     "close": {
+      "title": "Close",
+      "type": "number"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "date",
+     "close"
+    ],
+    "title": "ClosePoint",
+    "type": "object"
+   },
+   "ClosesPicture": {
+    "properties": {
+     "kind": {
+      "const": "closes",
+      "default": "closes",
+      "title": "Kind",
+      "type": "string"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/ClosePoint"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "points"
+    ],
+    "title": "ClosesPicture",
+    "type": "object"
    },
    "CnSearchResult": {
     "properties": {
@@ -3471,6 +3655,24 @@
      "sent"
     ],
     "title": "FiredReminder",
+    "type": "object"
+   },
+   "FlowWeek": {
+    "properties": {
+     "cmf": {
+      "title": "Cmf",
+      "type": "number"
+     },
+     "week_ending": {
+      "format": "date",
+      "title": "Week Ending",
+      "type": "string"
+     }
+    },
+    "required": [
+     "week_ending"
+    ],
+    "title": "FlowWeek",
     "type": "object"
    },
    "ForwardFinancials": {
@@ -8424,6 +8626,37 @@
     "title": "SectorBreakdown",
     "type": "object"
    },
+   "SectorFlowPicture": {
+    "properties": {
+     "etf": {
+      "title": "Etf",
+      "type": "string"
+     },
+     "kind": {
+      "const": "sector_flow",
+      "default": "sector_flow",
+      "title": "Kind",
+      "type": "string"
+     },
+     "return_5d": {
+      "title": "Return 5D",
+      "type": "number"
+     },
+     "weeks": {
+      "items": {
+       "$ref": "#/components/schemas/FlowWeek"
+      },
+      "title": "Weeks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "etf",
+     "weeks"
+    ],
+    "title": "SectorFlowPicture",
+    "type": "object"
+   },
    "SectorStocksView": {
     "properties": {
      "etf": {
@@ -12327,6 +12560,53 @@
     "title": "UsageThisMonth",
     "type": "object"
    },
+   "UsedItem": {
+    "description": "One thing the answer was given and used, dated.",
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "news",
+       "move",
+       "closes",
+       "sector"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "shown_as_picture": {
+      "default": false,
+      "title": "Shown As Picture",
+      "type": "boolean"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "label"
+    ],
+    "title": "UsedItem",
+    "type": "object"
+   },
    "UserMe": {
     "properties": {
      "avatar_url": {
@@ -13655,6 +13935,69 @@
     "summary": "Anonymous Entitlements",
     "tags": [
      "anonymous"
+    ]
+   }
+  },
+  "/api/ask": {
+   "post": {
+    "operationId": "ask_api_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AskAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ask",
+    "tags": [
+     "ask"
+    ]
+   }
+  },
+  "/api/ask/status": {
+   "get": {
+    "description": "Whether Ask is on, and how many questions this user has left. No model call.",
+    "operationId": "ask_status_api_ask_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AskStatusView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Ask Status",
+    "tags": [
+     "ask"
     ]
    }
   },

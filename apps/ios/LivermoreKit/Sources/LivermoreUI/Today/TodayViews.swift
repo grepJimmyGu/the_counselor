@@ -42,15 +42,18 @@ struct TodaySections: View {
 
     private var showsLargest: Bool { list.symbols.isEmpty }
 
-    private var tileMoves: [TodayMove] {
-        let symbols = showsLargest ? (today.largest?.companies.map(\.symbol) ?? []) : list.symbols
-        let moves = symbols.compactMap { today.moves[$0] ?? placeholder($0) }
-        // Most unusual first; stale and unknown ones by weight at the end.
-        return moves.sorted { $0.style.weight > $1.style.weight }
-    }
+    private var tileMoves: [TodayMove] { Self.tileMoves(session) }
 
-    private func placeholder(_ symbol: String) -> TodayMove {
-        TodayMove(symbol: symbol)
+    /// The tiles in their order: the user's own stocks, or the largest
+    /// companies for a new user; most unusual first, stale and unknown ones
+    /// by weight at the end. Ask's starting questions use the same order.
+    static func tileMoves(_ session: AppSession) -> [TodayMove] {
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        let own = session.watchlist.isUntouchedStarter && holdings.isEmpty
+            ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
+        let symbols = own.isEmpty ? (session.today.largest?.companies.map(\.symbol) ?? []) : own
+        let moves = symbols.compactMap { session.today.moves[$0] ?? TodayMove(symbol: $0) }
+        return moves.sorted { $0.style.weight > $1.style.weight }
     }
 
     @ViewBuilder private var stocksSection: some View {
@@ -195,12 +198,15 @@ enum TodaySheet: Identifiable {
     case note(MethodNote)
     case sector(TodaySector)
     case importing
+    /// From the Ask bar, signed out.
+    case signIn
 
     var id: String {
         switch self {
         case .note(let note): "note-\(note.term)"
         case .sector(let sector): "sector-\(sector.etf)"
         case .importing: "import"
+        case .signIn: "sign-in"
         }
     }
 
@@ -209,6 +215,7 @@ enum TodaySheet: Identifiable {
         case .note(let note): MethodSheet(note: note)
         case .sector(let sector): SectorSheet(sector: sector)
         case .importing: ScreenshotImportView()
+        case .signIn: SignInView()
         }
     }
 }
@@ -364,7 +371,7 @@ private struct LevelRow: View {
 
 // MARK: - A sector
 
-private struct SectorRow: View {
+struct SectorRow: View {
     let sector: TodaySector
 
     var body: some View {
