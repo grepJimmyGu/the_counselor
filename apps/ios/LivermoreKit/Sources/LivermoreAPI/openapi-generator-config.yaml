@@ -72,3 +72,8 @@ filter:
     - /api/trades/{trade_id}
     - /api/trades/{trade_id}/entered
     - /api/trades/{trade_id}/close
+    # Today: moves against a normal day, sectors, the largest (revamp C2)
+    - /api/today/moves
+    - /api/today/sectors
+    - /api/today/sectors/{etf}/stocks
+    - /api/today/largest

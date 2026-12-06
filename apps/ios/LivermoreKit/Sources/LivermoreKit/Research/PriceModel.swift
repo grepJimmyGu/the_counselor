@@ -116,14 +116,19 @@ public struct PriceLevels: Equatable, Sendable {
 
     /// `price` is the live price when there is one; without it the levels are
     /// measured from the last close.
-    public init?(closes: [DailyClose], price livePrice: Double? = nil) {
+    /// `now` decides which sessions are complete; tests fix it.
+    public init?(closes: [DailyClose], price livePrice: Double? = nil, now: Date = .now) {
         let bars = closes.filter { $0.close > 0 }
         guard bars.count >= 30, let last = bars.last else { return nil }
         let anchor = livePrice.flatMap { $0 > 0 ? $0 : nil } ?? last.close
         price = anchor
 
         // True range: the day's span, or the gap from yesterday's close if wider.
-        let recent = Array(bars.suffix(15))
+        // Completed sessions only (revamp C2): a session under way, added from
+        // the live quote, is left out, so the typical day is the server's
+        // (`/api/today`) and does not move through the day.
+        let completed = bars.filter { $0.date <= MarketHours.lastCompletedSession(at: now) }
+        let recent = Array((completed.count >= 15 ? completed : bars).suffix(15))
         let ranges = zip(recent.dropFirst(), recent).map { today, yesterday in
             max(today.high - today.low, abs(today.high - yesterday.close), abs(today.low - yesterday.close))
         }

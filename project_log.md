@@ -8,6 +8,19 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp C2: Today on the Research tab
+
+Your stocks as a fixed-height treemap sized by today's move ÷ normal day
+(the largest companies, dated, for someone with only the starter list); prices
+you care about from open trades; where money moved, eleven sectors with five
+weekly Chaikin blocks and a sheet of each sector's stocks. Closed sessions say
+"Friday's move". Screenshot import reads the Stocks list on the phone with
+Vision and adds nothing until confirmed. The trade screen's typical day now
+uses completed sessions only, like the server. Markets, Watchlist and Recently
+viewed are unchanged below.
+
+---
+
 ## 2026-12-06 — Revamp C1b: what Today's lists are
 
 `/api/today` lists now keep one share class per company (GOOG, FOX, NWS:

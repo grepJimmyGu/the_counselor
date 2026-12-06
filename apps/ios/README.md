@@ -317,6 +317,25 @@ in `-demo` too.
 - Sample account: `DemoTrades` (NVDA watched with an unread reminder, an AAPL call in a trade, AMD closed). Launch arguments `-demoNoTrades`, `-demoRemindersOff`, `-demoRemindersUnknown`, `-demoSlowBroker` show the other states.
 - Checked against: `TradePlansTests` (12) with the generated client; the sample account on an iPhone 17, light, dark and one accessibility text size.
 
+## Today (revamp C2)
+
+At the top of the Research tab until C3, above Markets, Watchlist and Recently viewed (unchanged):
+
+- **Your stocks.** A squarified treemap (`TileLayout`) in a frame of a third of the visible height, never over half, the same for any number of stocks.
+  - Tile weight is |today's move ÷ normal day| (at least 0.25). Colour is direction and strength, in four steps.
+  - A ratio over an out-of-date normal day, or none, gets the minimum weight; the stale one is dashed and dated.
+  - It shows the six most unusual, and "Show all" re-packs every stock into the same frame. A tile opens the company.
+  - The list is the watchlist (newest first) plus broker holdings, up to 100, in requests of 50.
+  - While the watchlist is the untouched starter list and there are no holdings, it shows the largest companies, labelled with the dates their market values were read.
+- **Prices you care about.** The entry of a watched trade, and the give-up price and target of one in a trade, each as how far the price is, in dollars, percent and normal days.
+- **Where money moved.** Eleven sector funds, five weekly Chaikin Money Flow blocks each, and the 5-day return. A row opens its stocks, most unusual first, "20 of 67".
+- **Closed sessions** read "Friday's move" (`MoveWording`), never "today".
+- **Refresh.** Prices refresh on opening, pulling, returning to the app, and with the tab's quote timer at most once a minute. Sectors refresh once per open.
+- **Screenshot import.** Vision on the phone reads a Stocks screenshot. Only tickers with a price on their row, below the status bar, count (`ScreenshotTickers`). They're looked up in chunks of 50 and added only after the confirm list.
+- **Typical day.** `PriceLevels.averageRange` now uses completed sessions only, like the server.
+- Debug launch arguments `-demoNoBroker` and `-demoWatchCount N` show the new-user and 1/6/12/30-stock states.
+- Checked against: `TodayTests` (9); the sample account on an iPhone 17e (390 × 844), light, dark and one accessibility size.
+
 ## The portfolio agent
 
 A fifth tab, Agent, between Strategies and Actions. Nothing that existed was

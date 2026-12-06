@@ -1,0 +1,496 @@
+import LivermoreKit
+import SwiftUI
+
+// Revamp C2: Today, at the top of the Research tab until C3. Three blocks:
+// your stocks today, prices you care about, and where money moved. What was
+// on the tab (Markets, Watchlist, Recently viewed) stays below, unchanged.
+
+/// The three Today blocks, as List sections.
+struct TodaySections: View {
+    @Environment(AppSession.self) private var session
+    /// Opens the search field, for "Add your own stocks".
+    let openSearch: () -> Void
+    /// Opens a company page: a tile is a plain button, not a list link.
+    let open: (String) -> Void
+    /// The tile block's fixed height.
+    let blockHeight: Double
+
+    /// What Today has open over the tab; presented by the tab's list, since
+    /// a sheet on a List section does not present.
+    @Binding var sheet: TodaySheet?
+
+    @State private var showAll = false
+
+    private var today: TodayStore { session.today }
+
+    /// The user's own stocks: watchlist (newest first) and broker holdings.
+    /// Empty while the watchlist is the untouched starter list and there are
+    /// no holdings: then the largest companies are shown, labelled.
+    var list: (symbols: [String], total: Int) {
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        if session.watchlist.isUntouchedStarter && holdings.isEmpty { return ([], 0) }
+        return TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings)
+    }
+
+    var body: some View {
+        stocksSection
+        pricesSection
+        sectorsSection
+    }
+
+    // MARK: Your stocks today
+
+    private var showsLargest: Bool { list.symbols.isEmpty }
+
+    private var tileMoves: [TodayMove] {
+        let symbols = showsLargest ? (today.largest?.companies.map(\.symbol) ?? []) : list.symbols
+        let moves = symbols.compactMap { today.moves[$0] ?? placeholder($0) }
+        // Most unusual first; stale and unknown ones by weight at the end.
+        return moves.sorted { $0.style.weight > $1.style.weight }
+    }
+
+    private func placeholder(_ symbol: String) -> TodayMove {
+        TodayMove(symbol: symbol)
+    }
+
+    @ViewBuilder private var stocksSection: some View {
+        let moves = tileMoves
+        let shown = showAll ? moves : Array(moves.prefix(6))
+        Section {
+            if today.moves.isEmpty, today.movesFailure == nil, !moves.isEmpty {
+                SkeletonBlock(height: 120).listRowBackground(Color.clear)
+            } else if let failure = today.movesFailure, today.moves.isEmpty {
+                Text(failure.message).font(.subheadline).foregroundStyle(.inkSecondary)
+            } else {
+                TileBlock(moves: shown, open: open)
+                    .frame(height: blockHeight)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("today-tiles")
+            }
+            if moves.count > 6 {
+                Button(showAll ? "Show the six most unusual" : "Show all \(moves.count)") {
+                    withAnimation { showAll.toggle() }
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("today-show-all")
+            }
+            if showsLargest {
+                Button(action: openSearch) {
+                    Label("Add your own stocks to see them here", systemImage: "magnifyingglass")
+                        .font(.subheadline)
+                }
+                .accessibilityIdentifier("today-add-own")
+            } else {
+                Button {
+                    sheet = .importing
+                } label: {
+                    Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
+                        .font(.subheadline)
+                }
+                .accessibilityIdentifier("today-import")
+            }
+        } header: {
+            HStack {
+                if showsLargest {
+                    Text("Largest companies\(today.largest?.readRange.map { " · market values read \($0)" } ?? "")")
+                } else {
+                    Text("Your stocks · \(MoveWording.label(marketOpen: today.marketOpen, sessionDate: today.sessionDate))")
+                }
+                Spacer()
+                Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
+                    .accessibilityLabel("How unusual today is worked out")
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(MoveWording.header(marketOpen: today.marketOpen, sessionDate: today.sessionDate))
+                if let checked = today.checkedAt {
+                    Text("Checked \(checked.formatted(date: .omitted, time: .shortened))")
+                }
+                if !showsLargest, list.total > TodayList.most {
+                    Text("Showing the \(TodayList.most) most recently added of \(list.total).")
+                }
+                if showsLargest {
+                    Text("These are not your stocks: the largest companies on Livermore's large-company list, by market value. The order is as exact as the dates the values were read.")
+                }
+            }
+        }
+    }
+
+    // MARK: Prices you care about
+
+    private struct Level: Identifiable {
+        let trade: TradePlan
+        let name: String
+        let price: Double
+        var id: String { "\(trade.id)-\(name)" }
+    }
+
+    private var levels: [Level] {
+        session.plans.trades.flatMap { trade -> [Level] in
+            switch trade.state {
+            case .watching: return [Level(trade: trade, name: "Entry", price: trade.entry)]
+            case .inTrade:
+                return [Level(trade: trade, name: "Give-up price", price: trade.giveUp),
+                        Level(trade: trade, name: "Target", price: trade.target)]
+            case .closed: return []
+            }
+        }
+    }
+
+    @ViewBuilder private var pricesSection: some View {
+        Section("Prices you care about") {
+            let rows = levels
+            if rows.isEmpty {
+                Text("Prices from trades you watch appear here.")
+                    .font(.subheadline).foregroundStyle(.inkSecondary)
+                    .accessibilityIdentifier("today-prices-empty")
+            }
+            ForEach(rows) { level in
+                NavigationLink(value: PlanRoute(id: level.trade.id)) {
+                    LevelRow(symbol: level.trade.symbol, name: level.name, level: level.price,
+                             move: today.moves[level.trade.symbol])
+                }
+            }
+        }
+    }
+
+    // MARK: Where money moved
+
+    @ViewBuilder private var sectorsSection: some View {
+        Section {
+            if today.sectors.isEmpty {
+                if let failure = today.sectorsFailure {
+                    Text(failure.message).font(.subheadline).foregroundStyle(.inkSecondary)
+                } else {
+                    SkeletonBlock(height: 60).listRowBackground(Color.clear)
+                }
+            }
+            ForEach(today.sectors, id: \.etf) { row in
+                Button { sheet = .sector(row) } label: { SectorRow(sector: row) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("today-sector")
+            }
+        } header: {
+            HStack {
+                Text("Where money moved")
+                Spacer()
+                Button { sheet = .note(.moneyFlow) } label: { Image(systemName: "info.circle") }
+                    .accessibilityLabel("How money moved is worked out")
+            }
+        } footer: {
+            if let through = today.sectors.compactMap(\.asOf).max().flatMap(MoveWording.day) {
+                Text("Weekly, money out to money in, through \(through.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). The last week may be part of one.")
+            }
+        }
+    }
+}
+
+extension TodaySector: Identifiable {
+    public var id: String { etf }
+}
+
+/// What Today can open over the tab.
+enum TodaySheet: Identifiable {
+    case note(MethodNote)
+    case sector(TodaySector)
+    case importing
+
+    var id: String {
+        switch self {
+        case .note(let note): "note-\(note.term)"
+        case .sector(let sector): "sector-\(sector.etf)"
+        case .importing: "import"
+        }
+    }
+
+    @MainActor @ViewBuilder var content: some View {
+        switch self {
+        case .note(let note): MethodSheet(note: note)
+        case .sector(let sector): SectorSheet(sector: sector)
+        case .importing: ScreenshotImportView()
+        }
+    }
+}
+
+// MARK: - Tiles
+
+/// The tile block: a squarified treemap in a frame that never grows.
+struct TileBlock: View {
+    let moves: [TodayMove]
+    let open: (String) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let bounds = TileLayout.Rect(x: 0, y: 0, width: geo.size.width, height: geo.size.height)
+            let rects = TileLayout.squarify(moves.map(\.style.weight), in: bounds)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(zip(moves, rects)), id: \.0.symbol) { move, rect in
+                    Button { open(move.symbol) } label: {
+                        Tile(move: move, width: rect.width, height: rect.height)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: max(rect.width - 3, 0), height: max(rect.height - 3, 0))
+                    .offset(x: rect.x + 1.5, y: rect.y + 1.5)
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.screenPadding - 1.5)
+    }
+}
+
+private struct Tile: View {
+    let move: TodayMove
+    let width: Double
+    let height: Double
+
+    private var style: TileStyle { move.style }
+
+    private var fill: Color {
+        let alpha = [0.0, 0.16, 0.32, 0.55, 0.8][style.strength]
+        switch style.direction {
+        case .up: return Color.gain.opacity(alpha)
+        case .down: return Color.loss.opacity(alpha)
+        case .flat: return Color.well
+        }
+    }
+
+    private var ink: Color { style.strength >= 4 ? .white : .primary }
+
+    var body: some View {
+        let roomy = width > 70 && height > 54
+        VStack(alignment: .leading, spacing: 1) {
+            Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
+            if roomy, let pct = move.movePct {
+                Text(String(format: "%+.1f%%", pct * 100)).font(.caption.weight(.semibold).monospacedDigit())
+            }
+            if roomy, height > 72 {
+                if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
+                    Text("normal day from \(through.formatted(.dateTime.month(.abbreviated).day()))").font(.caption2)
+                } else if let text = TileStyle.ratioText(move.ratio) {
+                    Text(text).font(.caption2)
+                } else {
+                    Text("—").font(.caption2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ink)
+        .padding(6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            if style.isStale {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.inkSecondary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        // Large text never spills past the tile's edge.
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibility)
+    }
+
+    private var accessibility: String {
+        var parts = [move.symbol]
+        if let pct = move.movePct { parts.append(String(format: "%+.1f percent", pct * 100)) }
+        if let text = TileStyle.ratioText(move.ratio) { parts.append(text) }
+        if style.isStale { parts.append("normal day out of date") }
+        if let reason = move.reason { parts.append(reason) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - A level
+
+private struct LevelRow: View {
+    let symbol: String
+    let name: String
+    let level: Double
+    let move: TodayMove?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(symbol).font(.headline.monospaced())
+                Text("\(name) \(Fmt.price(level))").font(.subheadline)
+                Spacer()
+                if let price = move?.price {
+                    Text(Fmt.price(price)).font(.subheadline.weight(.semibold).monospacedDigit())
+                        .lineLimit(1).fixedSize()
+                }
+            }
+            if let price = move?.price, price > 0 {
+                let gap = level - price
+                GeometryReader { geo in
+                    // How close: full when at the level, empty at three normal
+                    // days away (or 10% when the normal day is unknown).
+                    let reach = (move?.range).map { 3 * $0 } ?? price * 0.10
+                    let closeness = max(0, 1 - abs(gap) / max(reach, 0.01))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.well)
+                        Capsule().fill(Color.brand.opacity(0.7)).frame(width: geo.size.width * closeness)
+                    }
+                }
+                .frame(height: 6)
+                Text(distance(gap: gap, price: price))
+                    .font(.caption).foregroundStyle(.inkSecondary)
+            } else {
+                Text("No price right now.").font(.caption).foregroundStyle(.inkSecondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func distance(gap: Double, price: Double) -> String {
+        let direction = gap >= 0 ? "above" : "below"
+        var text = "\(Fmt.price(abs(gap))) \(direction) the price (\(String(format: "%.1f", abs(gap) / price * 100))%)"
+        if let range = move?.range, range > 0 {
+            text += String(format: " · %.1f normal days away", abs(gap) / range)
+        }
+        return text
+    }
+}
+
+// MARK: - A sector
+
+private struct SectorRow: View {
+    let sector: TodaySector
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(sector.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 3) {
+                ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(SectorRow.color(week.cmf))
+                        .frame(width: 18, height: 18)
+                }
+            }
+            .accessibilityHidden(true)
+            Text(sector.return5d.map { String(format: "%+.1f%%", $0 * 100) } ?? "—")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle((sector.return5d ?? 0) >= 0 ? Color.gain : Color.loss)
+                .frame(width: 54, alignment: .trailing)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(sector.name). \(SectorRow.reading(sector)). Five days \(sector.return5d.map { String(format: "%+.1f percent", $0 * 100) } ?? "unknown").")
+    }
+
+    /// From money out (red) to money in (green), in four steps each way.
+    static func color(_ cmf: Double?) -> Color {
+        guard let cmf else { return Color.well }
+        let size = abs(cmf)
+        let alpha = size < 0.05 ? 0.15 : size < 0.15 ? 0.35 : size < 0.3 ? 0.6 : 0.85
+        return (cmf >= 0 ? Color.gain : Color.loss).opacity(alpha)
+    }
+
+    /// "Money in four of five weeks".
+    static func reading(_ sector: TodaySector) -> String {
+        let weeks = sector.weeks.suffix(5).compactMap(\.cmf)
+        guard !weeks.isEmpty else { return "No weekly reading" }
+        let inflow = weeks.filter { $0 > 0 }.count
+        let words = ["none", "one", "two", "three", "four", "five"]
+        let count = weeks.count
+        if inflow * 2 >= count {
+            return "Money in \(words[min(inflow, 5)]) of \(words[min(count, 5)]) weeks"
+        }
+        return "Money out \(words[min(count - inflow, 5)]) of \(words[min(count, 5)]) weeks"
+    }
+}
+
+/// A sector's stocks, most unusual first, with how many of how many.
+struct SectorSheet: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let sector: TodaySector
+
+    @State private var stocks: SectorStocks?
+    @State private var failure: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(SectorRow.reading(sector)).font(.subheadline)
+                    HStack(spacing: 6) {
+                        ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                            VStack(spacing: 3) {
+                                RoundedRectangle(cornerRadius: 3).fill(SectorRow.color(week.cmf)).frame(height: 18)
+                                Text(MoveWording.day(week.weekStart).map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "")
+                                    .font(.caption2).foregroundStyle(.inkSecondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if let stocks {
+                        ForEach(stocks.stocks, id: \.symbol) { move in
+                            NavigationLink(value: move.symbol) { StockMoveRow(move: move) }
+                        }
+                    } else if let failure {
+                        Text(failure).foregroundStyle(.inkSecondary)
+                    } else {
+                        ProgressView()
+                    }
+                } header: {
+                    if let stocks {
+                        Text("Changing most · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
+                    }
+                } footer: {
+                    if let stocks {
+                        Text(MoveWording.header(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
+                             + ". A dashed figure's normal day is out of date; it is listed after the current ones."
+                             + (stocks.unassigned > 0 ? " \(stocks.unassigned) on the list have no sector and appear in none." : ""))
+                    }
+                }
+            }
+            .navigationTitle(sector.name)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .navigationDestination(for: String.self) { CompanyView(symbol: $0) }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task {
+                do throws(APIFailure) {
+                    stocks = try await session.today.stocks(in: sector.etf)
+                } catch {
+                    failure = error.message
+                }
+            }
+        }
+    }
+}
+
+private struct StockMoveRow: View {
+    let move: TodayMove
+
+    var body: some View {
+        HStack {
+            Text(move.symbol).font(.headline.monospaced())
+            if move.rangeBehind == true {
+                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.inkSecondary)
+                    .accessibilityLabel("normal day out of date")
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(move.movePct.map { String(format: "%+.1f%%", $0 * 100) } ?? "—")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle((move.movePct ?? 0) >= 0 ? Color.gain : Color.loss)
+                Text(TileStyle.ratioText(move.ratio) ?? (move.reason ?? "—"))
+                    .font(.caption).foregroundStyle(.inkSecondary)
+                    .overlay(alignment: .bottom) {
+                        if move.rangeBehind == true {
+                            Rectangle().stroke(style: StrokeStyle(lineWidth: 1, dash: [2, 2])).frame(height: 1).offset(y: 2)
+                        }
+                    }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
