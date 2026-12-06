@@ -122,20 +122,33 @@ QUOTES = {"A": quote(121, 1.21), "B": quote(103), "C": quote(100), "D": quote(98
 
 
 class Quotes:
-    def __init__(self, quotes, db):
-        self.quotes, self.db, self.calls = quotes, db, 0
+    """The provider's path batch, as the member set sees it (revamp E2c):
+    one call per chunk of symbols, FMP's row shape."""
 
-    async def get_quotes(self, symbols, max_age=None):
+    def __init__(self, quotes, db):
+        self.quotes, self.db, self.calls, self.mode = quotes, db, 0, "ok"
+
+    async def chunk(self, symbols):
         self.calls += 1
         assert not self.db.in_transaction()  # trap 13
-        return {s: self.quotes[s] for s in symbols if s in self.quotes}
+        if self.mode == "slow":
+            await asyncio.sleep(5)
+        if self.mode == "down":
+            raise RuntimeError("down")
+        return [{"symbol": s, "price": q.price, "change": q.change,
+                 "changesPercentage": q.change / (q.price - q.change) * 100 if q.price != q.change else 0.0,
+                 "marketCap": getattr(q, "market_cap", None), "timestamp": q.as_of}
+                for s, q in ((s, self.quotes[s]) for s in symbols if s in self.quotes)]
 
 
 @pytest.fixture
 def api(db: Session, monkeypatch):
+    from app.services.member_quotes import MemberQuotes
+
     state = SimpleNamespace(quotes=Quotes(dict(QUOTES), db))
+    state.members = MemberQuotes(fetch_chunk=state.quotes.chunk, now=lambda: NOW)
     monkeypatch.setattr(routes, "list_members", lambda: list(MEMBERS))
-    monkeypatch.setattr(routes, "_quotes", lambda: state.quotes)
+    monkeypatch.setattr(routes, "_members", lambda: state.members)
     monkeypatch.setattr(routes, "_now", lambda: NOW)
 
     def _db():
@@ -222,16 +235,15 @@ def test_1d_is_each_quotes_own_change(api) -> None:
     assert body["bottom"][0]["start_close"] == 88.0
 
 
-def test_a_slow_quote_lookup_falls_back_to_stored_closes_and_says_so(api, monkeypatch) -> None:
-    class Slow:
-        async def get_quotes(self, symbols, max_age=None):
-            await asyncio.sleep(5)
-
-    monkeypatch.setattr(routes, "_quotes", lambda: Slow())
+def test_a_cold_start_waits_briefly_then_ranks_stored_closes_and_says_prices_are_coming(api, monkeypatch) -> None:
+    # Changed in E2c: the first request after a deploy waits at most the
+    # bound, then ranks stored closes and says live prices are on their way.
+    api.quotes.mode = "slow"
     monkeypatch.setattr(routes, "MOVERS_QUOTE_WAIT_SECONDS", 0.05)
     body = movers(api, start=NOV2)
     assert body["end_is_live"] is False and body["end_used"] == "2026-12-04"
-    assert body["warnings"][0] == "Latest prices didn't arrive in time; ranked on stored closes instead."
+    assert body["prices_pending"] is True
+    assert body["warnings"][0] == "Latest prices are on their way; ranked on stored closes for now."
     assert picks(body["top"]) == [("A", 0.1), ("B", 0.05), ("J", 0.03)]
     # 1D falls back to the last two sessions most members have: Dec 3 → Dec 4.
     one_day = movers(api)
@@ -241,12 +253,10 @@ def test_a_slow_quote_lookup_falls_back_to_stored_closes_and_says_so(api, monkey
 
 
 def test_a_failing_quote_lookup_says_so(api, monkeypatch) -> None:
-    class Down:
-        async def get_quotes(self, symbols, max_age=None):
-            raise RuntimeError("down")
-
-    monkeypatch.setattr(routes, "_quotes", lambda: Down())
-    assert movers(api, start=NOV2)["warnings"][0] == "Latest prices couldn't be fetched; ranked on stored closes instead."
+    api.quotes.mode = "down"
+    body = movers(api, start=NOV2)
+    assert body["warnings"][0] == "Latest prices couldn't be fetched; ranked on stored closes instead."
+    assert body["prices_pending"] is False
 
 
 # ── the rest ─────────────────────────────────────────────────────────────────
@@ -275,9 +285,10 @@ def test_nothing_is_written_and_a_past_range_asks_only_for_market_values(api, db
 
     before = counts()
     movers(api, start=NOV2, end=DEC4)
-    assert api.quotes.calls == 1
+    assert api.quotes.calls == 1          # ten members: one chunk
     movers(api, start=NOV2)
     movers(api)
+    assert api.quotes.calls == 1          # the set is current: no more provider calls
     assert counts() == before
 
 
@@ -410,11 +421,7 @@ def test_a_past_range_is_screened_on_todays_market_value(api) -> None:
 
 
 def test_without_market_values_a_past_range_is_ranked_unscreened_and_says_so(api, monkeypatch) -> None:
-    class Slow:
-        async def get_quotes(self, symbols, max_age=None):
-            await asyncio.sleep(5)
-
-    monkeypatch.setattr(routes, "_quotes", lambda: Slow())
+    api.quotes.mode = "slow"
     monkeypatch.setattr(routes, "MOVERS_QUOTE_WAIT_SECONDS", 0.05)
     body = movers(api, start=NOV2, end=DEC4)
     assert body["not_ranked"]["not_large"] == 0 and body["ranked"] == 8
