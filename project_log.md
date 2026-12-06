@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Revamp B1: stored trades
+
+`/api/trades`: a trade considered on the trade screen and kept, watching
+or in a trade, until the user closes it. New table `trade_plans`, created by
+the existing startup `create_all(checkfirst=True)`; additive only, no
+existing table touched. Prices can be moved (give-up and target while open,
+the entry only while watching), and a moved price's reminder may fire again.
+The user closes a trade with how it ended (target / give-up / other) and,
+optionally, the price; the monitor (B2) will remind, never close. `fired`
+records reminders already sent so B2 needs no schema change. Up to 50 open
+or watched trades per user. Datetimes naive UTC, as `option_plans`.
+
+---
+
 ## 2026-12-06 — Revamp A2: account value for sizing a trade
 
 `GET /api/snaptrade/account-value`: each linked account's value, currency
