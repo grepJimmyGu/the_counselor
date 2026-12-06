@@ -12,6 +12,19 @@ shared, so it is written to serve both.
 through it. It is not a visual refresh. Jimmy's rule for the build: keep the
 existing UI/UX layout; add to existing screens before adding new ones.
 
+**Decided 2026-12-05, after the plan was opened:**
+
+- **Existing saved strategies are retired for now** (was Q1). The app stops
+  showing strategies saved from templates and the positions tracked on them.
+  Nothing is deleted on the backend.
+- **Push notifications wait** for the Apple Developer account (was Q4). The
+  first testable version reminds through the in-app "Needs you" list and
+  email, during regular market hours.
+- **Setup defaults must each come from a named, published trading method, and
+  stay configurable** (was Q5). The numbers in §4 do not all meet that yet;
+  §4 says which do.
+- **Priority: a workable version Jimmy can test**, ahead of completeness.
+
 **Prototype Jimmy validated:** <https://claude.ai/artifact/CXHPLCmLEfaJQxMokfz5W5>
 (private to Jimmy's account). Its source is in
 [`docs/revamp-prototype/Main.dc.html`](revamp-prototype/Main.dc.html): use it
@@ -191,6 +204,26 @@ Jimmy gave permission to propose these numbers for his review and saw them in
 the prototype. **They are defaults, adjustable in Settings, and none has been
 backtested as a set.**
 
+### Where the numbers came from
+
+Jimmy asked on 2026-12-05. The honest account:
+
+| Number | Source | Standing |
+|---|---|---|
+| Breakout: 20-day high in, 10-day low out | The repo's existing `trend-following` template, which cites Donchian and Covel's *Trend Following* | From a published method |
+| Rebound: 20-day bands, 2 deviations | The repo's existing `bollinger-mean-reversion` template, which cites Bollinger (2002) and Connors & Alvarez (2009). The template's own note says the evidence is mixed and parameter-sensitive | From a published method |
+| Trend: 12-month return positive | The repo's existing `time-series-momentum` template, which cites Moskowitz, Ooi & Pedersen (2012) | From a published method, but published as a monthly rule across many markets, not a single-stock entry |
+| Trend: close above the 50-day high | The planning session's choice | **No source** |
+| Stop at 3 × ATR(14) | The playbook, which offers it as "a candidate to test" | **Illustrative** |
+| 30 / 30 / 40 at 2R and 3R | The playbook, which calls it "illustrative … not a system attributed to any one practitioner" | **Illustrative** |
+| Pullback, Fade, Rally, and every down-side mirror | The planning session's choice | **No source** |
+
+So three of the numbers trace to a published method through templates already
+in the repo, and the rest do not. Jimmy's rule now: each default must name the
+published method it comes from. Replacing the unsourced rows with sourced ones
+is open work (Q5); until it is done, PR 2.1 builds the mechanism and the three
+sourced setups only.
+
 ### Up side (shares or a call)
 
 | Setup | Condition and entry | Wrong at | Exit | In the engine today |
@@ -350,7 +383,7 @@ and an honest "checked against" line in `apps/ios/README.md`.
 |---|---|---|---|
 | 4.1 | backend | Monitor: entry trigger for plans being watched, then exits after an entry is recorded; each fires once; reminders arrive through the existing notice inbox and email with the plan's numbers | A plan whose trigger is crossed in stored bars produces exactly one notice; a second run produces none; a closed plan produces none |
 | 4.2 | iOS | "What next?", Trade now with hand-off, Trade later with the monitor | R21–R25 pass; a network trace shows no order request |
-| 4.3 | iOS | Plans tab with "Needs you"; two tabs and the Account button; remove the template gallery, the Agent tab and the order ticket | R26–R29 pass; a search of the app for the removed screens finds no way in |
+| 4.3 | iOS | Plans tab with "Needs you"; two tabs and the Account button; remove the template gallery, the Agent tab and the order ticket; stop showing strategies saved from templates and their positions | R26–R29 pass; a search of the app for the removed screens finds no way in; the PR lists what a current user can no longer see or do |
 
 Order: 1 → 2 → 3 → 4. Slice 1 can start at once. Slice 3 can be swapped with
 4 if Jimmy wants reminders before puts.
@@ -398,24 +431,31 @@ and a target (counted as stopped).
 
 ## 9. Open questions for Jimmy
 
-- **Q1. What users already have.** Strategies saved from templates, and
-  positions being tracked on them, exist today. After the gallery goes: keep
-  showing them in Plans as they are, or retire them? *Default if unanswered:
-  keep showing and tracking them, with no way to create new ones.*
+- **Q1. What users already have — DECIDED 2026-12-05: retire for now.** The
+  app stops showing strategies saved from templates and their tracked
+  positions. Nothing is deleted. **Follow-on, not decided:** the backend still
+  checks those positions and emails exit notices for them. A user would then
+  get email about something the app no longer shows. Stop those notices when
+  the app stops showing the strategies, or leave them? *Default if
+  unanswered: leave the backend untouched and say so in the removal PR.*
 - **Q2. The agent's background work.** Removing the Agent tab leaves its
   twice-hourly scan and its emails running on the backend. Turn them off, or
   leave them? *Default: leave the backend untouched and say so in the PR.*
 - **Q3. Covered call and protective put.** Both need shares already held, so
   they do not fit "plan a new trade", and removing the Options row leaves no
   way to them. Drop for now, or keep reachable from a holding?
-- **Q4. Reminders at any hour.** No extended-hours price handling was found.
-  Before 4.1 is sized, a read-only check is needed of whether the current
-  provider supplies pre-market, after-hours and overnight prices. Is email
-  plus the in-app list acceptable until push exists?
-- **Q5. The setup numbers.** §4's defaults were shown in the prototype, not
-  argued. In particular: Rebound exits everything at the 20-day average rather
-  than 30 / 30 / 40, and "touches" the 50-day average is taken to mean the
-  day's low at or below it with the close above. Confirm or change.
+- **Q4. Reminders — PARTLY DECIDED 2026-12-05.** Push waits for the Apple
+  Developer account; the first version uses the in-app list and email. **Still
+  open:** "Any hour". No extended-hours price handling was found, and whether
+  the current provider supplies those prices has not been checked. Until it
+  is, 4.1 builds regular hours only and 4.2 does not show the "Any hour"
+  choice.
+- **Q5. The setup numbers — DIRECTION GIVEN 2026-12-05.** Each default must
+  name the published method it comes from, and stay configurable. §4's table
+  shows which do today. Open: a sourced default for the long-term entry, the
+  stop, the profit-taking rule, the pullback, and the down side. The planning
+  session proposes them for Jimmy's review before PR 2.1 goes beyond the three
+  sourced setups.
 - **Q6. Small-sample threshold** (R19): 20 trades is a placeholder.
 - **Q7. Tiers.** Which plan (Scout, Strategist, Quant) gets how many plans and
   monitors? Not discussed.

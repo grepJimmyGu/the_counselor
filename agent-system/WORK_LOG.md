@@ -45,9 +45,13 @@ Nothing in it is built.
 
 - **Revamp, Slice 1 (Browse)** can start now: PR 1.1 backend, then PR 1.2 iOS.
   Order, definitions of done and traps are in the plan's §6 and §10.
-- **Ten open questions for Jimmy** are in the plan's §9. Q1 (what happens to
-  strategies users already saved) and Q4 (reminders outside regular hours)
-  gate Slice 4; Q5 (the setup numbers) gates Slice 2's backend.
+- **Jimmy's priority (2026-12-05): a workable version he can test.** He also
+  decided that strategies already saved from templates are retired for now,
+  and that push notifications wait for the Apple Developer account.
+- **Open questions for Jimmy** are in the plan's §9. Q5 gates most of Slice 2:
+  each setup default must name the published method it comes from, and only
+  three of today's numbers do. The planning session owes him sourced
+  proposals for the rest.
 - **Sessions:** backend PRs land first; one building session for iOS. The
   planning session owns the plan and does not implement.
 - **Superseded by the revamp, do not pick up:** options step 2 (placing through
