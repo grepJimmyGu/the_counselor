@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #426 (`30cc8cf`). The iOS revamp is built, Slice E included.**
+**`main` is at #428 (`881c10a`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -89,6 +89,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   asking; one proposed look is shown on three screens for Jimmy before it
   spreads. The planning session reviews and merges the Slice F PRs (Jimmy,
   2026-12-06: "You merge them"; Slice F only, not #399).
+  **State:** the audit (F0, #428) is merged: `docs/ios-polish/F0_AUDIT.md`.
+  The F1 plan (Today, the trend panel, the sheets, and the design-level
+  fixes) is approved and being built. The proposed look, "Ledger", is with
+  Jimmy on three screens; F4 waits for his answer.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no

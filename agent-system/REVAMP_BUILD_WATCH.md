@@ -614,6 +614,35 @@ cards on the app's own surface; the panel chart with the company chart's area
 fill. Nothing of it is applied before he answers, except the dark-mode card
 colour, which is also a consistency fix.
 
+### F0, PR #428 merged at d9f0255 (2026-12-06, main `881c10a`)
+
+The two corrections arrived: the proposed trend-panel pictures were retaken
+with the inline title, and the Today tile finding now says exactly what a
+small tile loses. The rulings are at the end of the audit file. Docs only, 35
+files under `docs/ios-polish/`; merged by squash.
+
+### F1 plan approved (2026-12-06)
+
+The builder traced the Today tile jump and the planning session confirmed it
+in the code: the tile block's height is a third of the list's height, and the
+list's height changes by about 52 points when the "Today" title collapses, so
+the tiles are re-arranged; a narrow tile then drops its move. It is layout,
+not data, so the tile-size rule is untouched.
+
+Points added to the plan:
+
+- The tile block's height changes only with the width or the size class. A
+  move is drawn at 10 points or more or not at all; a tile too small for it
+  still gives the move through VoiceOver, a tap, and "Show all".
+- Green and red pills: no tint of the present green passes on the `well`
+  background (best 4.33), and the red at 12% is 4.30 there. If a pill sits on
+  `well`, the light green token itself becomes #00742F (one green
+  everywhere); otherwise a lower tint is enough.
+- The shared percent formatting must print exactly what it prints today for
+  every value that does not round to zero, proved by a test over a sweep.
+- The design-level fixes touch every screen, so this PR re-captures the whole
+  audit strip set, light, dark and largest text.
+
 ## Stops
 
 None.
