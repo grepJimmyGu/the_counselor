@@ -91,19 +91,18 @@ struct StatTile: View {
     }
 }
 
-/// "▲ 1.23%" on a tinted capsule. `fraction` is 0.0123 for 1.23%.
+/// "▲ 1.23%" in the gain or loss colour. `fraction` is 0.0123 for 1.23%.
 ///
 /// Sign, arrow and colour follow the figure as shown to two places, so a move
-/// under 0.005% reads "0.00%" with the flat mark (F1, P-b). The tint is 6%: the
-/// ink then passes 4.5 : 1 on every background a pill sits on, surface and
-/// canvas, light and dark (worst 4.61, green on the light canvas; F1, K4).
+/// under 0.005% reads "0.00%" with the flat mark (F1, P-b). Ledger (F4) took
+/// the tinted capsule away: the ink sits straight on its background, where it
+/// passes 4.5 : 1 on surface, canvas and well in both modes.
 struct ChangePill: View {
     let fraction: Double?
     var compact = false
     @ScaledMetric(relativeTo: .caption) private var compactArrow: CGFloat = 7
     @ScaledMetric(relativeTo: .subheadline) private var arrow: CGFloat = 8
 
-    static let tint = 0.06
 
     var body: some View {
         if let fraction {
@@ -119,9 +118,8 @@ struct ChangePill: View {
             // F1, T2/T5).
             .lineLimit(1)
             .fixedSize()
+            // Ledger (F4): coloured text with its arrow, no tinted capsule.
             .foregroundStyle(color)
-            .padding(.horizontal, compact ? 7 : 9).padding(.vertical, compact ? 3 : 4)
-            .background(color.opacity(Self.tint), in: Capsule())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(fraction))
         }
@@ -515,5 +513,18 @@ struct AdaptiveRow<Content: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: spacing))
         layout { content }
+    }
+}
+
+// MARK: - Chart style
+
+/// One look for a single price line (Ledger, F4): a 2 pt line in the gain or
+/// loss colour over a soft fill that fades out. A chart whose fill would hide
+/// something it must show (a fitted band, level lines) keeps its own marks.
+enum ChartStyle {
+    static let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+
+    static func fill(_ color: Color) -> LinearGradient {
+        LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom)
     }
 }

@@ -69,12 +69,13 @@ struct MarketTodaySection: View {
                     Button("Edit", action: edit)
                         .font(.subheadline)
                         .foregroundStyle(Color.brand)
+                        .headerAction()
                         // 44 pt to tap, the same look and the same layout (F1, T1).
                         .touchTarget(width: 24, height: 22)
                         .accessibilityIdentifier("market-edit")
                 }
             }
-            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+            .sectionByline() // F4: a section header is a byline
         } footer: {
             Group {
                 if let line = MarketToday.timeLine(store.newestQuoteTime(live: session.quotes.quotes),
@@ -180,7 +181,10 @@ struct MarketSearchSheet: View {
                             Section {
                                 ForEach(rows, id: \.id) { entry in row(entry) }
                             } header: {
-                                Text(title).foregroundStyle(.inkSecondary) // F1, K1
+                                Group {
+                                    Text(title).sectionByline() // F4
+                                }
+                                .sectionByline() // F4: a section header is a byline
                             }
                         }
                     }

@@ -481,11 +481,11 @@ struct PerformanceCard: View {
                                 yStart: .value("Floor", low - pad),
                                 yEnd: .value("Price", point.price)
                             )
-                            .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom))
+                            .foregroundStyle(ChartStyle.fill(color))
                             .interpolationMethod(isShort ? .linear : .monotone)
                             LineMark(x: .value("Date", point.date), y: .value("Price", point.price))
                                 .foregroundStyle(color)
-                                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                                .lineStyle(ChartStyle.line)
                                 .interpolationMethod(isShort ? .linear : .monotone)
                             if points.count <= 12 {
                                 PointMark(x: .value("Date", point.date), y: .value("Price", point.price))

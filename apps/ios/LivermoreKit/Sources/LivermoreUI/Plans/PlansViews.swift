@@ -45,7 +45,10 @@ struct PlansSection: View {
                             .accessibilityIdentifier("needs-you-row")
                     }
                 } header: {
-                    Text("Needs you")
+                    Group {
+                        Text("Needs you")
+                    }
+                    .sectionByline() // F4: a section header is a byline
                 }
             }
             Section {
@@ -54,9 +57,15 @@ struct PlansSection: View {
                         .accessibilityIdentifier("plan-row")
                 }
             } header: {
-                Text("Your trades")
+                Group {
+                    Text("Your trades")
+                }
+                .sectionByline() // F4: a section header is a byline
             } footer: {
-                if let line = plans.sending.line { Text(line) }
+                Group {
+                    if let line = plans.sending.line { Text(line) }
+                }
+                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
             }
         }
     }
@@ -339,35 +348,43 @@ struct PlacedItForm: View {
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent("Entered at") {
-                    TextField("Price", text: $price).numberKeys(decimal: true).multilineTextAlignment(.trailing)
-                        .accessibilityIdentifier("placed-price")
-                }
-                LabeledContent(isOption ? "Contracts" : "Shares") {
-                    TextField("How many", text: $quantity).numberKeys(decimal: false).multilineTextAlignment(.trailing)
-                        .accessibilityIdentifier("placed-quantity")
-                }
-            } footer: {
-                Text("The stock's price your order filled at, and how many \(isOption ? "contracts" : "shares"). Livermore has placed nothing; this records what you did at your broker.")
-            }
-            if let problem {
-                Section { Text(problem).foregroundStyle(Color.caution) }
-            }
-            Section {
-                Button {
-                    save()
-                } label: {
-                    HStack {
-                        Spacer()
-                        if saving { ProgressView() } else { Text("Save to Plans").bold() }
-                        Spacer()
+            Group {
+                Section {
+                    LabeledContent("Entered at") {
+                        TextField("Price", text: $price).numberKeys(decimal: true).multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier("placed-price")
                     }
+                    LabeledContent(isOption ? "Contracts" : "Shares") {
+                        TextField("How many", text: $quantity).numberKeys(decimal: false).multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier("placed-quantity")
+                    }
+                } footer: {
+                    Group {
+                        Text("The stock's price your order filled at, and how many \(isOption ? "contracts" : "shares"). Livermore has placed nothing; this records what you did at your broker.")
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                 }
-                .disabled(saving || Double(price) == nil)
-                .accessibilityIdentifier("placed-save")
+                if let problem {
+                    Section { Text(problem).foregroundStyle(Color.caution) }
+                }
+                Section {
+                    Button {
+                        save()
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if saving { ProgressView() } else { Text("Save to Plans").bold() }
+                            Spacer()
+                        }
+                    }
+                    .disabled(saving || Double(price) == nil)
+                    .accessibilityIdentifier("placed-save")
+                }
             }
+            // Every card on the app's own surface (F4; finishes K12).
+            .listRowBackground(Color.surface)
         }
+        .screenBackground()
         .navigationTitle("I placed it")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -437,27 +454,35 @@ struct MovePricesForm: View {
 
     var body: some View {
         Form {
-            Section {
-                if trade.state == .watching {
-                    field("Entry", $entry)
+            Group {
+                Section {
+                    if trade.state == .watching {
+                        field("Entry", $entry)
+                    }
+                    field("Give-up price", $giveUp)
+                    field("Target", $target)
+                } footer: {
+                    Group {
+                        Text(trade.state == .watching
+                             ? "A moved price can remind you again, at its new level."
+                             : "The entry is where you went in; it can't move now. A moved price can remind you again, at its new level.")
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                 }
-                field("Give-up price", $giveUp)
-                field("Target", $target)
-            } footer: {
-                Text(trade.state == .watching
-                     ? "A moved price can remind you again, at its new level."
-                     : "The entry is where you went in; it can't move now. A moved price can remind you again, at its new level.")
-            }
-            if let problem {
-                Section { Text(problem).foregroundStyle(Color.caution) }
-            }
-            Section {
-                Button { save() } label: {
-                    HStack { Spacer(); if saving { ProgressView() } else { Text("Save").bold() }; Spacer() }
+                if let problem {
+                    Section { Text(problem).foregroundStyle(Color.caution) }
                 }
-                .disabled(saving)
+                Section {
+                    Button { save() } label: {
+                        HStack { Spacer(); if saving { ProgressView() } else { Text("Save").bold() }; Spacer() }
+                    }
+                    .disabled(saving)
+                }
             }
+            // Every card on the app's own surface (F4; finishes K12).
+            .listRowBackground(Color.surface)
         }
+        .screenBackground()
         .navigationTitle("Move a price")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -515,39 +540,53 @@ struct CloseTradeForm: View {
     var body: some View {
         let choices = TradeEnding.choices(for: trade)
         Form {
-            Section {
-                Picker("How it ended", selection: $ending) {
-                    ForEach(choices) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text("How it ended")
-            } footer: {
-                if trade.state == .watching {
-                    Text("You never entered this trade, so it closes as something else.")
-                }
-            }
-            if trade.state == .inTrade {
+            Group {
                 Section {
-                    LabeledContent("Closed at") {
-                        TextField("Optional", text: $price).numberKeys(decimal: true).multilineTextAlignment(.trailing)
+                    Picker("How it ended", selection: $ending) {
+                        ForEach(choices) { Text($0.title).tag($0) }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Group {
+                        Text("How it ended")
+                    }
+                    .sectionByline() // F4: a section header is a byline
                 } footer: {
-                    Text("The stock's price when you closed, if you want it kept.")
+                    Group {
+                        if trade.state == .watching {
+                            Text("You never entered this trade, so it closes as something else.")
+                        }
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                }
+                if trade.state == .inTrade {
+                    Section {
+                        LabeledContent("Closed at") {
+                            TextField("Optional", text: $price).numberKeys(decimal: true).multilineTextAlignment(.trailing)
+                        }
+                    } footer: {
+                        Group {
+                            Text("The stock's price when you closed, if you want it kept.")
+                        }
+                        .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                    }
+                }
+                if let problem {
+                    Section { Text(problem).foregroundStyle(Color.caution) }
+                }
+                Section {
+                    Button { save() } label: {
+                        HStack { Spacer(); if saving { ProgressView() } else { Text("Close the trade").bold() }; Spacer() }
+                    }
+                    .disabled(saving)
+                    .accessibilityIdentifier("close-save")
                 }
             }
-            if let problem {
-                Section { Text(problem).foregroundStyle(Color.caution) }
-            }
-            Section {
-                Button { save() } label: {
-                    HStack { Spacer(); if saving { ProgressView() } else { Text("Close the trade").bold() }; Spacer() }
-                }
-                .disabled(saving)
-                .accessibilityIdentifier("close-save")
-            }
+            // Every card on the app's own surface (F4; finishes K12).
+            .listRowBackground(Color.surface)
         }
+        .screenBackground()
         .navigationTitle("Close")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

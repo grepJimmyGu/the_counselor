@@ -208,8 +208,13 @@ struct MarketPanelView: View {
                     .foregroundStyle(Color.inkSecondary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 ForEach(Array(pts.enumerated()), id: \.offset) { i, p in
+                    // The one chart style (F4). The dashed first-value line and
+                    // a selection are drawn over the fill and stay visible.
+                    AreaMark(x: .value("Point", i), yStart: .value("Floor", low - pad), yEnd: .value("Value", p.v))
+                        .foregroundStyle(ChartStyle.fill(up ? Color.gain : Color.loss))
                     LineMark(x: .value("Point", i), y: .value("Value", p.v))
                         .foregroundStyle(up ? Color.gain : Color.loss)
+                        .lineStyle(ChartStyle.line)
                 }
                 if let reading, reading < pts.count {
                     RuleMark(x: .value("Read", reading)).foregroundStyle(Color.inkSecondary.opacity(0.5))
