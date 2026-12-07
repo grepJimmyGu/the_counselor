@@ -226,3 +226,76 @@ async def test_av_fetch_returns_empty_on_http_error():
             mock_client_cls.return_value = mock_client
             result = await p.fetch("AAPL")
             assert result == []
+
+
+# ── Cached summary: a stored score of 0 is 0 ─────────────────────────────────
+
+_SUMMARY_TABLE_SQLITE = """
+    CREATE TABLE IF NOT EXISTS sentiment_signal_summaries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        symbol VARCHAR(20) NOT NULL,
+        as_of_datetime TIMESTAMP NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        news_catalyst TEXT, news_sentiment TEXT, community_pulse TEXT,
+        signal_quality_risk TEXT, takeaway TEXT,
+        catalyst_score INTEGER, catalyst_materiality_score INTEGER,
+        information_source_quality_score INTEGER, news_sentiment_score INTEGER,
+        community_sentiment_score INTEGER, attention_score INTEGER,
+        signal_quality_score INTEGER, risk_score INTEGER,
+        overall_sentiment_signal_score INTEGER, overall_label VARCHAR(60),
+        confidence VARCHAR(20), provider_status TEXT DEFAULT '{}',
+        warnings TEXT DEFAULT '[]', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+"""
+
+
+def test_cached_summary_keeps_a_stored_zero_score(db):
+    """Regression (2026-12-06): `_load_cached_summary` read each score as
+    `value or default`, so a stored 0 came back as the default. MSFT's Risk
+    score was 0/100 on the fresh summary and 30/100 on every cached view of
+    the same analysis. A stored 0 is 0; only a NULL column takes the default.
+    """
+    from sqlalchemy import text
+
+    from app.schemas.sentiment import (
+        CommunityPulseSection,
+        NewsCatalystSection,
+        NewsSentimentSection,
+        SentimentSummaryResponse,
+        SentimentTakeaway,
+        SignalQualityRiskSection,
+    )
+    from app.services.sentiment_service import _load_cached_summary, _save_summary
+
+    db.execute(text(_SUMMARY_TABLE_SQLITE))
+    now = datetime.utcnow()
+    fresh = SentimentSummaryResponse(
+        symbol="ZERO",
+        as_of_datetime=now,
+        expires_at=now + timedelta(hours=3),
+        news_catalyst=NewsCatalystSection(),
+        news_sentiment=NewsSentimentSection(),
+        community_pulse=CommunityPulseSection(),
+        signal_quality_risk=SignalQualityRiskSection(),
+        takeaway=SentimentTakeaway(),
+        scores=SentimentScores(
+            risk_score=0, attention_score=0, catalyst_score=71, overall_sentiment_signal_score=64
+        ),
+    )
+    _save_summary("ZERO", fresh, "medium", {}, [], db)
+    # One column the row never had a value for.
+    db.execute(text("UPDATE sentiment_signal_summaries SET signal_quality_score = NULL WHERE symbol = 'ZERO'"))
+    db.commit()
+
+    cached = _load_cached_summary("ZERO", db)
+
+    assert cached is not None
+    assert cached.scores.risk_score == 0            # was 30
+    assert cached.scores.attention_score == 0       # was 50
+    assert cached.scores.catalyst_score == 71
+    assert cached.scores.overall_sentiment_signal_score == 64
+    assert cached.scores.signal_quality_score == 50  # NULL still takes the default
+    # What the first viewer saw is what later viewers see.
+    stored = fresh.scores.model_dump()
+    stored["signal_quality_score"] = 50
+    assert cached.scores.model_dump() == stored

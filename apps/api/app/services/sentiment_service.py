@@ -198,16 +198,23 @@ def _load_cached_summary(symbol: str, db: Session) -> SentimentSummaryResponse |
             except Exception:
                 return cls()
 
+        def _score(column: str, default: int) -> int:
+            # A stored 0 is a score of 0. `value or default` turned it into
+            # the default, so a cached view disagreed with the fresh one
+            # (2026-12-06: MSFT risk 0 fresh, 30 cached). Only NULL defaults.
+            value = r[column]
+            return default if value is None else value
+
         scores = SentimentScores(
-            catalyst_score=r["catalyst_score"] or 50,
-            catalyst_materiality_score=r["catalyst_materiality_score"] or 50,
-            information_source_quality_score=r["information_source_quality_score"] or 50,
-            news_sentiment_score=r["news_sentiment_score"] or 50,
-            community_sentiment_score=r["community_sentiment_score"] or 50,
-            attention_score=r["attention_score"] or 50,
-            signal_quality_score=r["signal_quality_score"] or 50,
-            risk_score=r["risk_score"] or 30,
-            overall_sentiment_signal_score=r["overall_sentiment_signal_score"] or 50,
+            catalyst_score=_score("catalyst_score", 50),
+            catalyst_materiality_score=_score("catalyst_materiality_score", 50),
+            information_source_quality_score=_score("information_source_quality_score", 50),
+            news_sentiment_score=_score("news_sentiment_score", 50),
+            community_sentiment_score=_score("community_sentiment_score", 50),
+            attention_score=_score("attention_score", 50),
+            signal_quality_score=_score("signal_quality_score", 50),
+            risk_score=_score("risk_score", 30),
+            overall_sentiment_signal_score=_score("overall_sentiment_signal_score", 50),
             overall_label=r["overall_label"] or "Too Unclear",
         )
 
