@@ -8,19 +8,23 @@ struct PlansTab: View {
     var body: some View {
         NavigationStack {
             List {
-                if session.isDemo { SampleDataNotice() }
-                if session.isSignedIn {
-                    PlansSection(standalone: true)
-                } else {
-                    Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label("Trades you watch or place appear here.", systemImage: "binoculars")
-                            Text("Sign in with the button at the top right to keep them.")
+                Group {
+                    if session.isDemo { SampleDataNotice() }
+                    if session.isSignedIn {
+                        PlansSection(standalone: true)
+                    } else {
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Label("Trades you watch or place appear here.", systemImage: "binoculars")
+                                Text("Sign in with the button at the top right to keep them.")
+                            }
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("plans-signed-out")
                         }
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("plans-signed-out")
                     }
                 }
+                // Every card on the app's own surface (F4; finishes K12).
+                .listRowBackground(Color.surface)
             }
             .screenBackground()
             .navigationTitle("Plans")

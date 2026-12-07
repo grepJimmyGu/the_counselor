@@ -29,44 +29,63 @@ struct ChangePasswordView: View {
 
     var body: some View {
         Form {
-            Section {
-                PasswordRow(placeholder: "Current password", text: $current, isRevealed: $isCurrentRevealed)
-                    .accessibilityIdentifier("current-password-field")
-            } header: {
-                Text("Current password")
-            } footer: {
-                Text("Asked again so that an unlocked phone is not enough to change it.")
-            }
-            Section {
-                NewPasswordRows(
-                    password: $password, confirmation: $confirmation, isRevealed: $isRevealed,
-                    placeholder: "New password", onSubmit: submit
-                )
-            } header: {
-                Text("New password")
-            } footer: {
-                if let errorMessage, !errorMessage.isEmpty {
-                    Text(errorMessage)
-                        .foregroundStyle(.loss)
-                        .accessibilityIdentifier("change-password-error")
-                }
-            }
-            PasswordChecklist(password: password, confirmation: confirmation, broken: broken)
-            Section {
-                Button(action: submit) {
-                    HStack(spacing: 8) {
-                        if isBusy { ProgressView().tint(.white) }
-                        Text("Change password")
+            Group {
+                Section {
+                    PasswordRow(placeholder: "Current password", text: $current, isRevealed: $isCurrentRevealed)
+                        .accessibilityIdentifier("current-password-field")
+                } header: {
+                    Group {
+                        Text("Current password")
                     }
+                    .sectionByline() // F4: a section header is a byline
+                } footer: {
+                    Group {
+                        Text("Asked again so that an unlocked phone is not enough to change it.")
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!canSubmit)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("change-password-button")
-            } footer: {
-                Text("Changing your password signs the app out on every other device. This one stays signed in.")
+                Section {
+                    NewPasswordRows(
+                        password: $password, confirmation: $confirmation, isRevealed: $isRevealed,
+                        placeholder: "New password", onSubmit: submit
+                    )
+                } header: {
+                    Group {
+                        Text("New password")
+                    }
+                    .sectionByline() // F4: a section header is a byline
+                } footer: {
+                    Group {
+                        if let errorMessage, !errorMessage.isEmpty {
+                            Text(errorMessage)
+                                .foregroundStyle(.loss)
+                                .accessibilityIdentifier("change-password-error")
+                        }
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                }
+                PasswordChecklist(password: password, confirmation: confirmation, broken: broken)
+                Section {
+                    Button(action: submit) {
+                        HStack(spacing: 8) {
+                            if isBusy { ProgressView().tint(.white) }
+                            Text("Change password")
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!canSubmit)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("change-password-button")
+                } footer: {
+                    Group {
+                        Text("Changing your password signs the app out on every other device. This one stays signed in.")
+                    }
+                    .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                }
             }
+            // Every card on the app's own surface (F4; finishes K12).
+            .listRowBackground(Color.surface)
         }
         .screenBackground()
         .navigationTitle("Change password")

@@ -40,10 +40,14 @@ struct ForgotPasswordView: View {
     var body: some View {
         NavigationStack {
             Form {
-                switch step {
-                case .email: emailStep
-                case .code: codeStep
+                Group {
+                    switch step {
+                    case .email: emailStep
+                    case .code: codeStep
+                    }
                 }
+                // Every card on the app's own surface (F4; finishes K12).
+                .listRowBackground(Color.surface)
             }
             .screenBackground()
             .navigationTitle("Reset password")
@@ -81,10 +85,13 @@ struct ForgotPasswordView: View {
             #endif
                 .onSubmit(sendCode)
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("We'll email a 6-digit code to this address. Typing it back lets you choose a new password.")
-                errorText
+            Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("We'll email a 6-digit code to this address. Typing it back lets you choose a new password.")
+                    errorText
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
         Section {
             Button(action: sendCode) {
@@ -111,11 +118,17 @@ struct ForgotPasswordView: View {
             #endif
                 .accessibilityIdentifier("reset-code")
         } header: {
-            Text("Code from the email")
+            Group {
+                Text("Code from the email")
+            }
+            .sectionByline() // F4: a section header is a byline
         } footer: {
-            // The backend does not say whether the address has an account,
-            // so neither does this.
-            Text("If \(trimmedEmail) has a Livermore account, \(codesSent > 1 ? "a new code" : "a code") is on its way. It works for 15 minutes. Check the spam folder if it has not arrived.")
+            Group {
+                // The backend does not say whether the address has an account,
+                // so neither does this.
+                Text("If \(trimmedEmail) has a Livermore account, \(codesSent > 1 ? "a new code" : "a code") is on its way. It works for 15 minutes. Check the spam folder if it has not arrived.")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
         Section {
             NewPasswordRows(
@@ -123,9 +136,15 @@ struct ForgotPasswordView: View {
                 placeholder: "New password", onSubmit: reset
             )
         } header: {
-            Text("New password")
+            Group {
+                Text("New password")
+            }
+            .sectionByline() // F4: a section header is a byline
         } footer: {
-            errorText
+            Group {
+                errorText
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
         PasswordChecklist(password: password, confirmation: confirmation, broken: broken)
         Section {
@@ -148,7 +167,10 @@ struct ForgotPasswordView: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } footer: {
-            Text("Setting a new password signs the app out on every other device.")
+            Group {
+                Text("Setting a new password signs the app out on every other device.")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 

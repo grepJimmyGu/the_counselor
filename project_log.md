@@ -8,6 +8,19 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Slice F4: the Ledger look across the iOS app
+
+Jimmy saw three before/after screens and said "apply Ledger across the app".
+Four moves, all through `LivermoreUI/Design`:
+
+- **Section headers are bylines.** `sectionByline()`: small capitals, tracked, secondary ink. Applied on Today, its sheets, Plans, Ask, Account, Brokerage and sign-in. Header buttons keep their own look.
+- **A change is coloured ▲/▼ text with no tinted capsule.** One edit in `ChangePill`.
+- **Every list and form row sits on the app's own surface.** This finishes K12, Account and Brokerage included.
+- **One chart style.** `ChartStyle`: a 2 pt line over a soft fill. The market panel and Ask's chart take it. The company and intraday charts already had it and now share the definition.
+
+Footnotes on Plans, Account and sign-in moved off the system grey on the way
+(3.36 → 5.19 : 1). No layout, wording, number or request changed.
+
 ## 2026-12-06 — Slice F1: the iOS polish pass, Design fixes (F1a, #429) and Today (F1b)
 
 Jimmy asked for a UI/UX polish with the repo's ui-ux-pro-max skill. F0 (#428)

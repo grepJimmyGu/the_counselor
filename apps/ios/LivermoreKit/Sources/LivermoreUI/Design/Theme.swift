@@ -180,6 +180,17 @@ extension View {
     /// The one number a screen is about, scaled with the text size.
     func heroFont() -> some View { modifier(HeroFont()) }
 
+    /// A section header as a byline: small capitals, tracked, in the secondary
+    /// ink (Ledger, F4). Buttons inside the header keep their own look.
+    func sectionByline() -> some View {
+        font(.eyebrow).tracking(0.8).textCase(.uppercase).foregroundStyle(.inkSecondary)
+    }
+
+    /// A button inside a byline header: its own case and spacing.
+    func headerAction() -> some View {
+font(.body).textCase(nil).tracking(0)
+    }
+
     /// The app's page background behind a scrolling screen or a list.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden).background(Color.canvas.ignoresSafeArea())

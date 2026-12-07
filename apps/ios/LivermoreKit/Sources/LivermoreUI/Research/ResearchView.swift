@@ -179,7 +179,7 @@ struct ResearchView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } header: {
-                Text("Recently viewed").foregroundStyle(.inkSecondary) // F1, K1
+                Text("Recently viewed").sectionByline() // F4
             }
         }
     }
