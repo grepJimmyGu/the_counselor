@@ -11,6 +11,7 @@ import Foundation
 ///   `-demoRemindersOff`     the backend says it isn't sending reminders;
 ///   `-demoRemindersUnknown` the status can't be read (a 500);
 ///   `-demoSlowBroker`       the broker link answers after three seconds.
+///   `-demoStaleSector`      Energy's sector figures run two days behind the rest (handled in DemoTransport).
 final class DemoTrades: @unchecked Sendable {
     private let lock = NSLock()
     private var rows: [[String: Any]]

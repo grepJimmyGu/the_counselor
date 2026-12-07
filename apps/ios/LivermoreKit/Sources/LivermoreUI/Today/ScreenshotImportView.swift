@@ -166,7 +166,7 @@ struct ScreenshotImportView: View {
                 }
             } header: {
                 Group {
-                    Text("Not found — not added").sectionByline() // F4
+                    Text("Not found — not added")
                 }
                 .sectionByline() // F4: a section header is a byline
             }

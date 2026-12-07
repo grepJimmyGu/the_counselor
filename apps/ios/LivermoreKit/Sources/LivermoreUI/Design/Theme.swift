@@ -188,7 +188,7 @@ extension View {
 
     /// A button inside a byline header: its own case and spacing.
     func headerAction() -> some View {
-font(.body).textCase(nil).tracking(0)
+        font(.body).textCase(nil).tracking(0)
     }
 
     /// The app's page background behind a scrolling screen or a list.
