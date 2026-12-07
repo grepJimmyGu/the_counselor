@@ -250,6 +250,8 @@ struct MiniBars: View {
 /// One metric across the quarters: the chart, every figure, and the filing
 /// each came from.
 struct MetricDetailView: View {
+    /// The axis labels: 9 pt by default, following the text size (F1, K6).
+    @ScaledMetric(relativeTo: .caption2) private var axisLabelSize: CGFloat = 9
     @Environment(\.dismiss) private var dismiss
     let metric: FilingMetric
     let analysis: FilingAnalysis
@@ -271,7 +273,7 @@ struct MetricDetailView: View {
                 VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(analysis.symbol) · \(metric.group)").eyebrowStyle()
-                        Text(metric.formatted(metric.latest)).font(.hero)
+                        Text(metric.formatted(metric.latest)).heroFont()
                         ChangeLine(metric: metric, change: metric.changeYoy, against: "vs a year ago")
                         ChangeLine(metric: metric, change: metric.changeQoq, against: "vs last quarter")
                         if let note = metric.note { Text(note).font(.subheadline).foregroundStyle(.inkSecondary) }
@@ -294,7 +296,7 @@ struct MetricDetailView: View {
                             }
                         }
                         .chartXAxis {
-                            AxisMarks { _ in AxisValueLabel().font(.system(size: 9)) }
+                            AxisMarks { _ in AxisValueLabel().font(.system(size: axisLabelSize)) }
                         }
                         .frame(height: 190)
                         .accessibilityLabel("\(metric.label) by quarter")

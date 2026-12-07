@@ -106,7 +106,7 @@ struct SignInView: View {
                 Image(systemName: "chart.line.uptrend.xyaxis")
                     .font(.title2.weight(.semibold)).foregroundStyle(.white)
                     .frame(width: 52, height: 52)
-                    .background(Color.brand, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Color.brandFill, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 Text("Livermore").font(.largeTitle.weight(.bold))
                 Text("See what is moving, consider a trade, and take it to your own broker.")
                     .font(.subheadline).foregroundStyle(.inkSecondary)

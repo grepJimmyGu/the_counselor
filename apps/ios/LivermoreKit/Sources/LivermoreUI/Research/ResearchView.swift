@@ -33,7 +33,9 @@ struct ResearchView: View {
         NavigationStack(path: $path) {
             List {
                 if trimmedQuery.isEmpty {
-                    home
+                    // Every card on the app's own surface; in dark mode the
+                    // system list grey (#1C1C1E) sat beside it (F1, K12).
+                    Group { home }.listRowBackground(Color.surface)
                 } else if let searchError {
                     ContentUnavailableView("Search failed", systemImage: "wifi.exclamationmark", description: Text(searchError))
                         .listRowBackground(Color.clear)
@@ -150,7 +152,7 @@ struct ResearchView: View {
 
         let recents = watchlist.recents.filter { !watchlist.contains($0.symbol) }
         if !recents.isEmpty {
-            Section("Recently viewed") {
+            Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(recents) { entry in
@@ -168,6 +170,8 @@ struct ResearchView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+            } header: {
+                Text("Recently viewed").foregroundStyle(.inkSecondary) // F1, K1
             }
         }
     }
@@ -284,7 +288,7 @@ private struct MatchRow: View {
                 Text(match.symbol).font(.headline.monospaced())
                 Text(match.name).font(.caption).foregroundStyle(.inkSecondary).lineLimit(1)
                 if let region = match.region, region != "United States" {
-                    Text(region).font(.caption2).foregroundStyle(.tertiary)
+                    Text(region).font(.caption2).foregroundStyle(.inkSecondary)
                 }
             }
         }

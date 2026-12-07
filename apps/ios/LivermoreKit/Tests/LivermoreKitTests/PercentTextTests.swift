@@ -1,0 +1,73 @@
+import Foundation
+import Testing
+
+@testable import LivermoreKit
+
+// Slice F1 (P-b): a change that rounds to zero is shown "0.0%" with no sign and
+// the flat direction; every other value prints exactly as the old formatters did.
+
+@Suite struct PercentTextTests {
+    @Test func zeroRoundingShowsNoSign() {
+        #expect(PercentText.signed(-0.0004, decimals: 1) == "0.0%")
+        #expect(PercentText.signed(0.0004, decimals: 1) == "0.0%")
+        #expect(PercentText.signed(0, decimals: 1) == "0.0%")
+        #expect(PercentText.signed(-0.00004, decimals: 2) == "0.00%")
+        #expect(PercentText.direction(-0.0004, decimals: 1) == .flat)
+        #expect(PercentText.direction(-0.00004, decimals: 2) == .flat)
+        #expect(PercentText.signedSpoken(-0.0004, decimals: 1) == "0.0 percent")
+    }
+
+    @Test func justAboveZeroKeepsItsSign() {
+        #expect(PercentText.signed(-0.0006, decimals: 1) == "-0.1%")
+        #expect(PercentText.signed(0.0006, decimals: 1) == "+0.1%")
+        #expect(PercentText.direction(-0.0006, decimals: 1) == .down)
+        #expect(PercentText.direction(0.0006, decimals: 1) == .up)
+        // At two places the same value is not zero.
+        #expect(PercentText.signed(-0.0004, decimals: 2) == "-0.04%")
+        #expect(PercentText.direction(-0.0004, decimals: 2) == .down)
+    }
+
+    @Test func magnitudeIsUnsigned() {
+        #expect(PercentText.magnitude(-0.0123, decimals: 2) == "1.23%")
+        #expect(PercentText.magnitude(0.0147, decimals: 2) == "1.47%")
+    }
+
+    /// Old and new agree character for character over −5% to +5% in 0.01-point
+    /// steps, at every decimal setting in use, except where the old text was a
+    /// signed zero ("+0.0%", "-0.00%").
+    @Test func matchesTheOldFormattersExceptSignedZero() {
+        var differences = 0
+        for decimals in [1, 2] {
+            for step in -500...500 {
+                for nudge in [-0.00004, 0.0, 0.00004] {
+                    let fraction = Double(step) / 10_000 + nudge / 100
+                    let old = String(format: "%+.\(decimals)f%%", fraction * 100)
+                    let new = PercentText.signed(fraction, decimals: decimals)
+                    let oldIsZero = Double(old.dropLast()) == 0
+                    if oldIsZero {
+                        #expect(new == String(format: "%.\(decimals)f%%", 0.0))
+                        if new != old { differences += 1 }
+                    } else {
+                        #expect(new == old, "\(fraction) at \(decimals) dp: \(old) vs \(new)")
+                    }
+                    let oldSpoken = String(format: "%+.\(decimals)f percent", fraction * 100)
+                    if !oldIsZero { #expect(PercentText.signedSpoken(fraction, decimals: decimals) == oldSpoken) }
+                    let oldPlain = String(format: "%.\(decimals)f%%", fraction * 100)
+                    if Double(oldPlain.dropLast()) == 0 {
+                        #expect(PercentText.plain(fraction, decimals: decimals) == String(format: "%.\(decimals)f%%", 0.0))
+                    } else {
+                        #expect(PercentText.plain(fraction, decimals: decimals) == oldPlain)
+                    }
+                    // The unsigned form used beside an arrow is unchanged everywhere.
+                    #expect(PercentText.magnitude(fraction, decimals: decimals) == String(format: "%.\(decimals)f%%", abs(fraction) * 100))
+                }
+            }
+        }
+        #expect(differences > 0)
+    }
+
+    @Test func panelPercentFollowsTheRule() {
+        #expect(MarketPanelMath.percent(0.0123) == "+1.23%")
+        #expect(MarketPanelMath.percent(-0.00004) == "0.00%")
+    }
+}

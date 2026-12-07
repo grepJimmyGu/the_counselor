@@ -319,7 +319,7 @@ private struct CompanyHeader: View {
             Text([overview.exchange, overview.sector].compactMap { $0 }.joined(separator: " · ")).eyebrowStyle()
             Text(overview.name).font(.title2.weight(.bold))
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                LivePriceText(price: quote?.price ?? fallbackPrice).font(.hero)
+                LivePriceText(price: quote?.price ?? fallbackPrice).heroFont()
                 if let quote {
                     VStack(alignment: .leading, spacing: 2) {
                         // The endpoint reports the day's move in percent points.
@@ -567,7 +567,7 @@ struct PerformanceCard: View {
                 .font(.footnote.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 32)
                 .foregroundStyle(isSelected ? Color.white : .inkSecondary)
-                .background(isSelected ? Color.brand : Color.clear, in: Capsule())
+                .background(isSelected ? Color.brandFill : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("range-\(label)")

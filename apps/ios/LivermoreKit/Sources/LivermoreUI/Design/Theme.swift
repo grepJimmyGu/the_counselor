@@ -34,8 +34,14 @@ extension Color {
     static let gain = Color(light: 0x007D33, dark: 0x22C373)
     /// Down, and bad.
     static let loss = Color(light: 0xC90019, dark: 0xF94144)
-    /// Needs attention; neither good nor bad yet.
-    static let caution = Color(light: 0xC37F00, dark: 0xF5AE39)
+    /// Needs attention; neither good nor bad yet. The light value is dark
+    /// enough to be read as text on the page and on its own tint (F1, K2:
+    /// 5.37 : 1 on canvas, 4.56 on a 12% tint; the old #C37F00 was 3.12).
+    static let caution = Color(light: 0x8F5C00, dark: 0xF5AE39)
+    /// Livermore blue as a fill under white text: buttons, the selected chip
+    /// or segment. In dark mode `brand` is too light for white text (3.29 : 1);
+    /// this is 5.03. Blue text on a dark page stays `brand` (F1, K3).
+    static let brandFill = Color(light: 0x0063D7, dark: 0x1F6CD6)
 
     /// The page behind everything.
     static let canvas = Color(light: 0xF6F9FB, dark: 0x090E11)
@@ -46,6 +52,16 @@ extension Color {
     static let hairline = Color(light: 0xD6DBE0, dark: 0x293237)
     static let inkSecondary = Color(light: 0x636A71, dark: 0x9EA6AE)
 
+    /// The always-dark payoff card on Consider a trade, and its inks. They were
+    /// written inline in the view (F1, K14); values unchanged. Each passes on
+    /// `darkCard` (9–13 : 1).
+    static let darkCard = Color(light: 0x10161A, dark: 0x1B252B)
+    static let darkCardGain = Color(light: 0x6FD39A, dark: 0x6FD39A)
+    static let darkCardLoss = Color(light: 0xFF9B9B, dark: 0xFF9B9B)
+    static let darkCardQuiet = Color(light: 0xB8C0C8, dark: 0xB8C0C8)
+    static let darkCardInk = Color(light: 0xD6DBE0, dark: 0xD6DBE0)
+    static let darkCardNeutral = Color(light: 0xE3E8EC, dark: 0xE3E8EC)
+
     // Older names, kept so screens that have not been restyled still compile.
     static var groupedBackground: Color { .canvas }
     static var cardBackground: Color { .surface }
@@ -53,6 +69,7 @@ extension Color {
 
 extension ShapeStyle where Self == Color {
     static var brand: Color { Color.brand }
+    static var brandFill: Color { Color.brandFill }
     static var gain: Color { Color.gain }
     static var loss: Color { Color.loss }
     static var caution: Color { Color.caution }
@@ -62,6 +79,16 @@ extension ShapeStyle where Self == Color {
 extension Double {
     /// Gain colour when up, loss colour when down, secondary when flat.
     var changeColor: Color { self > 0 ? .gain : self < 0 ? .loss : .inkSecondary }
+
+    /// The colour of a change as it is shown at `decimals` places: a value
+    /// that rounds to zero is flat (F1, P-b).
+    func changeColor(shownTo decimals: Int) -> Color {
+        switch PercentText.direction(self, decimals: decimals) {
+        case .up: .gain
+        case .down: .loss
+        case .flat: .inkSecondary
+        }
+    }
 }
 
 extension ScoreStatus {
@@ -79,6 +106,12 @@ extension ScoreStatus {
 enum Metrics {
     static let cardRadius: CGFloat = 18
     static let tileRadius: CGFloat = 12
+    /// Buttons and the range track's chips.
+    static let controlRadius: CGFloat = 14
+    /// Small marks: a treemap tile, a weekly square.
+    static let chipRadius: CGFloat = 8
+    /// The least a tappable thing measures, either way (F1, T1).
+    static let minTouch: CGFloat = 44
     static let cardPadding: CGFloat = 16
     static let screenPadding: CGFloat = 16
     static let sectionSpacing: CGFloat = 14
@@ -87,8 +120,41 @@ enum Metrics {
 extension Font {
     /// Small capitals above a headline: a date, a category.
     static let eyebrow = Font.caption2.weight(.semibold)
-    /// The one number a screen is about.
+    /// The one number a screen is about. Fixed size: kept for screens outside
+    /// the polish pass; in-scope screens use `heroFont()`, which follows the
+    /// text size (F1, K6).
     static let hero = Font.system(size: 40, weight: .bold).monospacedDigit()
+}
+
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let weight: Font.Weight
+    let monospacedDigits: Bool
+
+    init(size: CGFloat, weight: Font.Weight, monospacedDigits: Bool, style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+        self.monospacedDigits = monospacedDigits
+    }
+
+    func body(content: Content) -> some View {
+        let font = Font.system(size: size, weight: weight)
+        return content.font(monospacedDigits ? font.monospacedDigit() : font)
+    }
+}
+
+/// The hero number at 40 pt by default, scaled with the reader's text size
+/// the way the large title is.
+private struct HeroFont: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 40
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .bold).monospacedDigit())
+            // A number never breaks across lines; at the largest sizes it
+            // shrinks to fit its line instead.
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+    }
 }
 
 extension View {
@@ -98,8 +164,26 @@ extension View {
         font(.eyebrow).tracking(0.8).textCase(.uppercase).foregroundStyle(.inkSecondary)
     }
 
+    /// A fixed design size that still follows the reader's text size, scaled
+    /// the way `style` is (F1, K6).
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle, monospacedDigits: Bool = false) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, monospacedDigits: monospacedDigits, style: style))
+    }
+
+    /// The one number a screen is about, scaled with the text size.
+    func heroFont() -> some View { modifier(HeroFont()) }
+
     /// The app's page background behind a scrolling screen or a list.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden).background(Color.canvas.ignoresSafeArea())
     }
+}
+
+// MARK: - Motion
+
+/// `withAnimation`, except when the reader has asked for less motion: then the
+/// change happens at once (F1, K11).
+@MainActor
+func withMotion<Result>(_ reduce: Bool, _ animation: Animation? = .default, _ body: () throws -> Result) rethrows -> Result {
+    reduce ? try body() : try withAnimation(animation, body)
 }

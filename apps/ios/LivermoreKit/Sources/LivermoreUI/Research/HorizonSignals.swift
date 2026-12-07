@@ -123,7 +123,7 @@ private struct HorizonSwitch: View {
                         .font(.footnote.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .foregroundStyle(option == selection ? Color.white : .inkSecondary)
-                        .background(option == selection ? Color.brand : Color.clear, in: Capsule())
+                        .background(option == selection ? Color.brandFill : Color.clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

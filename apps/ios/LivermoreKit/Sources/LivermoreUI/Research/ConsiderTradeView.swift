@@ -314,10 +314,11 @@ struct ConsiderTradeView: View {
 
     // MARK: Payoff
 
-    private static let lossInk = Color(light: 0xFF9B9B, dark: 0xFF9B9B)
-    private static let gainInk = Color(light: 0x6FD39A, dark: 0x6FD39A)
-    private static let quiet = Color(light: 0xB8C0C8, dark: 0xB8C0C8)
-    private static let dark = Color(light: 0x10161A, dark: 0x1B252B)
+    // The card's palette lives in Theme.swift (F1, K14).
+    private static let lossInk = Color.darkCardLoss
+    private static let gainInk = Color.darkCardGain
+    private static let quiet = Color.darkCardQuiet
+    private static let dark = Color.darkCard
 
     private func payoffCard(_ odds: TradeOdds?) -> some View {
         let payoff = payoff
@@ -331,7 +332,7 @@ struct ConsiderTradeView: View {
                     Text(idea.instrument.isOption ? "Most you can lose" : "If the give-up price is hit")
                         .font(.caption).foregroundStyle(Self.quiet)
                     Text(blank ? "—" : amount(-(payoff?.lose ?? 0)))
-                        .font(.system(size: 26, weight: .bold).monospacedDigit()).foregroundStyle(Self.lossInk)
+                        .scaledFont(26, weight: .bold, relativeTo: .title, monospacedDigits: true).foregroundStyle(Self.lossInk)
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -339,7 +340,7 @@ struct ConsiderTradeView: View {
                     Text(idea.instrument.isOption ? "If \(symbol) is at \(Fmt.price(idea.target)) at expiry" : "If the target is reached")
                         .font(.caption).foregroundStyle(Self.quiet).lineLimit(1).minimumScaleFactor(0.8)
                     Text(blank ? "—" : amount(payoff?.make ?? 0))
-                        .font(.system(size: 26, weight: .bold).monospacedDigit())
+                        .scaledFont(26, weight: .bold, relativeTo: .title, monospacedDigits: true)
                         .foregroundStyle((payoff?.make ?? 0) < 0 ? Self.lossInk : Self.gainInk)
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
@@ -357,10 +358,10 @@ struct ConsiderTradeView: View {
                         .foregroundStyle(Self.dark)
                 }
                 Text(readLine(payoff, odds))
-                    .font(.footnote).foregroundStyle(Color(light: 0xD6DBE0, dark: 0xD6DBE0))
+                    .font(.footnote).foregroundStyle(Color.darkCardInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                infoButton(.breakEven, tint: Color(light: 0xD6DBE0, dark: 0xD6DBE0))
+                infoButton(.breakEven, tint: Color.darkCardInk)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -418,7 +419,7 @@ struct ConsiderTradeView: View {
     private func readingColor(_ reading: TradeReading) -> Color {
         switch reading {
         case .ahead: Self.gainInk
-        case .about: Color(light: 0xE3E8EC, dark: 0xE3E8EC)
+        case .about: Color.darkCardNeutral
         case .behind: Self.lossInk
         }
     }
@@ -673,7 +674,7 @@ struct ConsiderTradeView: View {
                     .font(.footnote.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .foregroundStyle(history == range ? Color.white : Color.primary)
-                    .background(history == range ? Color.brand : Color.well, in: RoundedRectangle(cornerRadius: 8))
+                    .background(history == range ? Color.brandFill : Color.well, in: RoundedRectangle(cornerRadius: Metrics.chipRadius))
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(history == range ? .isSelected : [])
             }
