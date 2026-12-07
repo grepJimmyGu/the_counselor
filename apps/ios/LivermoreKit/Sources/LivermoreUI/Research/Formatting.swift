@@ -37,7 +37,7 @@ enum Fmt {
 
     /// A difference between two percentages, in points: "+12.3 pts".
     static func points(_ fraction: Double) -> String {
-        String(format: "%+.1f pts", fraction * 100)
+        PercentText.signedPts(fraction, decimals: 1)
     }
 
     /// A trading day: "Nov 16, 2026".

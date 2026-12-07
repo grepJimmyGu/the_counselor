@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Slice F2: the iOS polish pass on the company page and Consider a trade
+
+The F0 findings for the company page, its two pushed pages and Consider a
+trade (K1, K6, K12, K13, C1–C7), in one PR.
+
+- **Largest text size.** The company header's price line, the signal rows and Consider a trade's payoff card stack instead of squeezing. On Consider a trade the three price fields sit one under another, the four reference cards go one a row and read in full ("At the pr…" before), and the page no longer runs wider than the screen. The default size is unchanged.
+- **One range picker.** The company chart's range row and Consider a trade's History row use the shared `RangePicker` (44 pt hit area; wraps to rows at large sizes). "History" keeps its label. The Trend model's segmented control stays a system control.
+- **Colour.** Secondary text and chart axis labels on these screens moved off the system grey to the app's secondary ink. News & sentiment and Supply chain sit on the app's own surface.
+- **Colour agrees with the printed number.** A change that prints as zero at the decimals its line shows takes the flat colour (past-year %, performance tiles, the entry/exit test, filing changes). Filing changes print through `PercentText`; the only text that can differ is a signed zero ("+0.0%" → "0.0%", "-0.0 pts" → "0.0 pts"). Tests pair each formatter with its colour rule.
+- **Smaller things.** Tab bar, horizon switch, rival chips, step and ⓘ buttons get a 44 pt tap area with no layout cost. Reduce Motion is honoured on the tab switch, the live price, valuation and Consider a trade's scroll and toast. Corner radii that equalled a token use the token.
+
+No section, navigation, request or wording changed. Launch → Today's first
+content and tap → chart measured no slower.
+
 ## 2026-12-06 — Slice F1c: a sector row that is behind says which day it runs to
 
 "Where money moved" printed each sector's five-day figure with no date under a

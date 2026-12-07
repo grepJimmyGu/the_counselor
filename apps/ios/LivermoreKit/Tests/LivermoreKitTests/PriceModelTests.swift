@@ -363,6 +363,17 @@ struct FilingAnalysisTests {
         #expect(margin.formatted(margin.latest) == "75.0%")
         #expect(margin.formattedChange(margin.changeYoy) == "+2.6 pts")
 
+        // A change that prints as zero has no sign and no good-or-bad colour;
+        // one that prints as 0.1 has both (F2, P-b).
+        #expect(revenue.formattedChange(-0.0004) == "0.0%")
+        #expect(revenue.isImprovement(-0.0004) == nil)
+        #expect(revenue.formattedChange(0.0006) == "+0.1%")
+        #expect(revenue.isImprovement(0.0006) == true)
+        #expect(margin.formattedChange(0.0004) == "0.0 pts")
+        #expect(margin.isImprovement(0.0004) == nil)
+        #expect(margin.formattedChange(-0.0006) == "-0.1 pts")
+        #expect(margin.isImprovement(-0.0006) == false)
+
         let dso = try #require(analysis.metric("days_sales_outstanding"))
         #expect(dso.formatted(dso.latest) == "60 days")
         #expect(dso.formattedChange(dso.changeQoq) == "+14 days")

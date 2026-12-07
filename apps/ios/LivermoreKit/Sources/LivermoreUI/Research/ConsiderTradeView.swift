@@ -10,6 +10,8 @@ import SwiftUI
 /// are a record of what happened when the same prices were tried on past
 /// days. Livermore places no order from this screen.
 struct ConsiderTradeView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     /// The horizon chosen on the Price tab: the wind follows it.
@@ -127,7 +129,8 @@ struct ConsiderTradeView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: open) { _, now in
                 guard now != nil else { return }
-                withAnimation { proxy.scrollTo("clip", anchor: .top) }
+                // No animated scroll when the reader asked for less motion (F2, K11).
+                withMotion(reduceMotion) { proxy.scrollTo("clip", anchor: .top) }
             }
         }
         // What Watch did, said above the bar and gone by itself: it never
@@ -138,11 +141,11 @@ struct ConsiderTradeView: View {
                 watchNotice(watchNote)
                     .padding(.horizontal, Metrics.screenPadding)
                     .padding(.bottom, 6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .onTapGesture { withAnimation { self.watchNote = nil } }
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .onTapGesture { withMotion(reduceMotion) { self.watchNote = nil } }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: watchNote)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: watchNote)
         .task(id: watchNote) {
             guard watchNote != nil else { return }
             try? await Task.sleep(for: .seconds(4))
@@ -326,8 +329,11 @@ struct ConsiderTradeView: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(sizeLine(payoff))
                 .font(.caption.weight(.semibold)).foregroundStyle(Self.quiet)
-                .lineLimit(2).minimumScaleFactor(0.85)
-            HStack(alignment: .top, spacing: 10) {
+                // At accessibility sizes the line wraps in full and the two
+                // outcomes stack, instead of "1.00% o…" and "If the targe…"
+                // (F2, C5).
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.85)
+            AdaptiveRow(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(idea.instrument.isOption ? "Most you can lose" : "If the give-up price is hit")
                         .font(.caption).foregroundStyle(Self.quiet)
@@ -338,7 +344,8 @@ struct ConsiderTradeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(idea.instrument.isOption ? "If \(symbol) is at \(Fmt.price(idea.target)) at expiry" : "If the target is reached")
-                        .font(.caption).foregroundStyle(Self.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.caption).foregroundStyle(Self.quiet)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                     Text(blank ? "—" : amount(payoff?.make ?? 0))
                         .scaledFont(26, weight: .bold, relativeTo: .title, monospacedDigits: true)
                         .foregroundStyle((payoff?.make ?? 0) < 0 ? Self.lossInk : Self.gainInk)
@@ -348,7 +355,7 @@ struct ConsiderTradeView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("trade-payoff")
-            HStack(alignment: .center, spacing: 8) {
+            AdaptiveRow(alignment: .center, spacing: 8) {
                 if !blank, let rate = odds?.odds {
                     let reading = TradeReading(odds: rate, breakEven: idea.breakEven)
                     Text(reading.title)
@@ -434,7 +441,9 @@ struct ConsiderTradeView: View {
     // MARK: Prices
 
     private var priceBoxes: some View {
-        HStack(spacing: 8) {
+        // Three across; one under another at accessibility sizes, where three
+        // columns pushed the page wider than the screen (F2, C5).
+        AdaptiveRow(spacing: 8) {
             priceBox("Enter at", .entry, tint: .primary, value: idea.entry) { idea.entry = $0 }
             priceBox("Give up at", .giveUp, tint: .loss, value: idea.giveUp) { idea.giveUp = $0 }
             priceBox("Target", .target, tint: .gain, value: idea.target) { idea.target = $0 }
@@ -462,9 +471,10 @@ struct ConsiderTradeView: View {
                 .multilineTextAlignment(.center)
                 .font(.body.weight(.bold).monospacedDigit())
                 .foregroundStyle(tint)
-                .frame(height: 34)
-                .background(Color.canvas, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.hairline))
+                .frame(height: typeSize.isAccessibilitySize ? nil : 34)
+                .frame(minHeight: 34)
+                .background(Color.canvas, in: RoundedRectangle(cornerRadius: Metrics.chipRadius))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.chipRadius).strokeBorder(Color.hairline))
                 .accessibilityIdentifier("trade-\(title)")
             HStack(spacing: 4) {
                 stepButton("minus", label: "Lower \(title)") { typed[field] = nil; set(max(0.01, ((value - step) * 100).rounded() / 100)) }
@@ -472,18 +482,21 @@ struct ConsiderTradeView: View {
             }
         }
         .padding(5)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.hairline.opacity(0.8)))
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.tileRadius).strokeBorder(Color.hairline.opacity(0.8)))
     }
 
     private func stepButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 38)
+                // 44 pt to tap without growing the page, which must still fit
+                // the screen (R20; F2, C6).
+                .touchTarget(width: 44, height: 38)
         }
         .buttonStyle(.plain)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.hairline))
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.chipRadius))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.chipRadius).strokeBorder(Color.hairline))
         .accessibilityLabel(label)
     }
 
@@ -525,8 +538,8 @@ struct ConsiderTradeView: View {
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(Color.brand.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand.opacity(0.35)))
+            .background(Color.brand.opacity(0.10), in: RoundedRectangle(cornerRadius: Metrics.tileRadius))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.tileRadius).strokeBorder(Color.brand.opacity(0.35)))
         } else {
             // Jimmy's rule on sizing: with a linked broker, give the size; if
             // not, skip it. No slider that changes nothing. Linked with no
@@ -539,7 +552,7 @@ struct ConsiderTradeView: View {
                 infoButton(.risk, tint: .brand)
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: Metrics.tileRadius))
             .accessibilityIdentifier("trade-risk-unlinked")
         }
     }
@@ -579,7 +592,11 @@ struct ConsiderTradeView: View {
     }
 
     private func references(_ odds: TradeOdds?) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+        // Two across; one a row at accessibility sizes, where each card's
+        // headline and detail then wrap in full ("At the pr…", "Duratio / n").
+        let wide = typeSize.isAccessibilitySize
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: wide ? 1 : 2)
+        return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(Reference.allCases) { reference in
                 let tile = tile(reference, odds: odds)
                 Button {
@@ -590,15 +607,15 @@ struct ConsiderTradeView: View {
                             Circle().fill(tile.dot).frame(width: 8, height: 8)
                             Text(tile.title).font(.caption.weight(.bold)).foregroundStyle(.inkSecondary)
                         }
-                        Text(tile.headline).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.75)
-                        Text(tile.detail).font(.caption2).foregroundStyle(.inkSecondary).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(tile.headline).font(.subheadline.weight(.bold)).lineLimit(wide ? nil : 1).minimumScaleFactor(0.75)
+                        Text(tile.detail).font(.caption2).foregroundStyle(.inkSecondary).lineLimit(wide ? nil : 1).minimumScaleFactor(0.85)
                         MiniBar(fill: tile.fill, color: tile.fillColor, mark: tile.mark).padding(.top, 4)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12)
+                        RoundedRectangle(cornerRadius: Metrics.tileRadius)
                             .strokeBorder(open == reference ? Color.brand : Color.hairline, lineWidth: open == reference ? 2 : 1)
                     )
                     .contentShape(Rectangle())
@@ -667,17 +684,16 @@ struct ConsiderTradeView: View {
     // MARK: History
 
     private var historyBar: some View {
-        HStack(spacing: 4) {
-            Text("History").font(.caption).foregroundStyle(.inkSecondary).frame(width: 50, alignment: .leading)
-            ForEach(TradeHistory.allCases) { range in
-                Button(range.label) { history = range }
-                    .font(.footnote.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .foregroundStyle(history == range ? Color.white : Color.primary)
-                    .background(history == range ? Color.brandFill : Color.well, in: RoundedRectangle(cornerRadius: Metrics.chipRadius))
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(history == range ? .isSelected : [])
-            }
+        // The label beside the shared range control (F2, K13); at
+        // accessibility sizes the label sits above it.
+        AdaptiveRow(spacing: 4) {
+            Text("History").font(.caption).foregroundStyle(.inkSecondary).frame(minWidth: 50, alignment: .leading)
+            RangePicker(
+                options: Array(TradeHistory.allCases),
+                label: { $0.label },
+                isSelected: { history == $0 },
+                identifier: { "history-\($0.label)" }
+            ) { history = $0 }
         }
     }
 
@@ -705,8 +721,8 @@ struct ConsiderTradeView: View {
                 .accessibilityIdentifier("trade-method")
         }
         .padding(12)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.brand, lineWidth: 2))
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).strokeBorder(Color.brand, lineWidth: 2))
         .accessibilityIdentifier("trade-clip")
     }
 
@@ -802,8 +818,18 @@ struct ConsiderTradeView: View {
                             .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     }
                     .chartYScale(domain: example.low...example.high)
-                    .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
-                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+                    // Axis labels in the app's secondary ink; the default grey
+                    // was 3.44 : 1 (F2, K1).
+                    .chartYAxis {
+                        AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+                            AxisGridLine(); AxisTick(); AxisValueLabel().foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 3)) {
+                            AxisGridLine(); AxisTick(); AxisValueLabel().foregroundStyle(Color.inkSecondary)
+                        }
+                    }
                     .frame(height: 110)
                     Text(example.caption).font(.caption).foregroundStyle(.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -973,7 +999,7 @@ struct ConsiderTradeView: View {
         } label: {
             Image(systemName: "info.circle").font(.body).foregroundStyle(tint)
                 .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
+                .touchTarget(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Method and source: \(note.term)")

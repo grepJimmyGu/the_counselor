@@ -42,6 +42,13 @@ public enum PercentText {
         return String(format: "%+.\(decimals)f%%", points)
     }
 
+    /// A difference between two percentages, in points: "+12.3 pts", and
+    /// "0.0 pts" when it rounds to zero. `fraction` is 0.123 for 12.3 points.
+    public static func signedPts(_ fraction: Double, decimals: Int) -> String {
+        if roundsToZero(fraction, decimals: decimals) { return String(format: "%.\(decimals)f pts", 0.0) }
+        return String(format: "%+.\(decimals)f pts", fraction * 100)
+    }
+
     /// A level rather than a change ("15.1%", "-3.2%"): a minus only when the
     /// figure shown is not zero, and never a plus.
     public static func plain(_ fraction: Double, decimals: Int) -> String {

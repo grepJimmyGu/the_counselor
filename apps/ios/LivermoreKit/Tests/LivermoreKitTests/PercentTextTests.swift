@@ -84,6 +84,40 @@ import Testing
         }
     }
 
+    /// Each formatter and the direction that colours it agree for every value:
+    /// the text carries a sign exactly when the direction is up or down (F2, P-b).
+    @Test func textAndDirectionAgreeForEveryFormatter() {
+        for decimals in [1, 2] {
+            for step in -300...300 {
+                for nudge in [-0.00004, 0.0, 0.00004] {
+                    let fraction = Double(step) / 10_000 + nudge / 100
+                    let direction = PercentText.direction(fraction, decimals: decimals)
+                    for text in [PercentText.signed(fraction, decimals: decimals),
+                                 PercentText.signedPts(fraction, decimals: decimals),
+                                 PercentText.signedSpoken(fraction, decimals: decimals)] {
+                        switch direction {
+                        case .up: #expect(text.hasPrefix("+"), "\(fraction): \(text)")
+                        case .down: #expect(text.hasPrefix("-"), "\(fraction): \(text)")
+                        case .flat: #expect(!text.hasPrefix("+") && !text.hasPrefix("-"), "\(fraction): \(text)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// "pts" prints as `%+.1f pts` did, except a signed zero.
+    @Test func pointsUnitMatchesTheOldFormatterExceptSignedZero() {
+        #expect(PercentText.signedPts(0.026, decimals: 1) == "+2.6 pts")
+        #expect(PercentText.signedPts(-0.0004, decimals: 1) == "0.0 pts")
+        for step in -500...500 {
+            let fraction = Double(step) / 10_000
+            let old = String(format: "%+.1f pts", fraction * 100)
+            let new = PercentText.signedPts(fraction, decimals: 1)
+            if Double(old.dropLast(4)) == 0 { #expect(new == "0.0 pts") } else { #expect(new == old) }
+        }
+    }
+
     @Test func panelPercentFollowsTheRule() {
         #expect(MarketPanelMath.percent(0.0123) == "+1.23%")
         #expect(MarketPanelMath.percent(-0.00004) == "0.00%")

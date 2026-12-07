@@ -15,6 +15,7 @@ struct HorizonSignalsCard: View {
     @AppStorage("price-horizon") private var horizonRaw = SignalHorizon.short.rawValue
     @State private var openID: String?
     @State private var note: MethodNote?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var horizon: SignalHorizon { SignalHorizon(rawValue: horizonRaw) ?? .short }
 
@@ -22,7 +23,7 @@ struct HorizonSignalsCard: View {
         let weighed = read.weighing(horizon)
         Card("Signals") {
             HorizonSwitch(selection: horizon) { picked in
-                withAnimation(.easeInOut(duration: 0.18)) {
+                withMotion(reduceMotion, .easeInOut(duration: 0.18)) {
                     horizonRaw = picked.rawValue
                     openID = nil
                 }
@@ -70,7 +71,7 @@ struct HorizonSignalsCard: View {
     }
 
     private func toggle(_ signal: TechnicalSignal) {
-        withAnimation(.easeInOut(duration: 0.18)) {
+        withMotion(reduceMotion, .easeInOut(duration: 0.18)) {
             openID = openID == signal.id ? nil : signal.id
         }
     }
@@ -92,6 +93,7 @@ struct HorizonSignalsCard: View {
                 Label("Method and source", systemImage: "info.circle")
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 36)
+                    .touchTarget(width: 44, height: 36)
             }
             .accessibilityIdentifier("method-source")
         }
@@ -124,7 +126,8 @@ private struct HorizonSwitch: View {
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .foregroundStyle(option == selection ? Color.white : .inkSecondary)
                         .background(option == selection ? Color.brandFill : Color.clear, in: Capsule())
-                        .contentShape(Capsule())
+                        // 44 pt to tap, the same look (F2, C3).
+                        .touchTarget(width: 44, height: 32)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("horizon-\(option.id)")
@@ -145,18 +148,24 @@ private struct WeightedSignal: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Side by side; at accessibility sizes the title, its lean, the
+            // value and the scale each take a line, so no word or number
+            // breaks ("again / st the 20-", "-10. / 1%"; F2, C2).
+            AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
                 Text(signal.title).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 4)
-                Tag(signal.leanWord, tint: signal.lean.tint)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Tag(signal.leanWord, tint: signal.lean.tint)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
             }
-            HStack(alignment: .center, spacing: 14) {
+            AdaptiveRow(alignment: .center, spacing: 14) {
                 Text(signal.value)
                     .font(.title2.weight(.bold).monospacedDigit())
                     .foregroundStyle(signal.lean.tint == .inkSecondary ? Color.primary : signal.lean.tint)
+                    .lineLimit(1).fixedSize()
                     .frame(minWidth: 84, alignment: .leading)
                 ScaleMarker(position: signal.scale)
             }
@@ -202,15 +211,18 @@ private struct BackgroundSignal: View {
     let isOpen: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        AdaptiveRow(spacing: 8) {
             Text(signal.title).font(.subheadline)
             Spacer(minLength: 4)
-            Text(signal.value).font(.subheadline.weight(.semibold).monospacedDigit())
-            Tag(signal.leanWord, tint: signal.lean.tint)
-                .frame(minWidth: 58, alignment: .trailing)
-            Image(systemName: "chevron.down")
-                .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
+            HStack(spacing: 8) {
+                Text(signal.value).font(.subheadline.weight(.semibold).monospacedDigit())
+                    .lineLimit(1).fixedSize()
+                Tag(signal.leanWord, tint: signal.lean.tint)
+                    .frame(minWidth: 58, alignment: .trailing)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
         }
         .frame(minHeight: 32)
         .contentShape(Rectangle())
@@ -251,12 +263,12 @@ private struct SignalChartView: View {
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                     AxisGridLine().foregroundStyle(Color.hairline.opacity(0.5))
-                    AxisValueLabel { if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) } }
+                    AxisValueLabel { if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) } }.foregroundStyle(Color.inkSecondary)
                 }
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                    AxisValueLabel(format: Fmt.utc(.dateTime.month(.abbreviated).day()))
+                    AxisValueLabel(format: Fmt.utc(.dateTime.month(.abbreviated).day())).foregroundStyle(Color.inkSecondary)
                 }
             }
             .frame(height: 140)
@@ -276,7 +288,7 @@ private struct SignalChartView: View {
                 }
                 .chartYScale(domain: 0...100)
                 .chartYAxis {
-                    AxisMarks(position: .trailing, values: [30, 70]) { _ in AxisValueLabel() }
+                    AxisMarks(position: .trailing, values: [30, 70]) { _ in AxisValueLabel().foregroundStyle(Color.inkSecondary) }
                 }
                 .chartXAxis(.hidden)
                 .frame(height: 64)
