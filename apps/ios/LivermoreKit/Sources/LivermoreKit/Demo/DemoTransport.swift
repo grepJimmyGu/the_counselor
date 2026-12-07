@@ -185,6 +185,17 @@ public enum DemoData {
     /// research and prices are live. Everything else is answered here or
     /// refused: the sample account never reaches an account endpoint, and can
     /// never send an order.
+    /// "2026-12-04" two days earlier is "2026-12-02" (calendar days; for the
+    /// `-demoStaleSector` state only).
+    static func daysBefore(_ iso: String, _ days: Int) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let date = f.date(from: String(iso.prefix(10))) else { return iso }
+        return f.string(from: date.addingTimeInterval(-86_400 * Double(days)))
+    }
+
     static let liveOperations: Set<String> = [
         "get_live_quotes_api_live_quotes_get",
         "search_symbols_api_symbols_search_get",
@@ -455,6 +466,20 @@ struct DemoTransport: ClientTransport {
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
             }
             return try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        }
+        // One sector fund whose stored closes are two sessions behind the
+        // rest, to see its row carry its own date (`-demoStaleSector`, R45).
+        // The live answer with Energy's `as_of` moved back; nothing else.
+        if operationID == "sectors_api_today_sectors_get", DemoTrades.arguments.contains("-demoStaleSector") {
+            let (response, answer) = try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)
+            guard let answer, let data = try? await Data(collecting: answer, upTo: 1 << 20),
+                  var rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  let newest = rows.compactMap({ $0["as_of"] as? String }).max(),
+                  let index = rows.firstIndex(where: { ($0["etf"] as? String) == "XLE" }) else {
+                return (response, nil)
+            }
+            rows[index]["as_of"] = DemoData.daysBefore(newest, 2)
+            return Self.json(rows)
         }
         if DemoData.liveOperations.contains(operationID) {
             return try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)

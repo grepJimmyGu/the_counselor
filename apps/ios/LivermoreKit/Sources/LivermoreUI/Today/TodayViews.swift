@@ -237,7 +237,7 @@ struct TodaySections: View {
                 }
             }
             ForEach(today.sectors, id: \.etf) { row in
-                Button { sheet = .sector(row) } label: { SectorRow(sector: row) }
+                Button { sheet = .sector(row) } label: { SectorRow(sector: row, behind: SectorFreshness.behind(row, among: today.sectors)) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("today-sector")
             }
@@ -511,6 +511,9 @@ private struct LevelRow: View {
 
 struct SectorRow: View {
     let sector: TodaySector
+    /// The sector's own day when its figures run to an earlier day than the
+    /// section's footer names (R45); nil when it is in step.
+    var behind: String? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -531,18 +534,27 @@ struct SectorRow: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(sector.return5d.map { PercentText.signed($0, decimals: 1) } ?? "—")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle((sector.return5d ?? 0).changeColor(shownTo: 1))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(minWidth: 54, alignment: .trailing)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(sector.return5d.map { PercentText.signed($0, decimals: 1) } ?? "—")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle((sector.return5d ?? 0).changeColor(shownTo: 1))
+                        .lineLimit(1)
+                        .fixedSize()
+                    // Only on a row that is behind the footer's date: the day
+                    // its figure and its weekly squares run to (R45).
+                    if let marker = behind.flatMap(SectorFreshness.marker) {
+                        Text(marker).font(.caption2).foregroundStyle(.inkSecondary)
+                            .lineLimit(1).fixedSize()
+                            .accessibilityIdentifier("sector-behind-\(sector.etf)")
+                    }
+                }
+                .frame(minWidth: 54, alignment: .trailing)
             }
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(sector.name). \(SectorRow.reading(sector)). Five days \(sector.return5d.map { PercentText.signedSpoken($0, decimals: 1) } ?? "unknown").")
+        .accessibilityLabel("\(sector.name). \(SectorRow.reading(sector)). Five days \(behind.flatMap(SectorFreshness.spoken).map { $0 + ", " } ?? "")\(sector.return5d.map { PercentText.signedSpoken($0, decimals: 1) } ?? "unknown").")
     }
 
     /// From money out (red) to money in (green), in four steps each way.
@@ -585,7 +597,17 @@ struct SectorSheet: View {
             List {
                 Group {
                     Section {
-                        Text(SectorRow.reading(sector)).font(.subheadline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(SectorRow.reading(sector)).font(.subheadline)
+                            // The same marker as the row, when this sector's
+                            // weeks run to an earlier day than the rest (R45).
+                            if let day = SectorFreshness.behind(sector, among: session.today.sectors),
+                               let marker = SectorFreshness.marker(day) {
+                                Text(marker).font(.caption2).foregroundStyle(.inkSecondary)
+                                    .accessibilityLabel(SectorFreshness.spoken(day) ?? marker)
+                                    .accessibilityIdentifier("sector-sheet-behind")
+                            }
+                        }
                         // Five columns; when a week's date can't fit its column
                         // on one line (the largest sizes), one week a row
                         // instead of "No / v 2" (F1, T4).
