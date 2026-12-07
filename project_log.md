@@ -8,6 +8,22 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — News & sentiment: a stored score of 0 came back as its default
+
+Seen while capturing the iOS polish pass: MSFT's Risk score read 0/100 on the
+fresh summary and 30/100 on every later view, under the same "as of" time.
+`_load_cached_summary` read each of the nine scores as `value or default`, and
+0 is falsy in Python, so a stored 0 became 50 (30 for risk). The first viewer
+of an analysis and everyone after disagreed. Each score is now read with an
+explicit None check: only a NULL column takes the default. The stored values
+were right all along, so there is no migration. Jimmy: "Yes, fix the
+zero-score bug." Regression test: `test_cached_summary_keeps_a_stored_zero_score`.
+
+The same pattern was looked for on the rest of the path and not found: the
+save side writes the scores as they are, the backtester's reader already checks
+for None, the toolkit reads with `.get(key, default)`, and neither client
+(`apps/ios`, `apps/web`) puts a falsy default on a score.
+
 ## 2026-12-06 — Slice F3: the iOS polish pass on Plans, Ask, Account and sign-in
 
 The last screens of the F0 audit (P1, A1, A2, S1–S3, S5, AC1), plus Ask's
