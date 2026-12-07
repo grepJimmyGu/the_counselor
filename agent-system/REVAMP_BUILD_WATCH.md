@@ -643,6 +643,42 @@ Points added to the plan:
 - The design-level fixes touch every screen, so this PR re-captures the whole
   audit strip set, light, dark and largest text.
 
+### F1a, PR #429 merged at 4ec3390 (2026-12-06, main `f19edfe`)
+
+The builder split F1 in two. F1a is the design-level set: readable greys on
+Today and its sheets, a darker caution colour, a separate blue for fills under
+white text, a lighter pill tint, a disabled button that looks disabled, hero
+numbers that follow the text size, Reduce Motion, one card colour in dark
+mode, one range picker, the payoff card's colours named in the theme, and
+"0.0%" in grey for a change that rounds to zero.
+
+Checked by the planning session: the whole diff; 414 tests on its own
+checkout; the contrast figures (caution 5.37 and 4.56, white on the dark fill
+5.03, green pill 4.61 on the canvas at a 6% tint, disabled button 4.88); the
+strips for the panel and the company page; and the build on its simulator in
+dark mode, where the 10Y header and change are unchanged (▲232.90%, "Close on
+Dec 2, 2016 to Dec 4, 2026"). Pills sit only on the surface and the canvas,
+so the green token stays. Launch to first content: median 2.01 s before and
+2.08 s after, inside the measuring step. Tap to chart: 0.21 to 0.23 s before,
+0.17 to 0.18 s after.
+
+**One slip found, not user-visible, sent to F1b:** `Fmt.percentPoints` now
+divides a percent value by 100 and multiplies it back before printing. That is
+not exact: of 1,000,000 values tried, 1,355 print a different last digit
+(7.525 gives "+7.52%" where the old code gave "+7.53%"). The function has no
+call site today, and the market card's spoken change now uses the same
+arithmetic as the pill beside it, so no number on screen changed. F1b adds a
+percent-units entry that never divides, with its own sweep test.
+
+Also for F1b: base it on main after this merge (same files), add the missing
+`project_log.md` entry, and say whether the Buy and Sell buttons with white
+on dark green (2.3) are reachable from a linked screen.
+
+**Issue for the list (older than this slice):** change pills print a fraction
+times 100 where the provider sent percent units. At an exact half in the
+third decimal the last digit can differ from the provider's own rounding;
+with five-decimal provider values that is about one quote in 15,000.
+
 ## Stops
 
 None.
