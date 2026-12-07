@@ -170,6 +170,13 @@ extension View {
         modifier(ScaledFont(size: size, weight: weight, monospacedDigits: monospacedDigits, style: style))
     }
 
+    /// A small control's tap area grown to at least 44 × 44 pt around it,
+    /// without taking layout space, so a header keeps its one line (F1, T1).
+    func touchTarget(width: CGFloat, height: CGFloat) -> some View {
+        let dx = max(0, (Metrics.minTouch - width) / 2), dy = max(0, (Metrics.minTouch - height) / 2)
+        return contentShape(Rectangle().inset(by: -max(dx, dy)))
+    }
+
     /// The one number a screen is about, scaled with the text size.
     func heroFont() -> some View { modifier(HeroFont()) }
 

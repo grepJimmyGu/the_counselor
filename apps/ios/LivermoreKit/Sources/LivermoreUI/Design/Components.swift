@@ -115,6 +115,10 @@ struct ChangePill: View {
                 Text(PercentText.magnitude(fraction, decimals: 2))
             }
             .font((compact ? Font.caption : Font.subheadline).weight(.semibold).monospacedDigit())
+            // One line: the figure never wraps inside its capsule ("1.4 / 7%";
+            // F1, T2/T5).
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(color)
             .padding(.horizontal, compact ? 7 : 9).padding(.vertical, compact ? 3 : 4)
             .background(color.opacity(Self.tint), in: Capsule())
@@ -493,5 +497,23 @@ struct RangePicker<Option: Hashable>: View {
         .accessibilityLabel(on ? label(option) : unavailableLabel(option))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier(option))
+    }
+}
+
+// MARK: - Adaptive row
+
+/// A row that lays out side by side, and one item under another at the
+/// accessibility text sizes, so words are not broken to keep the row's shape
+/// (F1, T3/T4).
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var spacing: CGFloat? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }
     }
 }

@@ -33,6 +33,15 @@ public enum PercentText {
         return String(format: "%+.\(decimals)f percent", fraction * 100)
     }
 
+    /// A change already in percent units (−0.98 means −0.98%), printed without
+    /// converting to a fraction and back, so the last digit is exactly what
+    /// `String(format: "%+.Nf%%", points)` prints; "0.00%" when it rounds to zero.
+    public static func signedPoints(_ points: Double, decimals: Int) -> String {
+        let shown = String(format: "%.\(decimals)f", abs(points))
+        if Double(shown) == 0 { return String(format: "%.\(decimals)f%%", 0.0) }
+        return String(format: "%+.\(decimals)f%%", points)
+    }
+
     /// A level rather than a change ("15.1%", "-3.2%"): a minus only when the
     /// figure shown is not zero, and never a plus.
     public static func plain(_ fraction: Double, decimals: Int) -> String {

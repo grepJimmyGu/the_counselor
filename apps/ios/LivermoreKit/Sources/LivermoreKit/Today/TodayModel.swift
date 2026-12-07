@@ -51,6 +51,34 @@ public struct TileStyle: Equatable, Sendable {
     }
 }
 
+/// What a tile has room to say (F1, T6). Thresholds are in points at the
+/// default text size and grow with it (`scale` is the reader's text size
+/// relative to the default), so a tile that is roomy at the default size is
+/// not assumed roomy at the largest. The move is never drawn below 10 pt: a
+/// tile too small for it shows the symbol only, and the move stays reachable
+/// from the tile's VoiceOver label, from the company page it opens, and from
+/// "Show all".
+public enum TileText: Equatable, Sendable {
+    /// Symbol, move, and the "× a normal day" line under them.
+    case full
+    /// Symbol and move, one under the other.
+    case symbolAndMove
+    /// Symbol and move on one line (short and wide).
+    case wide
+    /// Symbol only.
+    case symbolOnly
+
+    public static func fitting(width: Double, height: Double, scale: Double = 1) -> TileText {
+        let s = max(scale, 1)
+        if width > 70 * s && height > 72 * s { return .full }
+        if width >= 40 * s && height >= 34 * s { return .symbolAndMove }
+        if width > 110 * s && height >= 22 * s { return .wide }
+        return .symbolOnly
+    }
+
+    public var showsMove: Bool { self != .symbolOnly }
+}
+
 /// A squarified treemap (Bruls, Huizing and van Wijk, 2000): rectangles with
 /// areas in proportion to the weights, as close to square as the order
 /// allows, filling `bounds` exactly. The frame never grows with the count.

@@ -66,6 +66,24 @@ import Testing
         #expect(differences > 0)
     }
 
+    /// Values already in percent units print exactly as `%+.2f%%` did, with no
+    /// fraction round trip (7.525 stays "+7.53%"), except a signed zero.
+    @Test func pointsMatchTheOldFormatterExceptSignedZero() {
+        #expect(PercentText.signedPoints(7.525, decimals: 2) == String(format: "%+.2f%%", 7.525))
+        #expect(PercentText.signedPoints(-0.004, decimals: 2) == "0.00%")
+        for step in -500_000...500_000 where step % 7 == 0 || abs(step) < 2_000 {
+            let points = Double(step) / 1_000
+            let old = String(format: "%+.2f%%", points)
+            let new = PercentText.signedPoints(points, decimals: 2)
+            if Double(old.dropLast()) == 0 {
+                #expect(new == "0.00%")
+            } else if new != old {
+                Issue.record("\(points): \(old) vs \(new)")
+                return
+            }
+        }
+    }
+
     @Test func panelPercentFollowsTheRule() {
         #expect(MarketPanelMath.percent(0.0123) == "+1.23%")
         #expect(MarketPanelMath.percent(-0.00004) == "0.00%")
