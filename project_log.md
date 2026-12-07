@@ -8,6 +8,30 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Slice F1: the iOS polish pass, Design fixes (F1a, #429) and Today (F1b)
+
+Jimmy asked for a UI/UX polish with the repo's ui-ux-pro-max skill. F0 (#428)
+audited every screen in light, dark and the largest text size and sorted the
+findings; F1 fixes the measurable ones on Today, its sheets and the market
+panel, plus the shared ones in `LivermoreUI/Design`.
+
+**F1a (#429, merged f19edfe).**
+- Colour: section headers, footers and chart axes moved off the system grey (3.36 → 5.19–5.48 : 1). The caution colour got darker in light mode (3.12 → 5.37). A `brandFill` blue carries white text in dark mode (3.29 → 5.03). The pill tint dropped to 6%, so pills pass on every background they sit on. A disabled button reads as disabled.
+- Text size and motion: hero numbers follow the text size. Reduce Motion is honoured.
+- Layout: the app's own surface replaced the system greys on Today and its sheets. One `RangePicker` with a 44 pt hit area.
+- `PercentText`: a change that rounds to zero prints "0.0%", with no sign and the flat colour; every other value is unchanged.
+
+**F1b.**
+- **The treemap stays put.** Its height no longer follows the large title, so it does not re-arrange when the title collapses. Tiles show their move from 40 × 34 pt, never below 10 pt, with thresholds that grow with text size.
+- **Nothing breaks mid-word at the largest text size.** Market cards grow. The panel's header, number line and dates stack, as do section headers, sector rows, Prices rows and the Ask bar.
+- **Smaller controls.**
+  - Header buttons get a 44 pt tap area without taking layout space.
+  - The weekly money-flow squares carry ▲/▼, so they no longer rely on colour alone.
+  - In the Add-price sheet, Cancel stays while searching, the decimal pad gets a Done key that only dismisses it, and the title wraps.
+- **Percent units.** `Fmt.percentPoints` prints without the fraction round trip; the planner had found 1,355 in a million values whose last digit changed.
+
+No section, navigation, request or number value changed.
+
 ## 2026-12-06 — Revamp E4: Market today's panel (iOS)
 
 Tapping a Market today card opens its panel under the row: the number, the

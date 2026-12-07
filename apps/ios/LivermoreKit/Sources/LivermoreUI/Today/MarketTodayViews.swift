@@ -63,12 +63,14 @@ struct MarketTodaySection: View {
             }
         } header: {
             Group {
-                HStack {
+                AdaptiveRow {
                     Text("Market today")
-                    Spacer()
+                    Spacer(minLength: 8)
                     Button("Edit", action: edit)
                         .font(.subheadline)
                         .foregroundStyle(Color.brand)
+                        // 44 pt to tap, the same look and the same layout (F1, T1).
+                        .touchTarget(width: 24, height: 22)
                         .accessibilityIdentifier("market-edit")
                 }
             }
@@ -90,6 +92,7 @@ private struct MarketCard: View {
     let entry: MarketEntry
     let quote: LiveQuote?
     var selected = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -100,10 +103,15 @@ private struct MarketCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .truncationMode(.tail)
+                // At accessibility sizes the card takes the name's width
+                // rather than cutting it ("S&P…"; F1, T2).
+                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
             if let quote {
                 Text(MarketToday.number(quote.price, unit: entry.unit))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.7)
+                    // The number never truncates: the card grows to fit it.
+                    .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
                 ChangePill(fraction: MarketToday.move(quote), compact: true)
             } else {
                 SkeletonBlock(height: 14, width: 70)
@@ -111,7 +119,10 @@ private struct MarketCard: View {
             }
         }
         .padding(10)
-        .frame(width: 124, alignment: .topLeading)
+        // Short cards of one width; at accessibility sizes a card is as wide as
+        // its content needs (F1, T2).
+        .frame(width: typeSize.isAccessibilitySize ? nil : 124, alignment: .topLeading)
+        .frame(minWidth: 124, alignment: .topLeading)
         .frame(minHeight: 78, alignment: .topLeading)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .overlay(

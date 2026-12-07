@@ -13,6 +13,11 @@ let panelTiming = Logger(subsystem: "com.livermorealpha.app", category: "timing"
 #endif
 
 struct MarketPanelView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// At accessibility text sizes a row stacks rather than truncating (F1, T3).
+    private var row: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
     @Environment(AppSession.self) private var session
     let entry: MarketEntry
     let quote: LiveQuote?
@@ -83,23 +88,28 @@ struct MarketPanelView: View {
     // MARK: Header (R27, R35)
 
     @ViewBuilder private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        row {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name).font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(entry.numberIs).font(.caption).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            Button { note(method) } label: { Image(systemName: "info.circle") }
-                .accessibilityLabel("How this is worked out")
-            Button("Close", action: close).font(.subheadline)
-                .accessibilityIdentifier("panel-close")
+            if !typeSize.isAccessibilitySize { Spacer() }
+            HStack(spacing: 4) {
+                Button { note(method) } label: { Image(systemName: "info.circle") }
+                    .touchTarget(width: 24, height: 22)
+                    .accessibilityLabel("How this is worked out")
+                Button("Close", action: close).font(.subheadline)
+                    .lineLimit(1).fixedSize()
+                    .touchTarget(width: 24, height: 22)
+                    .accessibilityIdentifier("panel-close")
+            }
         }
         if zoom != nil, let zFirst = points.first, let zLast = points.last {
             // Zoomed: the header describes what is drawn (R28, R35): the span's
             // last value, its change and its two dates. "Reset zoom" returns.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            row {
                 Text(MarketToday.number(zLast.v, unit: entry.unit))
                     .font(.title3.weight(.semibold).monospacedDigit())
                 ChangePill(fraction: MarketPanelMath.change(from: zFirst.v, to: zLast.v), compact: true)
@@ -108,7 +118,7 @@ struct MarketPanelView: View {
                 .font(.caption).foregroundStyle(.inkSecondary)
                 .accessibilityIdentifier("panel-dates")
         } else if let shown, shown.covered, let last = shown.last, let first = shown.first {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            row {
                 Text(MarketToday.number(last.v, unit: entry.unit))
                     .font(.title3.weight(.semibold).monospacedDigit())
                 ChangePill(fraction: shown.changePct, compact: true)
@@ -240,11 +250,15 @@ struct MarketPanelView: View {
                 panelTiming.log("chart drawn \(entry.id, privacy: .public) \(range.rawValue, privacy: .public)")
                 #endif
             }
-            HStack {
-                Text(shownFirstLabel(first)).lineLimit(1)
+            // At accessibility sizes the two dates stack instead of
+            // truncating ("Previou…", "Dec 4,…").
+            row {
+                Text(shownFirstLabel(first)).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     .accessibilityIdentifier("panel-first-label")
-                Spacer()
-                Text(MarketPanelMath.label(pts.last!.t, withYear: yearsShown)).lineLimit(1)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Text(MarketPanelMath.label(pts.last!.t, withYear: yearsShown)).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             }
             .font(.caption2).foregroundStyle(.inkSecondary)
         }

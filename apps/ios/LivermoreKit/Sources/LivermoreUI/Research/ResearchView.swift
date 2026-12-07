@@ -15,8 +15,13 @@ struct ResearchView: View {
     @State private var searchOpen = false
     /// Where the tab has navigated: Today's tiles push onto it.
     @State private var path = NavigationPath()
-    /// The visible height, for the tile block's fixed frame.
-    @State private var visibleHeight: Double = 700
+    /// The screen's height including its safe areas, for the tile block's
+    /// fixed frame. The List's own height changes by ~52 pt when the large
+    /// title collapses, which re-laid the treemap out mid-scroll and squeezed
+    /// small tiles below the size that shows their move (F1, T6); the height
+    /// with its insets does not change with the title.
+    @State private var screenHeight: Double = 844
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
     /// Today's load under way: a second trigger (the tab opening and the app
@@ -60,7 +65,7 @@ struct ResearchView: View {
             #if os(iOS)
             .listSectionSpacing(.compact)
             #endif
-            .onGeometryChange(for: Double.self) { $0.size.height } action: { visibleHeight = $0 }
+            .onGeometryChange(for: Double.self) { ($0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom).rounded() } action: { screenHeight = $0 }
             .sheet(item: $todaySheet) { $0.content(present: { todaySheet = $0 }) }
             .screenBackground()
             .navigationTitle("Today")
@@ -146,7 +151,10 @@ struct ResearchView: View {
         // The tile block: about a third of the visible height, never over half.
         TodaySections(
             open: { path.append($0) },
-            blockHeight: min(visibleHeight / 3, visibleHeight / 2),
+            // A quarter of the screen: the height the block had under the inline
+            // title. Twice that at accessibility text sizes, so more tiles have
+            // room for their move (F1, T6).
+            blockHeight: (screenHeight / 4 * (typeSize.isAccessibilitySize ? 2 : 1)).rounded(),
             sheet: $todaySheet
         )
 
