@@ -680,6 +680,18 @@ third decimal the last digit can differ from the provider's own rounding;
 with five-decimal provider values that was 18 in 200,000 in the same trial,
 about one quote in 11,000.
 
+### Jimmy chose the look (2026-12-06)
+
+"apply Ledger across the app." Sent to the builder with the order F1b, F4,
+then F2 and F3, and the limits: through `LivermoreUI/Design` only; R39 to R44;
+header buttons stay blue; the arrow stays; no token change is needed for the
+coloured text (light: gain 4.69 at worst, on the well; loss 5.34; dark: loss
+5.06 on the surface); every chart in scope listed with what changes. The
+"1M" label idea was not taken up and stays unbuilt.
+
+The builder had paused on a request for desktop access (most likely for the
+accessibility pass); Jimmy allowed it.
+
 ## Stops
 
 None.

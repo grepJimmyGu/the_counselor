@@ -702,6 +702,21 @@ state is told by colour alone (the ▲ and ▼ stay).
 F1 to F3 do not wait for F4's answer. F4 does not start before Jimmy has
 looked.
 
+**Jimmy's answer on the look (2026-12-06): "apply Ledger across the app."**
+Ledger is the one direction the audit proposed
+(`docs/ios-polish/F0_AUDIT.md`, "Kind 2"): section headers as small-capital
+bylines; a change as coloured ▲/▼ text without the tinted capsule; every card
+on the app's own surface in dark mode; the panel chart with the company
+chart's area fill. No layout change, no new colour, no wording change.
+
+**Order from here:** F1b (Today's screens), then F4, then F2 and F3, so the
+last two rows are built on the final look. F1 was split into F1a (design
+level, merged as #429) and F1b. F4 also finishes the dark-mode card colour on
+Account and Brokerage, which F3 would otherwise have done.
+
+**Not taken up:** a "1M" label beside the line in Prices you care about (the
+line covers a month, the percentage a day). It stays unbuilt.
+
 **Defaults used in place of questions:** the iOS app only; structure and
 function frozen; the app's present colours and type stay unless the audit
 shows a failure or Jimmy picks the proposed direction; one PR per row, each
