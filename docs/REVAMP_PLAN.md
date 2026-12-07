@@ -717,6 +717,21 @@ Account and Brokerage, which F3 would otherwise have done.
 **Not taken up:** a "1M" label beside the line in Prices you care about (the
 line covers a month, the percentage a day). It stays unbuilt.
 
+**F1c, added 2026-12-06 at Jimmy's word ("Yes, show the date").** Found while
+reviewing F1b: in "Where money moved" each sector has its own date, the footer
+prints the newest of them, and a row prints its five-day figure with no date.
+When one sector fund's stored prices are behind, its row shows a figure for an
+older week under a footer naming a later day (Energy read +5.3% for the five
+sessions to Dec 2 under "through Friday, Dec 4"; the right figure was +2.0%).
+
+- **R45.** A sector row whose date is earlier than the newest date in the
+  footer shows its own date beside its figure, and says it to VoiceOver; so
+  does the sector sheet. Rows that are current show nothing extra. No backend
+  change.
+
+This is the one wording addition in Slice F that is not a fix for truncation
+or an unclear control label; Jimmy approved it by name. Its own small PR.
+
 **Defaults used in place of questions:** the iOS app only; structure and
 function frozen; the app's present colours and type stay unless the audit
 shows a failure or Jimmy picks the proposed direction; one PR per row, each

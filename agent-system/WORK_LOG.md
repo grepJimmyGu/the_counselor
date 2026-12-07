@@ -92,9 +92,10 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   **State:** the audit (F0, #428), the design-level fixes (F1a, #429) and
   Today's own screens (F1b, #430) are merged. **Jimmy chose the look on
   2026-12-06: "apply Ledger across the app"**, so F4 (Ledger) is next, then
-  F2 and F3. Open: a live VoiceOver pass on Today and the panel; and a
-  question for Jimmy about dating a sector row whose figure is older than
-  the others (see `REVAMP_BUILD_WATCH.md`, F1b).
+  F2 and F3. Also queued: **F1c**, a sector row in "Where money moved"
+  shows its own date when its figure is older than the footer's date (R45;
+  Jimmy, 2026-12-06: "Yes, show the date"). Open: a live VoiceOver pass on
+  Today and the panel.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no

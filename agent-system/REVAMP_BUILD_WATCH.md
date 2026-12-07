@@ -722,6 +722,15 @@ all sectors). After XLE was refreshed at 5:41pm it reads +2.0% (outside
 source: +2.01%). The daily job from E1b should keep the eleven sector funds
 current from Monday 2026-12-07; the row itself still carries no date.
 
+### F1c added: a stale sector row shows its date (2026-12-06)
+
+Jimmy, asked whether a sector row should show its own date when its figure is
+older than the others: "Yes, show the date." Written into the plan as R45 and
+sent to the builder as its own small PR: the marker only on rows that are
+behind, the same in VoiceOver and on the sector sheet, the rule decided in
+LivermoreKit with tests, a strip with one sector made stale. Ordered against
+F4 by the builder, since both touch Today's views.
+
 ## Stops
 
 None.
