@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #430 (`a93e2f9`). The iOS revamp is built, Slice E included.**
+**`main` is at #431 (`31f513c`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -89,13 +89,14 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   asking; one proposed look is shown on three screens for Jimmy before it
   spreads. The planning session reviews and merges the Slice F PRs (Jimmy,
   2026-12-06: "You merge them"; Slice F only, not #399).
-  **State:** the audit (F0, #428), the design-level fixes (F1a, #429) and
-  Today's own screens (F1b, #430) are merged. **Jimmy chose the look on
-  2026-12-06: "apply Ledger across the app"**, so F4 (Ledger) is next, then
-  F2 and F3. Also queued: **F1c**, a sector row in "Where money moved"
-  shows its own date when its figure is older than the footer's date (R45;
-  Jimmy, 2026-12-06: "Yes, show the date"). Open: a live VoiceOver pass on
-  Today and the panel.
+  **State:** merged: the audit (F0, #428), the design-level fixes (F1a,
+  #429), Today's own screens (F1b, #430) and the look Jimmy chose, "Ledger"
+  (F4, #431). **Next, in order:** F1c (a sector row in "Where money moved"
+  shows its own date when its figure is older than the footer's date; R45;
+  Jimmy, 2026-12-06: "Yes, show the date"), then F2 (company page and
+  Consider a trade), then F3 (what is left of Plans, Ask, Account and
+  sign-in). Open: a live VoiceOver pass on Today and the panel, which waits
+  for Jimmy to answer the builder's desktop-access prompt.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no

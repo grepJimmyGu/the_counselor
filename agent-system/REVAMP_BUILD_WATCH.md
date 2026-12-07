@@ -731,6 +731,33 @@ behind, the same in VoiceOver and on the sector sheet, the rule decided in
 LivermoreKit with tests, a strip with one sector made stale. Ordered against
 F4 by the builder, since both touch Today's views.
 
+### F4, PR #431 merged at fa0229b (2026-12-06, main `31f513c`)
+
+Ledger across the app: section headers as small-capital bylines on Today, the
+sheets, Plans, Ask, Brokerage, sign-in and the password screens; a change as a
+coloured arrow and figure with no capsule; every in-scope list and form with
+its rows on the app's surface over its canvas (which closes the dark-mode
+card colour on Account and Brokerage); one chart style, a 2-point line over a
+fading fill, on the trend panel and Ask's chart, shared with the company
+charts that already had it. The trend model, the two signal charts and the
+Consider a trade history chart keep their own marks, because a fill would
+hide the band or lines they exist to show. Footers on Plans, Account,
+Brokerage and sign-in moved to the readable grey as well.
+
+Checked by the planning session: the diff (with whitespace ignored, the
+Account, Plans, Brokerage and sign-in changes are wrappers and styles only);
+418 tests on its own checkout; the strips for the sector sheet and Plans; the
+build on its simulator, where the panel shows the same numbers and dates, the
+plain change text and the fill, with the dashed previous-close line still
+visible. Contrast from the builder's screenshots: loss text 6.00 on the
+surface and 5.68 on the canvas in light, 5.06 and 5.42 in dark; bylines 5.19
+and 7.87. Launch to first content: median 2.03 s against 2.01 to 2.02 s.
+
+Still open: the live VoiceOver pass. The builder's request for desktop access
+(Accessibility Inspector and the simulator's host app) went unanswered twice.
+
+Next: F1c, then F2, then F3.
+
 ## Stops
 
 None.
