@@ -786,6 +786,51 @@ decimals each line prints, with a test; News is captured only on the symbol
 already cached, because a first view calls the language model in production;
 no wording change.
 
+### F2, PR #433 merged at cfb7d14 (2026-12-06, main `912fb41`)
+
+Company page and Consider a trade on the Ledger look: the header, signal
+rows, payoff card, price fields and reference cards stack at accessibility
+sizes only; 44-point tap areas on the tabs, chips, steppers and ⓘ buttons;
+the shared range picker on the company's Price chart and on the history
+chart; readable grey on News, Supply chain and every chart axis; the News
+loading view on the app's canvas; Reduce Motion on the tab switch, the scroll
+and the toast; a change that rounds to zero drawn unsigned and in the flat
+colour on Financials and the trend tiles, with a test that text and colour
+agree for every formatter.
+
+Checked by the planning session: the diff; 425 tests on its own checkout; the
+strips for the Price tab and Consider a trade, with the same MSFT figures on
+both sides; the build on its simulator, where the Price tab shows the shared
+range track and the same numbers (−5.6%, −13.2% vs S&P 500). Launch to first
+content: 1.99 to 2.05 s against 1.97 to 2.09 s. Wording: unchanged except a
+signed zero.
+
+### F3 plan approved (2026-12-06)
+
+Plans, Ask, Account and sign-in, one PR: large-text stacking on Plans and
+Account; 44-point tap areas on Ask's send button and source links and on the
+password eye; the clipped sign-in subtitle; the logo at the largest size;
+visible field labels with the placeholders' own words; Ask's sector picture
+through the shared percent rule, with marks in its weekly squares. Conditions:
+the PR opens against main after #433; no real question to Ask and no real
+credentials while capturing; the privacy note keeps its place at the default
+size.
+
+### Backend defect found while reviewing F2: a sentiment score of 0 reads as its default (older than Slice F; waiting on Jimmy)
+
+The builder saw MSFT's Risk score read 0/100 at 5:21pm and 30/100 afterwards
+under the same "as of" time. Traced by the planning session and confirmed in
+the database, read-only: the stored `risk_score` for that summary is 0. A
+fresh summary returns the computed scores. A cached read goes through
+`_load_cached_summary` in `apps/api/app/services/sentiment_service.py` (lines
+202 to 210), which reads every score as `value or 50` and risk as `value or
+30`, so a stored 0 comes back as the default. The cache lasts three hours, so
+the first viewer sees 0 and later viewers see 30. One unexpired summary in
+production has a zero score today (this one). Fix proposed, not started: an
+explicit None check per score and a regression test that stores a zero and
+reads it back. It is backend code, outside Slice F and outside the planning
+session's merge authority.
+
 ## Stops
 
 None.

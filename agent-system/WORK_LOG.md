@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #432 (`e99a31f`). The iOS revamp is built, Slice E included.**
+**`main` is at #433 (`912fb41`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -91,11 +91,16 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   2026-12-06: "You merge them"; Slice F only, not #399).
   **State:** merged: the audit (F0, #428), the design-level fixes (F1a,
   #429), Today's own screens (F1b, #430), the look Jimmy chose, "Ledger"
-  (F4, #431), and the date on a stale sector row (F1c, #432, R45). **Being
-  built:** F2 (company page and Consider a trade), plan approved. **Then:**
-  F3 (what is left of Plans, Ask, Account and sign-in). Open: a live
+  (F4, #431), the date on a stale sector row (F1c, #432, R45), and the
+  company page and Consider a trade (F2, #433). **Being built:** F3, the
+  last row (Plans, Ask, Account, sign-in), plan approved. Open: a live
   VoiceOver pass on Today and the panel, which waits for Jimmy to answer the
   builder's desktop-access prompt.
+- **Backend defect waiting on Jimmy (found 2026-12-06):** a sentiment score
+  stored as 0 is read back from the cache as its default (30 for Risk, 50 for
+  the others), so the first viewer and later viewers of one analysis see
+  different numbers. `apps/api/app/services/sentiment_service.py`, lines 202
+  to 210. Fix proposed, not started. Details in `REVAMP_BUILD_WATCH.md`.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
