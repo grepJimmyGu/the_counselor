@@ -917,6 +917,24 @@ the route and both clients, and list what is found; a regression test that
 stores zeros and reads them back, shown failing on main; no migration, since
 the stored values are right. The planning session merges this PR only.
 
+### PR #435 merged at 48eb3b3 (2026-12-06, main `138725a`), deployed
+
+`_load_cached_summary` now reads each of the nine scores through a helper
+that gives the default only when the stored value is NULL. Nothing else
+changed: what NULL means, the cache length, the scoring, the response shape.
+No migration. The builder found the pattern nowhere else in the sentiment
+path, backend or clients.
+
+Checked by the planning session: the diff; 18 sentiment tests on its own
+checkout; the new test against main's version of the service, where it fails
+with `assert 30 == 0`, and against the fix, where it passes; the backend
+checks. Railway shows the commit deployed and `/health` answers.
+
+**Not shown on production by a read:** at the time of the deploy no sentiment
+summary was cached and unexpired (0 rows, read-only query), and opening one
+would have called the language model. The regression test is the proof. The
+planning session's authority covered this PR only.
+
 ## Stops
 
 None.

@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #434 (`018b9d4`). The iOS revamp is built, Slice E included.**
+**`main` is at #435 (`138725a`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -90,14 +90,11 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   word ("You merge them"); that authority ended with #434. **Not done:** a
   live VoiceOver pass on Today and the panel (the builder's desktop-access
   prompt was never answered).
-- **Backend fix under way (2026-12-06):** a sentiment score stored as 0 is
-  read back from the cache as its default (30 for Risk, 50 for the others),
-  so the first viewer and later viewers of one analysis see different
-  numbers. `apps/api/app/services/sentiment_service.py`, lines 202 to 210.
-  Jimmy: "Yes, fix the zero-score bug and you merge it." The builder is
-  writing it as one small backend PR with a regression test; the planning
-  session reviews and merges that PR only, then verifies on production
-  without causing a model call.
+- **Sentiment zero-score fix, merged and deployed (2026-12-06, #435):** a
+  score stored as 0 is now read back from the cache as 0, not as its default.
+  Jimmy named it ("Yes, fix the zero-score bug and you merge it"); the
+  planning session merged that PR only. Proof is the regression test; no
+  cached summary existed to read at deploy time.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
