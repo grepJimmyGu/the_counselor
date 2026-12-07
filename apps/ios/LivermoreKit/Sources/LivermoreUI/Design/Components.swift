@@ -505,13 +505,16 @@ struct RangePicker<Option: Hashable>: View {
 /// (F1, T3/T4).
 struct AdaptiveRow<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The row's vertical alignment and spacing at the ordinary sizes, where
+    /// it is exactly the HStack it replaces.
+    var alignment: VerticalAlignment = .center
     var spacing: CGFloat? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         layout { content }
     }
 }

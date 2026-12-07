@@ -54,15 +54,15 @@ struct TrendModelCard: View {
                 .chartYAxis {
                     AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                         AxisGridLine().foregroundStyle(Color.hairline.opacity(0.5))
-                        AxisValueLabel { if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) } }
+                        AxisValueLabel { if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) } }.foregroundStyle(Color.inkSecondary)
                     }
                 }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)).foregroundStyle(Color.inkSecondary) } }
                 .frame(height: 170)
                 .accessibilityLabel("Price with its fitted trend line and band")
 
                 HStack(spacing: 8) {
-                    StatTile(label: "Rate, per year", value: Fmt.percent(model.annualRate, signed: true), tint: tint)
+                    StatTile(label: "Rate, per year", value: Fmt.percent(model.annualRate, signed: true), tint: model.annualRate.changeColor(shownTo: 1))
                     StatTile(label: "Fit (R²)", value: String(format: "%.0f%%", model.rSquared * 100))
                     StatTile(label: "From the line", value: String(format: "%+.1fσ", model.deviations))
                 }
@@ -92,6 +92,7 @@ struct LevelsCard: View {
             Button { showsMethod = true } label: {
                 Image(systemName: "info.circle").font(.body.weight(.semibold))
                     .frame(minWidth: 36, minHeight: 28, alignment: .trailing)
+                    .touchTarget(width: 36, height: 28)
             }
             .accessibilityLabel("Method and source")
             .accessibilityIdentifier("levels-method")
@@ -106,7 +107,7 @@ struct LevelsCard: View {
                 Text(Fmt.price(levels.price)).font(.subheadline.weight(.bold).monospacedDigit())
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
-            .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
             ForEach(below) { LevelRow(level: $0) }
             Divider()
             DetailRow("A typical day's range", "\(Fmt.price(levels.averageRange)) · \(Fmt.percent(levels.averageRangeShare))")
@@ -294,7 +295,7 @@ private struct RecentBlock: View {
                 if recent.stillOpen > 0 {
                     DetailRow(
                         "Open trades at the latest price", Fmt.percent(recent.openAverageReturn, signed: true),
-                        tint: recent.openAverageReturn.changeColor
+                        tint: recent.openAverageReturn.changeColor(shownTo: 1)
                     )
                 }
                 if plan.entryDiscount > 0 {
@@ -363,7 +364,7 @@ private struct ResultBlock: View {
                     Share(value: result.timeoutRate, label: "reached neither", color: .inkSecondary)
                     Share(value: result.stopRate, label: "hit the stop", color: .loss)
                 }
-                DetailRow("Average result per trade", Fmt.percent(result.averageReturn, signed: true), tint: result.averageReturn.changeColor)
+                DetailRow("Average result per trade", Fmt.percent(result.averageReturn, signed: true), tint: result.averageReturn.changeColor(shownTo: 1))
                 DetailRow("Typical time in the trade", "\(result.medianDays) trading days")
                 if plan.entryDiscount > 0 {
                     DetailRow("Entry price was reached", "\(Fmt.percent(result.fillRate)) of \(result.tried) tries")

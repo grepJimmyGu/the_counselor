@@ -25,8 +25,13 @@ struct SentimentView: View {
                 }
             } else {
                 ProgressView("Reading the news on \(symbol)…")
+                    .foregroundStyle(.inkSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Loading and failure on the app's canvas too, not the system's
+        // white or black (F2, K12).
+        .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("News & sentiment")
         .task { await load() }
     }
@@ -46,12 +51,12 @@ struct SentimentView: View {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if let asOf = summary.asOfDatetime {
                     Text("AS OF \(asOf.formatted(date: .abbreviated, time: .shortened).uppercased())")
-                        .font(.caption2.weight(.semibold)).tracking(0.8).foregroundStyle(.secondary)
+                        .font(.caption2.weight(.semibold)).tracking(0.8).foregroundStyle(.inkSecondary)
                 }
                 Card(summary.takeaway.takeawayLabel ?? "Takeaway") {
                     if let text = summary.takeaway.takeawaySummary { Text(text).font(.subheadline) }
                     if let action = summary.takeaway.suggestedUserAction {
-                        Text(action).font(.subheadline).foregroundStyle(.secondary)
+                        Text(action).font(.subheadline).foregroundStyle(.inkSecondary)
                     }
                 }
                 Card("Scores") {
@@ -70,7 +75,7 @@ struct SentimentView: View {
                         }
                     }
                     if let label = scores.overallLabel {
-                        Text(label).font(.footnote).foregroundStyle(.secondary)
+                        Text(label).font(.footnote).foregroundStyle(.inkSecondary)
                     }
                 }
                 if let warnings = summary.warnings, !warnings.isEmpty {
@@ -79,7 +84,7 @@ struct SentimentView: View {
                     }
                 }
                 if let disclaimer = summary.disclaimer {
-                    Text(disclaimer).font(.caption).foregroundStyle(.secondary)
+                    Text(disclaimer).font(.caption).foregroundStyle(.inkSecondary)
                 }
             }
             .padding()

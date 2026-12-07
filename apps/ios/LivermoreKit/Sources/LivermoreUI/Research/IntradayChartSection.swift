@@ -106,7 +106,7 @@ struct IntradayChartSection: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(Fmt.percent(change, signed: true))
-                        .font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle((change ?? 0).changeColor)
+                        .font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle((change ?? 0).changeColor(shownTo: 1))
                     if let base = series.base, let last = series.points.last {
                         Text(Fmt.signedMoney(last.price - base))
                             .font(.subheadline.monospacedDigit()).foregroundStyle(.inkSecondary)
@@ -207,7 +207,7 @@ struct IntradayChartSection: View {
                 AxisGridLine().foregroundStyle(Color.hairline.opacity(0.5))
                 AxisValueLabel {
                     if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) }
-                }
+                }.foregroundStyle(Color.inkSecondary)
             }
         }
         .chartXAxis {
@@ -216,7 +216,7 @@ struct IntradayChartSection: View {
                     if let x = value.as(Double.self), let label = labels.first(where: { abs($0.x - x) < 0.001 }) {
                         Text(label.text)
                     }
-                }
+                }.foregroundStyle(Color.inkSecondary)
             }
         }
         .chartXSelection(value: $selectedX)
