@@ -18,7 +18,7 @@ struct PlansTab: View {
                                 Label("Trades you watch or place appear here.", systemImage: "binoculars")
                                 Text("Sign in with the button at the top right to keep them.")
                             }
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(.inkSecondary)
                             .accessibilityIdentifier("plans-signed-out")
                         }
                     }

@@ -118,6 +118,28 @@ import Testing
         }
     }
 
+    /// Ask's sector picture prints "5 days" through `signed` at one decimal
+    /// and colours it by `direction` at one decimal (F3): the text is what
+    /// `"%+.1f%%"` printed, except a signed zero, and a printed zero is flat.
+    @Test func askFiveDayLineMatchesTheOldFormatAndItsColour() {
+        #expect(PercentText.signed(-0.0376, decimals: 1) == "-3.8%")
+        #expect(PercentText.signed(-0.0004, decimals: 1) == "0.0%")
+        #expect(PercentText.direction(-0.0004, decimals: 1) == .flat)
+        for step in -2_000...2_000 {
+            let r = Double(step) / 100_000
+            let old = String(format: "%+.1f%%", r * 100)
+            let new = PercentText.signed(r, decimals: 1)
+            let direction = PercentText.direction(r, decimals: 1)
+            if Double(old.dropLast()) == 0 {
+                #expect(new == "0.0%")
+                #expect(direction == .flat)
+            } else {
+                #expect(new == old)
+                #expect(direction == (r > 0 ? .up : .down))
+            }
+        }
+    }
+
     @Test func panelPercentFollowsTheRule() {
         #expect(MarketPanelMath.percent(0.0123) == "+1.23%")
         #expect(MarketPanelMath.percent(-0.00004) == "0.00%")

@@ -9,6 +9,7 @@ struct AskView: View {
     @State private var draft = ""
     @State private var sheet: TodaySheet?
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ask: AskStore { session.ask }
     private var state: AskBarState { ask.barState(signedIn: session.isSignedIn) }
@@ -21,9 +22,10 @@ struct AskView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(Ask.privacyLine(providerHost: ask.status?.providerHost))
-                        .font(.footnote).foregroundStyle(.inkSecondary)
-                        .accessibilityIdentifier("ask-privacy")
+                    // At the accessibility sizes the note is a screen long, so
+                    // it follows the conversation there instead of pushing it
+                    // off the screen (F3, A2). Same words, same scroll.
+                    if !typeSize.isAccessibilitySize { privacyNote }
                     if ask.exchanges.isEmpty, canType {
                         starters
                     }
@@ -31,6 +33,7 @@ struct AskView: View {
                         ExchangeView(exchange: exchange, sheet: $sheet, retry: { Task { await ask.retry(exchange) } })
                             .id(exchange.id)
                     }
+                    if typeSize.isAccessibilitySize { privacyNote }
                 }
                 .padding(16)
             }
@@ -64,6 +67,12 @@ struct AskView: View {
             #endif
             if ask.exchanges.isEmpty, canType { focused = true }
         }
+    }
+
+    private var privacyNote: some View {
+        Text(Ask.privacyLine(providerHost: ask.status?.providerHost))
+            .font(.footnote).foregroundStyle(.inkSecondary)
+            .accessibilityIdentifier("ask-privacy")
     }
 
     // MARK: Starting questions
@@ -111,6 +120,7 @@ struct AskView: View {
                         .accessibilityIdentifier("ask-field")
                     Button(action: send) {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
+                            .touchTarget(width: 28, height: 28) // F3, A1
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ask.isAsking)
                     .accessibilityLabel("Send")
@@ -270,7 +280,7 @@ private struct AnswerView: View {
             if item.url != nil { Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(Color.brand) }
         }
         if let link = item.url.flatMap(URL.init(string:)) {
-            Button { openURL(link) } label: { content.contentShape(Rectangle()) }
+            Button { openURL(link) } label: { content.touchTarget(width: 44, height: 36) } // the whole row, 44 pt tall (F3, A1)
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the article")
         } else {

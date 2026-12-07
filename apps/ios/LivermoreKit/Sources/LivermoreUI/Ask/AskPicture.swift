@@ -83,8 +83,9 @@ private struct FlowBlocks: View {
                 Text("\(picture.etf) · money flow by week")
                 Spacer()
                 if let r = picture.return5d {
-                    Text(String(format: "5 days %+.1f%%", r * 100))
-                        .foregroundStyle(r >= 0 ? Color.gain : Color.loss)
+                    // The colour follows the number as printed (F3; P-b).
+                    Text("5 days \(PercentText.signed(r, decimals: 1))")
+                        .foregroundStyle(r.changeColor(shownTo: 1))
                         .monospacedDigit()
                 }
             }
@@ -93,8 +94,9 @@ private struct FlowBlocks: View {
             HStack(spacing: 6) {
                 ForEach(Array(picture.weeks.enumerated()), id: \.offset) { _, week in
                     VStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(SectorRow.color(week.cmf))
+                        // Today's square: the colour, and a mark that says
+                        // the same without colour (R44; F3).
+                        WeekSquare(cmf: week.cmf)
                             .frame(height: 30)
                         Text(AskTime.day(week.weekEnding) ?? "")
                             .font(.caption2).foregroundStyle(.inkSecondary)

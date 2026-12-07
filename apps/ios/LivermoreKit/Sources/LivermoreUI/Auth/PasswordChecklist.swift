@@ -9,12 +9,23 @@ struct PasswordRow: View {
     var isNew = false
     var hasNext = false
     var focusRequest = 0
+    /// False where a section header already says the placeholder's words.
+    var showsLabel = true
     var onSubmit: () -> Void = {}
 
     var body: some View {
+        if showsLabel {
+            LabeledField(label: placeholder) { box }
+        } else {
+            box
+        }
+    }
+
+    private var box: some View {
         HStack(spacing: 12) {
             PasswordField(
                 placeholder: placeholder,
+                showsPlaceholder: !showsLabel,
                 text: $text,
                 isNew: isNew,
                 isRevealed: isRevealed,
@@ -29,6 +40,7 @@ struct PasswordRow: View {
                 Image(systemName: isRevealed ? "eye.slash" : "eye")
                     .foregroundStyle(.inkSecondary)
                     .frame(minWidth: 28, minHeight: 28)
+                    .touchTarget(width: 28, height: 28) // F3, S5
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(isRevealed ? "Hide password" : "Show password")
@@ -44,6 +56,8 @@ struct NewPasswordRows: View {
     @Binding var confirmation: String
     @Binding var isRevealed: Bool
     var placeholder = "Password"
+    /// False where a section header already names the first box.
+    var labelsFirst = true
     var onSubmit: () -> Void = {}
 
     @State private var confirmFocus = 0
@@ -51,18 +65,21 @@ struct NewPasswordRows: View {
     var body: some View {
         PasswordRow(
             placeholder: placeholder, text: $password, isRevealed: $isRevealed,
-            isNew: true, hasNext: true, onSubmit: { confirmFocus += 1 }
+            isNew: true, hasNext: true, showsLabel: labelsFirst, onSubmit: { confirmFocus += 1 }
         )
         .accessibilityIdentifier("password-field")
-        PasswordField(
-            placeholder: "Type the password again",
-            text: $confirmation,
-            isNew: true,
-            isRevealed: isRevealed,
-            focusRequest: confirmFocus,
-            onSubmit: onSubmit
-        )
-        .accessibilityIdentifier("password-confirm-field")
+        LabeledField(label: "Type the password again") {
+            PasswordField(
+                placeholder: "Type the password again",
+                showsPlaceholder: false,
+                text: $confirmation,
+                isNew: true,
+                isRevealed: isRevealed,
+                focusRequest: confirmFocus,
+                onSubmit: onSubmit
+            )
+            .accessibilityIdentifier("password-confirm-field")
+        }
     }
 }
 
