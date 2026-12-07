@@ -677,7 +677,8 @@ on dark green (2.3) are reachable from a linked screen.
 **Issue for the list (older than this slice):** change pills print a fraction
 times 100 where the provider sent percent units. At an exact half in the
 third decimal the last digit can differ from the provider's own rounding;
-with five-decimal provider values that is about one quote in 15,000.
+with five-decimal provider values that was 18 in 200,000 in the same trial,
+about one quote in 11,000.
 
 ## Stops
 
