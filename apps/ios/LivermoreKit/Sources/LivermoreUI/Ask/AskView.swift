@@ -10,6 +10,7 @@ struct AskView: View {
     @State private var sheet: TodaySheet?
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var ask: AskStore { session.ask }
     private var state: AskBarState { ask.barState(signedIn: session.isSignedIn) }
@@ -39,7 +40,7 @@ struct AskView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: ask.exchanges.count) { _, _ in
-                if let last = ask.exchanges.last { withAnimation { proxy.scrollTo(last.id, anchor: .top) } }
+                if let last = ask.exchanges.last { withMotion(reduceMotion) { proxy.scrollTo(last.id, anchor: .top) } }
             }
             .onChange(of: ask.exchanges.last?.isWaiting) { _, waiting in
                 // A question the server refused for its length stays in the field.
@@ -174,7 +175,7 @@ private struct ExchangeView: View {
             Text(exchange.question)
                 .font(.subheadline)
                 .padding(.vertical, 8).padding(.horizontal, 12)
-                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Group {
                 if let answer = exchange.answer {

@@ -98,6 +98,7 @@ private struct FlowBlocks: View {
                         // the same without colour (R44; F3).
                         WeekSquare(cmf: week.cmf)
                             .frame(height: 30)
+                            .accessibilityHidden(true) // as on Today: the mark is for the eye
                         Text(AskTime.day(week.weekEnding) ?? "")
                             .font(.caption2).foregroundStyle(.inkSecondary)
                     }
