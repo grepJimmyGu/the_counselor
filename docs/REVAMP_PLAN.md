@@ -708,8 +708,10 @@ shows a failure or Jimmy picks the proposed direction; one PR per row, each
 based on `main`.
 
 **Who merges:** the planning session reviews each PR (diff, tests, its own
-simulator). Its Slice E merge authority ended with #426, so each PR waits for
-Jimmy to name it unless he says otherwise.
+simulator) and merges it (Jimmy, 2026-12-06, asked whether it should merge the
+polish PRs: "You merge them"). That covers Slice F's PRs (F0 to F4) and
+nothing else: not PR #399, not other work. F4 still does not start until
+Jimmy has looked at the three before/after screens.
 
 ---
 

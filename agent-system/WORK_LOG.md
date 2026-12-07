@@ -87,7 +87,8 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   frozen (R39 to R44). F0 is an audit; measurable defects (contrast, touch
   targets, large text, VoiceOver, dark mode, layout jumps) are fixed without
   asking; one proposed look is shown on three screens for Jimmy before it
-  spreads. The planning session reviews; each PR waits for Jimmy to name it.
+  spreads. The planning session reviews and merges the Slice F PRs (Jimmy,
+  2026-12-06: "You merge them"; Slice F only, not #399).
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
