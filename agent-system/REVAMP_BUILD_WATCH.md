@@ -692,6 +692,36 @@ coloured text (light: gain 4.69 at worst, on the well; loss 5.34; dark: loss
 The builder had paused on a request for desktop access (most likely for the
 accessibility pass); Jimmy allowed it.
 
+### F1b, PR #430 merged at 4c4a74f (2026-12-06, main `a93e2f9`)
+
+Today's own screens: the tile block's height no longer follows the list's
+height, so the tiles keep their arrangement when the title collapses; a tile
+shows its move from 40 by 34 points and never below 10-point type; cards,
+rows and headers stack at accessibility text sizes instead of truncating or
+breaking a character a line; tap areas of 44 points on the header buttons
+without changing the layout; a mark in each weekly square so money in and out
+is not told by colour alone; Cancel stays visible and the price pad has a
+Done key on the Add sheet. It also carries the percent-units fix asked for
+after #429, with its own sweep test, and the `project_log.md` entry.
+
+Checked by the planning session: the whole diff; 418 tests on its own
+checkout; the build on its simulator, signed out with six followed stocks.
+The arrangement is the same before and after scrolling, the narrow AAPL tile
+shows "-0.3%" where it showed only the ticker, and a tap 18 points below
+"Add" opens the sheet. Launch to first content: median 2.02 s against 2.01 s
+on main. The live VoiceOver pass was not run, for named reasons (no UI-test
+target; the in-app dump is empty without an assistive client; the macOS
+grant was not answered in that turn). It stays open for the next row.
+
+**Found during this review, older than Slice F, waiting on Jimmy:** a sector
+row in "Where money moved" can show a five-day figure for an older window
+than the footer states. At 5:16pm Energy read +5.3%, the five sessions to
+Dec 2 (outside source: +5.28%), because XLE's stored closes stopped at Dec 2,
+while the footer read "through Friday, Dec 4" (it takes the newest date of
+all sectors). After XLE was refreshed at 5:41pm it reads +2.0% (outside
+source: +2.01%). The daily job from E1b should keep the eleven sector funds
+current from Monday 2026-12-07; the row itself still carries no date.
+
 ## Stops
 
 None.
