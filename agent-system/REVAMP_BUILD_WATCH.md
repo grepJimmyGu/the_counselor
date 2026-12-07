@@ -908,6 +908,15 @@ which repeat the placeholders' words.
 
 The planning session's authority to merge Slice F PRs ended with #434.
 
+## After Slice F: the sentiment zero-score fix (2026-12-06)
+
+Jimmy: "Yes, fix the zero-score bug and you merge it." Sent to the builder as
+one small backend PR: read each of the nine scores with an explicit None
+check; look for the same pattern on the save side, in the scoring service,
+the route and both clients, and list what is found; a regression test that
+stores zeros and reads them back, shown failing on main; no migration, since
+the stored values are right. The planning session merges this PR only.
+
 ## Stops
 
 None.

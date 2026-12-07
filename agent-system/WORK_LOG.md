@@ -90,11 +90,14 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   word ("You merge them"); that authority ended with #434. **Not done:** a
   live VoiceOver pass on Today and the panel (the builder's desktop-access
   prompt was never answered).
-- **Backend defect waiting on Jimmy (found 2026-12-06):** a sentiment score
-  stored as 0 is read back from the cache as its default (30 for Risk, 50 for
-  the others), so the first viewer and later viewers of one analysis see
-  different numbers. `apps/api/app/services/sentiment_service.py`, lines 202
-  to 210. Fix proposed, not started. Details in `REVAMP_BUILD_WATCH.md`.
+- **Backend fix under way (2026-12-06):** a sentiment score stored as 0 is
+  read back from the cache as its default (30 for Risk, 50 for the others),
+  so the first viewer and later viewers of one analysis see different
+  numbers. `apps/api/app/services/sentiment_service.py`, lines 202 to 210.
+  Jimmy: "Yes, fix the zero-score bug and you merge it." The builder is
+  writing it as one small backend PR with a regression test; the planning
+  session reviews and merges that PR only, then verifies on production
+  without causing a model call.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
