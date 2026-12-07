@@ -92,23 +92,42 @@ struct StatTile: View {
 }
 
 /// "▲ 1.23%" on a tinted capsule. `fraction` is 0.0123 for 1.23%.
+///
+/// Sign, arrow and colour follow the figure as shown to two places, so a move
+/// under 0.005% reads "0.00%" with the flat mark (F1, P-b). The tint is 6%: the
+/// ink then passes 4.5 : 1 on every background a pill sits on, surface and
+/// canvas, light and dark (worst 4.61, green on the light canvas; F1, K4).
 struct ChangePill: View {
     let fraction: Double?
     var compact = false
+    @ScaledMetric(relativeTo: .caption) private var compactArrow: CGFloat = 7
+    @ScaledMetric(relativeTo: .subheadline) private var arrow: CGFloat = 8
+
+    static let tint = 0.06
 
     var body: some View {
         if let fraction {
-            let color = fraction.changeColor
+            let direction = PercentText.direction(fraction, decimals: 2)
+            let color = fraction.changeColor(shownTo: 2)
             HStack(spacing: 3) {
-                Image(systemName: fraction > 0 ? "arrowtriangle.up.fill" : fraction < 0 ? "arrowtriangle.down.fill" : "minus")
-                    .font(.system(size: compact ? 7 : 8))
-                Text(String(format: "%.2f%%", abs(fraction) * 100))
+                Image(systemName: direction == .up ? "arrowtriangle.up.fill" : direction == .down ? "arrowtriangle.down.fill" : "minus")
+                    .font(.system(size: compact ? compactArrow : arrow))
+                Text(PercentText.magnitude(fraction, decimals: 2))
             }
             .font((compact ? Font.caption : Font.subheadline).weight(.semibold).monospacedDigit())
             .foregroundStyle(color)
             .padding(.horizontal, compact ? 7 : 9).padding(.vertical, compact ? 3 : 4)
-            .background(color.opacity(0.12), in: Capsule())
-            .accessibilityLabel(String(format: "%@ %.2f percent", fraction >= 0 ? "up" : "down", abs(fraction) * 100))
+            .background(color.opacity(Self.tint), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.spoken(fraction))
+        }
+    }
+
+    static func spoken(_ fraction: Double) -> String {
+        switch PercentText.direction(fraction, decimals: 2) {
+        case .up: "up " + PercentText.magnitude(fraction, decimals: 2).replacingOccurrences(of: "%", with: " percent")
+        case .down: "down " + PercentText.magnitude(fraction, decimals: 2).replacingOccurrences(of: "%", with: " percent")
+        case .flat: "unchanged, 0.00 percent"
         }
     }
 }
@@ -118,6 +137,7 @@ struct Tag: View {
     let text: String
     var tint: Color = .inkSecondary
     var systemImage: String?
+    @ScaledMetric(relativeTo: .caption2) private var iconSize: CGFloat = 9
 
     init(_ text: String, tint: Color = .inkSecondary, systemImage: String? = nil) {
         self.text = text
@@ -127,7 +147,7 @@ struct Tag: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let systemImage { Image(systemName: systemImage).font(.system(size: 9, weight: .semibold)) }
+            if let systemImage { Image(systemName: systemImage).font(.system(size: iconSize, weight: .semibold)) }
             Text(text)
         }
         .font(.caption2.weight(.semibold))
@@ -338,17 +358,22 @@ struct LevelBar: View {
 /// The one thing a screen wants done.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
-    var tint: Color = .brand
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The fill under the white label; `brandFill` unless a screen asks for
+    /// another (F1, K3).
+    var tint: Color = .brandFill
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(.white)
-            .background(isEnabled ? tint : Color.inkSecondary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            // Disabled reads as disabled in both modes: grey text on the well,
+            // not white on grey, which looked enabled in dark mode (F1, K5).
+            .foregroundStyle(isEnabled ? Color.white : Color.inkSecondary)
+            .background(isEnabled ? tint : Color.well, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.85 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -361,7 +386,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(isEnabled ? Color.brand : .inkSecondary)
-            .background(Color.brand.opacity(isEnabled ? 0.10 : 0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color.brand.opacity(isEnabled ? 0.10 : 0.04), in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -372,6 +397,10 @@ extension View {
     func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) { bar() }
+                // At the largest sizes the bar took a third of the screen; capped
+                // at accessibility2 it stays readable and leaves the content room
+                // (F1, K6).
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .padding(.horizontal, Metrics.screenPadding)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
@@ -388,6 +417,7 @@ struct SkeletonBlock: View {
     var height: CGFloat = 16
     var width: CGFloat?
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -395,7 +425,73 @@ struct SkeletonBlock: View {
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
             .opacity(dim ? 0.45 : 1)
-            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true } }
+            // A still block when the reader has asked for less motion (F1, K11).
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+            }
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Range picker
+
+/// The chart range control (F1, K13): one look everywhere, the company page's
+/// capsule track, `brandFill` behind the selected range, and a 44 pt tall hit
+/// area whatever the drawn height. When the labels don't fit on one line (the
+/// largest text sizes), the track wraps onto rows rather than truncating.
+struct RangePicker<Option: Hashable>: View {
+    let options: [Option]
+    let label: (Option) -> String
+    let isSelected: (Option) -> Bool
+    var isAvailable: (Option) -> Bool = { _ in true }
+    var unavailableLabel: (Option) -> String = { _ in "" }
+    var identifier: (Option) -> String = { _ in "" }
+    let pick: (Option) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            track(options)
+            VStack(spacing: 0) {
+                let half = (options.count + 1) / 2
+                track(Array(options.prefix(half)))
+                track(Array(options.dropFirst(half)))
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(stride(from: 0, to: options.count, by: 3)), id: \.self) { start in
+                    track(Array(options[start..<min(start + 3, options.count)]))
+                }
+            }
+        }
+    }
+
+    private func track(_ row: [Option]) -> some View {
+        HStack(spacing: 2) {
+            ForEach(row, id: \.self) { chip($0) }
+        }
+        .padding(.horizontal, 3)
+        // The track is drawn at the chips' height; the hit area extends past it.
+        .background { Capsule().fill(Color.well).padding(.vertical, (Metrics.minTouch - 36) / 2) }
+    }
+
+    private func chip(_ option: Option) -> some View {
+        let on = isAvailable(option)
+        let selected = isSelected(option)
+        return Button { pick(option) } label: {
+            Text(label(option))
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .foregroundStyle(selected ? Color.white : on ? Color.primary : Color.inkSecondary.opacity(0.5))
+                .background(selected ? Color.brandFill : Color.clear, in: Capsule())
+                .frame(minHeight: Metrics.minTouch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? label(option) : unavailableLabel(option))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier(option))
     }
 }

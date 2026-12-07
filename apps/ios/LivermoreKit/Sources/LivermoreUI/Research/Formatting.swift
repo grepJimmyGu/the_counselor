@@ -83,10 +83,10 @@ enum Fmt {
     }
 
     /// A fraction as a percentage: 0.151 → "15.1%".
+    /// A figure that rounds to zero prints "0.0%", with no sign (F1, P-b).
     static func percent(_ v: Double?, signed: Bool = false) -> String {
         guard let v else { return "—" }
-        let text = String(format: "%.1f%%", v * 100)
-        return signed && v > 0 ? "+" + text : text
+        return signed ? PercentText.signed(v, decimals: 1) : PercentText.plain(v, decimals: 1)
     }
 
     /// A fraction as a whole percentage: 0.333 → "33%".
@@ -97,7 +97,7 @@ enum Fmt {
     /// A value that is already in percent units: -0.98 → "-0.98%".
     static func percentPoints(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return String(format: "%+.2f%%", v)
+        return PercentText.signed(v / 100, decimals: 2)
     }
 
     /// Share counts: whole numbers without a decimal, fractions as typed.

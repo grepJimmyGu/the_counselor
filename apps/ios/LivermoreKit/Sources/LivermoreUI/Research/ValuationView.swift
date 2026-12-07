@@ -52,7 +52,7 @@ struct ValuationView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("What these assumptions imply · \(overview.symbol)").eyebrowStyle()
             if let value = model.valuePerShare {
-                Text(Fmt.price(value)).font(.hero).contentTransition(.numericText(value: value))
+                Text(Fmt.price(value)).heroFont().contentTransition(.numericText(value: value))
                     .animation(.default, value: value)
                 if let price, price > 0 {
                     let gap = value / price - 1

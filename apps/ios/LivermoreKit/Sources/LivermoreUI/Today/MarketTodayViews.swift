@@ -9,6 +9,7 @@ import SwiftUI
 
 struct MarketTodaySection: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let edit: () -> Void
     /// Opens a company page (a stock in the panel's Top 3 / Bottom 3).
     let openStock: (String) -> Void
@@ -25,7 +26,7 @@ struct MarketTodaySection: View {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(store.shown, id: \.id) { entry in
                         Button {
-                            withAnimation(.snappy) { openID = openID == entry.id ? nil : entry.id }
+                            withMotion(reduceMotion, .snappy) { openID = openID == entry.id ? nil : entry.id }
                         } label: {
                             MarketCard(entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol],
                                        selected: openID == entry.id)
@@ -54,25 +55,32 @@ struct MarketTodaySection: View {
             if let id = openID, let entry = store.shown.first(where: { $0.id == id }) {
                 MarketPanelView(
                     entry: entry, quote: session.quotes.quotes[entry.symbol] ?? store.lastQuotes[entry.symbol],
-                    close: { withAnimation(.snappy) { openID = nil } }, open: openStock, note: note
+                    close: { withMotion(reduceMotion, .snappy) { openID = nil } }, open: openStock, note: note
                 )
                 .id(id)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowBackground(Color.clear)
             }
         } header: {
-            HStack {
-                Text("Market today")
-                Spacer()
-                Button("Edit", action: edit)
-                    .font(.subheadline)
-                    .accessibilityIdentifier("market-edit")
+            Group {
+                HStack {
+                    Text("Market today")
+                    Spacer()
+                    Button("Edit", action: edit)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.brand)
+                        .accessibilityIdentifier("market-edit")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         } footer: {
-            if let line = MarketToday.timeLine(store.newestQuoteTime(live: session.quotes.quotes),
-                                               marketOpen: MarketHours.isOpen(at: .now)) {
-                Text(line).accessibilityIdentifier("market-time")
+            Group {
+                if let line = MarketToday.timeLine(store.newestQuoteTime(live: session.quotes.quotes),
+                                                   marketOpen: MarketHours.isOpen(at: .now)) {
+                    Text(line).accessibilityIdentifier("market-time")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 }
@@ -120,7 +128,7 @@ private struct MarketCard: View {
         var parts = [entry.numberIs]
         if let quote {
             parts.append(MarketToday.number(quote.price, unit: entry.unit))
-            parts.append(String(format: "%+.2f percent today", quote.changePercent))
+            parts.append(PercentText.signedSpoken(quote.changePercent / 100, decimals: 2) + " today")
         }
         return parts.joined(separator: ", ")
     }
@@ -150,19 +158,26 @@ struct MarketSearchSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                let found = matches
-                if found.isEmpty {
-                    ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
-                }
-                ForEach(Self.groups, id: \.0) { group, title in
-                    let rows = found.filter { $0.group == group }
-                    if !rows.isEmpty {
-                        Section(title) {
-                            ForEach(rows, id: \.id) { entry in row(entry) }
+                Group {
+                    let found = matches
+                    if found.isEmpty {
+                        ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+                    }
+                    ForEach(Self.groups, id: \.0) { group, title in
+                        let rows = found.filter { $0.group == group }
+                        if !rows.isEmpty {
+                            Section {
+                                ForEach(rows, id: \.id) { entry in row(entry) }
+                            } header: {
+                                Text(title).foregroundStyle(.inkSecondary) // F1, K1
+                            }
                         }
                     }
                 }
+                // Rows on the app's own surface, the sheet on its canvas (F1, K12).
+                .listRowBackground(Color.surface)
             }
+            .screenBackground()
             .navigationTitle("Market today")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -8,6 +8,7 @@ import SwiftUI
 /// The three Today blocks, as List sections.
 struct TodaySections: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Opens a company page: a tile is a plain button, not a list link.
     let open: (String) -> Void
     /// The tile block's fixed height.
@@ -73,7 +74,7 @@ struct TodaySections: View {
             }
             if moves.count > 6 {
                 Button(showAll ? "Show the six most unusual" : "Show all \(moves.count)") {
-                    withAnimation { showAll.toggle() }
+                    withMotion(reduceMotion) { showAll.toggle() }
                 }
                 .font(.subheadline.weight(.semibold))
                 .accessibilityIdentifier("today-show-all")
@@ -86,32 +87,40 @@ struct TodaySections: View {
                 .accessibilityIdentifier("today-add-own")
             }
         } header: {
-            HStack {
-                if showsLargest {
-                    Text("Largest companies\(today.largest?.readRange.map { " · market values read \($0)" } ?? "")")
-                } else {
-                    Text("Your stocks · \(MoveWording.label(marketOpen: today.marketOpen, sessionDate: today.sessionDate))")
+            Group {
+                HStack {
+                    if showsLargest {
+                        Text("Largest companies\(today.largest?.readRange.map { " · market values read \($0)" } ?? "")")
+                    } else {
+                        Text("Your stocks · \(MoveWording.label(marketOpen: today.marketOpen, sessionDate: today.sessionDate))")
+                    }
+                    Spacer()
+                    Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
+                        .foregroundStyle(Color.brand)
+                        .accessibilityLabel("How unusual today is worked out")
+                    Button("Add") { sheet = .add(withPrice: false) }
+                        .font(.subheadline)
+                        .foregroundStyle(Color.brand)
+                        .accessibilityIdentifier("today-stocks-add")
                 }
-                Spacer()
-                Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
-                    .accessibilityLabel("How unusual today is worked out")
-                Button("Add") { sheet = .add(withPrice: false) }
-                    .font(.subheadline)
-                    .accessibilityIdentifier("today-stocks-add")
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         } footer: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MoveWording.header(marketOpen: today.marketOpen, sessionDate: today.sessionDate))
-                if let checked = today.checkedAt {
-                    Text("Checked \(checked.formatted(date: .omitted, time: .shortened))")
-                }
-                if !showsLargest, list.total > TodayList.most {
-                    Text("Showing the \(TodayList.most) most recently added of \(list.total).")
-                }
-                if showsLargest {
-                    Text("These are not your stocks: the largest companies on Livermore's large-company list, by market value. The order is as exact as the dates the values were read.")
+            Group {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(MoveWording.header(marketOpen: today.marketOpen, sessionDate: today.sessionDate))
+                    if let checked = today.checkedAt {
+                        Text("Checked \(checked.formatted(date: .omitted, time: .shortened))")
+                    }
+                    if !showsLargest, list.total > TodayList.most {
+                        Text("Showing the \(TodayList.most) most recently added of \(list.total).")
+                    }
+                    if showsLargest {
+                        Text("These are not your stocks: the largest companies on Livermore's large-company list, by market value. The order is as exact as the dates the values were read.")
+                    }
                 }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 
@@ -176,7 +185,7 @@ struct TodaySections: View {
             }
             if rows.plain.count > PricesYouCareAbout.shown {
                 Button(showAllPrices ? "Show \(PricesYouCareAbout.shown)" : "Show all \(rows.plain.count)") {
-                    withAnimation { showAllPrices.toggle() }
+                    withMotion(reduceMotion) { showAllPrices.toggle() }
                     if showAllPrices {
                         let all = rows.plain.map(\.symbol)
                         Task { await session.monthLines.load(all) }
@@ -186,13 +195,17 @@ struct TodaySections: View {
                 .accessibilityIdentifier("today-prices-show-all")
             }
         } header: {
-            HStack {
-                Text("Prices you care about")
-                Spacer()
-                Button("Add") { sheet = .add(withPrice: true) }
-                    .font(.subheadline)
-                    .accessibilityIdentifier("today-prices-add")
+            Group {
+                HStack {
+                    Text("Prices you care about")
+                    Spacer()
+                    Button("Add") { sheet = .add(withPrice: true) }
+                        .font(.subheadline)
+                        .foregroundStyle(Color.brand)
+                        .accessibilityIdentifier("today-prices-add")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 
@@ -218,16 +231,23 @@ struct TodaySections: View {
                     .accessibilityIdentifier("today-sector")
             }
         } header: {
-            HStack {
-                Text("Where money moved")
-                Spacer()
-                Button { sheet = .note(.moneyFlow) } label: { Image(systemName: "info.circle") }
-                    .accessibilityLabel("How money moved is worked out")
+            Group {
+                HStack {
+                    Text("Where money moved")
+                    Spacer()
+                    Button { sheet = .note(.moneyFlow) } label: { Image(systemName: "info.circle") }
+                        .foregroundStyle(Color.brand)
+                        .accessibilityLabel("How money moved is worked out")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         } footer: {
-            if let through = today.sectors.compactMap(\.asOf).max().flatMap(MoveWording.day) {
-                Text("Weekly, money out to money in, through \(through.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). The last week may be part of one.")
+            Group {
+                if let through = today.sectors.compactMap(\.asOf).max().flatMap(MoveWording.day) {
+                    Text("Weekly, money out to money in, through \(through.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). The last week may be part of one.")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 }
@@ -325,12 +345,12 @@ private struct Tile: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
                 if wideOnly, let pct = move.movePct {
-                    Text(String(format: "%+.1f%%", pct * 100)).font(.caption.weight(.semibold).monospacedDigit())
+                    Text(PercentText.signed(pct, decimals: 1)).font(.caption.weight(.semibold).monospacedDigit())
                         .lineLimit(1)
                 }
             }
             if roomy, let pct = move.movePct {
-                Text(String(format: "%+.1f%%", pct * 100)).font(.caption.weight(.semibold).monospacedDigit())
+                Text(PercentText.signed(pct, decimals: 1)).font(.caption.weight(.semibold).monospacedDigit())
             }
             if roomy, height > 72 {
                 if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
@@ -362,7 +382,7 @@ private struct Tile: View {
 
     private var accessibility: String {
         var parts = [move.symbol]
-        if let pct = move.movePct { parts.append(String(format: "%+.1f percent", pct * 100)) }
+        if let pct = move.movePct { parts.append(PercentText.signedSpoken(pct, decimals: 1)) }
         if let text = TileStyle.ratioText(move.ratio) { parts.append(text) }
         if style.isStale { parts.append("normal day out of date") }
         if let reason = move.reason { parts.append(reason) }
@@ -476,15 +496,15 @@ struct SectorRow: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(sector.return5d.map { String(format: "%+.1f%%", $0 * 100) } ?? "—")
+            Text(sector.return5d.map { PercentText.signed($0, decimals: 1) } ?? "—")
                 .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle((sector.return5d ?? 0) >= 0 ? Color.gain : Color.loss)
+                .foregroundStyle((sector.return5d ?? 0).changeColor(shownTo: 1))
                 .frame(width: 54, alignment: .trailing)
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(sector.name). \(SectorRow.reading(sector)). Five days \(sector.return5d.map { String(format: "%+.1f percent", $0 * 100) } ?? "unknown").")
+        .accessibilityLabel("\(sector.name). \(SectorRow.reading(sector)). Five days \(sector.return5d.map { PercentText.signedSpoken($0, decimals: 1) } ?? "unknown").")
     }
 
     /// From money out (red) to money in (green), in four steps each way.
@@ -521,42 +541,53 @@ struct SectorSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text(SectorRow.reading(sector)).font(.subheadline)
-                    HStack(spacing: 6) {
-                        ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
-                            VStack(spacing: 3) {
-                                RoundedRectangle(cornerRadius: 3).fill(SectorRow.color(week.cmf)).frame(height: 18)
-                                Text(MoveWording.day(week.weekStart).map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "")
-                                    .font(.caption2).foregroundStyle(.inkSecondary)
+                Group {
+                    Section {
+                        Text(SectorRow.reading(sector)).font(.subheadline)
+                        HStack(spacing: 6) {
+                            ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                                VStack(spacing: 3) {
+                                    RoundedRectangle(cornerRadius: 3).fill(SectorRow.color(week.cmf)).frame(height: 18)
+                                    Text(MoveWording.day(week.weekStart).map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "")
+                                        .font(.caption2).foregroundStyle(.inkSecondary)
+                                }
                             }
                         }
                     }
-                }
-                Section {
-                    if let stocks {
-                        ForEach(stocks.stocks, id: \.symbol) { move in
-                            NavigationLink(value: move.symbol) { StockMoveRow(move: move) }
+                    Section {
+                        if let stocks {
+                            ForEach(stocks.stocks, id: \.symbol) { move in
+                                NavigationLink(value: move.symbol) { StockMoveRow(move: move) }
+                            }
+                        } else if let failure {
+                            Text(failure).foregroundStyle(.inkSecondary)
+                        } else {
+                            ProgressView()
                         }
-                    } else if let failure {
-                        Text(failure).foregroundStyle(.inkSecondary)
-                    } else {
-                        ProgressView()
-                    }
-                } header: {
-                    if let stocks {
-                        let when = MoveWording.label(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
-                            .replacingOccurrences(of: "'s move", with: "")
-                        Text("Changing most \(when == "Today" ? "today" : "on \(when)") · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
-                    }
-                } footer: {
-                    if let stocks {
-                        Text(MoveWording.header(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
-                             + ". A dashed figure's normal day is out of date; it is listed after the current ones."
-                             + (stocks.unassigned > 0 ? " \(stocks.unassigned) on the list have no sector and appear in none." : ""))
+                    } header: {
+                        Group {
+                            if let stocks {
+                                let when = MoveWording.label(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
+                                    .replacingOccurrences(of: "'s move", with: "")
+                                Text("Changing most \(when == "Today" ? "today" : "on \(when)") · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
+                            }
+                        }
+                        .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                    } footer: {
+                        Group {
+                            if let stocks {
+                                Text(MoveWording.header(marketOpen: stocks.marketOpen, sessionDate: stocks.stocks.compactMap(\.sessionDate).max())
+                                     + ". A dashed figure's normal day is out of date; it is listed after the current ones."
+                                     + (stocks.unassigned > 0 ? " \(stocks.unassigned) on the list have no sector and appear in none." : ""))
+                            }
+                        }
+                        .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                     }
                 }
+                // Rows on the app's own surface, the sheet on its canvas (F1, K12).
+                .listRowBackground(Color.surface)
             }
+            .screenBackground()
             .navigationTitle(sector.name)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -586,9 +617,9 @@ private struct StockMoveRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 1) {
-                Text(move.movePct.map { String(format: "%+.1f%%", $0 * 100) } ?? "—")
+                Text(move.movePct.map { PercentText.signed($0, decimals: 1) } ?? "—")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle((move.movePct ?? 0) >= 0 ? Color.gain : Color.loss)
+                    .foregroundStyle((move.movePct ?? 0).changeColor(shownTo: 1))
                 Text(TileStyle.ratioText(move.ratio) ?? (move.reason ?? "—"))
                     .font(.caption).foregroundStyle(.inkSecondary)
                     .overlay(alignment: .bottom) {
