@@ -758,6 +758,34 @@ Still open: the live VoiceOver pass. The builder's request for desktop access
 
 Next: F1c, then F2, then F3.
 
+### F1c, PR #432 merged at e31c818 (2026-12-06, main `e99a31f`)
+
+R45: a sector row in "Where money moved" whose figures run to an earlier day
+than the footer names shows that day under its figure ("to Dec 2"), says it
+to VoiceOver, and shows it on the sector's sheet. Rows in step show nothing
+extra. The rule lives in LivermoreKit (`SectorFreshness`) with five tests:
+all on one date, one older, one with no date, none dated, a timestamp counted
+by its day. No backend change. A debug argument moves Energy's date back two
+days in the sample account for the screenshots; the figure itself stays live.
+
+Checked by the planning session: the code; that the PR's fix commit is the
+same patch it had already read on the builder's branch; 423 tests on its own
+checkout; the strips, light, dark and largest text, with the marker on the
+stale row only. The PR also carries a three-line tidy asked for after F4.
+
+### F2 plan approved (2026-12-06)
+
+Company page and Consider a trade, on the Ledger look, as one PR: the header,
+signal rows, payoff card and reference cards stack at accessibility sizes
+only; 44-point tap areas; the shared range picker on the company's Price
+chart and the history chart; readable grey on News, Supply chain and the
+chart axes; the News loading view on the app's canvas; Reduce Motion on the
+scroll and the toast; a rounded zero drawn in the flat colour on Financials.
+Conditions added: nothing moves at the default size; the colour rule uses the
+decimals each line prints, with a test; News is captured only on the symbol
+already cached, because a first view calls the language model in production;
+no wording change.
+
 ## Stops
 
 None.
