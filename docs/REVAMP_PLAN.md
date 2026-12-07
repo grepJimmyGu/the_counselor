@@ -640,6 +640,79 @@ reviews those and tells Jimmy before merging them. The job ships switched off.
 
 ---
 
+### Slice F — Polish pass on the iOS app (asked 2026-12-06)
+
+Jimmy, 2026-12-06, after Slice E merged: "let's leverage uiuxpromax skill to
+polish the overall UI/UX interface as well, can hand over to IOS:Livermore."
+
+**What it is.** One pass over every screen a user can reach, with the repo's
+`ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max`, which has a SwiftUI
+set) as the checklist. It is polish: how the screens look, read and respond.
+It is not a redesign.
+
+**Screens in scope:** Today; the Market today search sheet and trend panel;
+the Add sheets; the company page (Financials, Price, and the rows under More);
+Consider a trade; Plans; Ask; Account and sign-in. **Not in scope:** the
+unlinked screens (Strategies, Agent, Actions, the order tickets), the website,
+and anything in `apps/api`.
+
+**What must not change (the line between polish and redesign):**
+
+- **R39.** No screen gains, loses or reorders a section; no navigation path
+  changes; no function is added or removed. `TwoTabsTests` stays as it is.
+- **R40.** No number, date, label of what a number is, or method text changes
+  meaning. R1 to R38 still hold. Wording changes only to fix truncation or an
+  unclear control label, and each one is listed in the PR.
+- **R41.** No backend change and no new request from any screen. Launch to
+  Today's first content and tap to chart are no slower than before (R36).
+- **R42.** The skill's advice is input, not authority. Where it conflicts with
+  this plan or Jimmy's standards (facts not assumptions, every date visible,
+  keep the existing layout), the plan wins. Its web-only rules do not apply.
+
+**Two kinds of finding, handled differently:**
+
+1. **Measurable defects, fixed without asking.** Text contrast under 4.5:1;
+   touch targets under 44 points; text that truncates or overlaps at the
+   largest text size; controls and charts with no VoiceOver label; content
+   that jumps when data arrives (no reserved space or placeholder); motion
+   that ignores Reduce Motion; anything unreadable in dark mode; inconsistent
+   spacing, corner radius or type size between screens for the same kind of
+   element; colours or sizes written inline instead of taken from
+   `LivermoreUI/Design`.
+2. **Taste: palette, typeface, card style, icon set, density.** The builder
+   proposes **one** direction and shows it as before and after on three
+   screens only (Today, the trend panel, the company page), light and dark.
+   Jimmy looks before it spreads to the rest of the app. He steers by reacting
+   to screens, one round at a time.
+
+**R43.** Every PR carries before and after screenshots of each screen it
+touches: light, dark, and the largest text size, on the iPhone 17e simulator.
+
+**R44.** Up and down keep one meaning and one colour pair everywhere, and no
+state is told by colour alone (the ▲ and ▼ stay).
+
+| Row | Side | What | Done when |
+|---|---|---|---|
+| F0 | docs | The audit: each screen in scope, screenshots as it is today, findings sorted into the two kinds above with the skill rule each comes from; plus the one proposed direction for taste, as mock-ups or a branch build of the three screens | The planning session has checked the findings against its own simulator and Jimmy has seen the three before/after screens |
+| F1 | iOS | Measurable defects on Today, the search sheet, the trend panel and the Add sheets | R39 to R44 pass; the audit's kind-1 findings for these screens are closed or listed as left, with the reason |
+| F2 | iOS | The same for the company page and Consider a trade | As F1 |
+| F3 | iOS | The same for Plans, Ask, Account and sign-in | As F1 |
+| F4 | iOS | The taste direction Jimmy picked, applied through `LivermoreUI/Design` across the app | Jimmy has said which direction; R39 to R44 pass |
+
+F1 to F3 do not wait for F4's answer. F4 does not start before Jimmy has
+looked.
+
+**Defaults used in place of questions:** the iOS app only; structure and
+function frozen; the app's present colours and type stay unless the audit
+shows a failure or Jimmy picks the proposed direction; one PR per row, each
+based on `main`.
+
+**Who merges:** the planning session reviews each PR (diff, tests, its own
+simulator). Its Slice E merge authority ended with #426, so each PR waits for
+Jimmy to name it unless he says otherwise.
+
+---
+
 ## 7. What the backend has today
 
 | Need | Today |

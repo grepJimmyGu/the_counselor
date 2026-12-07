@@ -80,6 +80,14 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   `/api/today/markets/sp500/movers` in production.
 - **Not yet seen:** the daily refresh's first real run (Monday 2026-12-07,
   5:40pm New York); the panel during a live session; anything signed in.
+- **Slice F, a polish pass on the iOS app, asked by Jimmy on 2026-12-06** and
+  handed to the "IOS: Livermore" session: rows F0 to F4 in
+  [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6. The repo's
+  `ui-ux-pro-max` skill is the checklist. Structure, functions and numbers are
+  frozen (R39 to R44). F0 is an audit; measurable defects (contrast, touch
+  targets, large text, VoiceOver, dark mode, layout jumps) are fixed without
+  asking; one proposed look is shown on three screens for Jimmy before it
+  spreads. The planning session reviews; each PR waits for Jimmy to name it.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
