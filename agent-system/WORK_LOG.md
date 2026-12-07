@@ -93,8 +93,7 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   merged. F1b (Today's own screens: tile block, large text, tap areas, the
   Add sheets) is being built. **Jimmy chose the look on 2026-12-06: "apply
   Ledger across the app"**, so the order is F1b, then F4 (Ledger), then F2
-  and F3. The proposed look, "Ledger", is with
-  Jimmy on three screens; F4 waits for his answer.
+  and F3.
 - **Jimmy tries it on his phone**, then decides the two switches.
 - **The website** follows only after he has seen the iOS version, with its own
   plan. It still has strategies, positions, templates and exits; the app no
