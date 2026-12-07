@@ -4,9 +4,20 @@ import SwiftUI
 struct AccountView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Opened from the Account button (revamp C3): it has a Done button.
     var asSheet = false
     @State private var confirmAgentOff = false
+
+    /// `-demoChangePassword`: the sample account shows the Change password
+    /// row, for screenshots. The screen sends nothing until it is submitted.
+    private static var showsChangePasswordInDemo: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-demoChangePassword")
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -15,16 +26,17 @@ struct AccountView: View {
                     if session.isDemo { SampleDataNotice() }
                     if case .signedIn(let user) = session.state {
                         Section {
-                            HStack(spacing: 14) {
+                            AdaptiveRow(spacing: 14) {
                                 let name = user.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? user.email
                                 Text(String(name.prefix(1)).uppercased())
                                     .font(.title2.weight(.bold)).foregroundStyle(.white)
                                     .frame(width: 56, height: 56)
                                     .background(Color.brandFill, in: Circle())
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(name).font(.headline).lineLimit(1)
+                                    Text(name).font(.headline).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                     if name != user.email {
-                                        Text(user.email).font(.subheadline).foregroundStyle(.inkSecondary).lineLimit(1)
+                                        Text(user.email).font(.subheadline).foregroundStyle(.inkSecondary)
+                                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                     }
                                     if let tier = session.tier { Tag("\(tier.capitalized) plan", tint: .brand) }
                                 }
@@ -63,7 +75,7 @@ struct AccountView: View {
                             .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                         }
                     }
-                    if session.isSignedIn, !session.isDemo {
+                    if session.isSignedIn, !session.isDemo || Self.showsChangePasswordInDemo {
                         Section {
                             NavigationLink {
                                 ChangePasswordView()
@@ -96,6 +108,7 @@ struct AccountView: View {
                 }
                 // Every card on the app's own surface (F4; finishes K12).
                 .listRowBackground(Color.surface)
+                .labelStyle(AdaptiveLabelStyle()) // F3, AC1
             }
             .screenBackground()
             .navigationTitle("Account")

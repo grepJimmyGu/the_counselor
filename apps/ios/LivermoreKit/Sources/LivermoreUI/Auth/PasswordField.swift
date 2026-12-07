@@ -12,6 +12,9 @@ import UIKit
 /// (`passwordRules`) can only be set on a `UITextField`.
 struct PasswordField: UIViewRepresentable {
     let placeholder: String
+    /// False where a label above the box already says these words (F3, S3):
+    /// the box is then empty until typed in, and VoiceOver still reads them.
+    var showsPlaceholder = true
     @Binding var text: String
     /// A password being chosen, as opposed to one being entered to sign in.
     /// The iPhone offers to generate and save the first and to fill the second.
@@ -29,7 +32,6 @@ struct PasswordField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
-        field.placeholder = placeholder
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         // A shown password is an ordinary text field to the keyboard, which
@@ -56,6 +58,8 @@ struct PasswordField: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         if field.text != text { field.text = text }
+        field.placeholder = showsPlaceholder ? placeholder : nil
+        field.accessibilityLabel = placeholder
         field.returnKeyType = hasNext ? .next : .done
         if coordinator.focusRequest != focusRequest {
             coordinator.focusRequest = focusRequest
@@ -128,6 +132,7 @@ extension View {
 /// nothing ships from it, so the plain SwiftUI fields are enough.
 struct PasswordField: View {
     let placeholder: String
+    var showsPlaceholder = true
     @Binding var text: String
     var isNew = false
     var isRevealed = false

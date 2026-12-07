@@ -110,16 +110,19 @@ struct SignInView: View {
     private var header: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
+                // A logo, not text: its size is fixed to its tile, so it cannot
+                // outgrow it at the largest text sizes (F3, S2).
                 Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.title2.weight(.semibold)).foregroundStyle(.white)
+                    .font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 52, height: 52)
                     .background(Color.brandFill, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 Text("Livermore").font(.largeTitle.weight(.bold))
                 Text("See what is moving, consider a trade, and take it to your own broker.")
                     .font(.subheadline).foregroundStyle(.inkSecondary)
             }
-            .padding(.vertical, 4)
-            // Zero row insets put the text on the clip edge.
+            // Zero row insets put the text on the clip edge; the last line's
+            // descenders were cut off at 4 pt (F3, S1).
+            .padding(.top, 4).padding(.bottom, 8)
             .padding(.horizontal, 4)
         }
         .listRowBackground(Color.clear)
@@ -129,16 +132,20 @@ struct SignInView: View {
     private var fields: some View {
         Section {
             if mode == .create {
-                TextField("Name (optional)", text: $name)
-                    .textContentType(.name)
+                LabeledField(label: "Name (optional)") {
+                    TextField(text: $name, prompt: Text("")) { Text("Name (optional)") }
+                        .textContentType(.name)
+                }
             }
-            TextField("Email", text: $email)
-                .textContentType(.username)
-                .autocorrectionDisabled()
-            #if os(iOS)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-            #endif
+            LabeledField(label: "Email") {
+                TextField(text: $email, prompt: Text("")) { Text("Email") }
+                    .textContentType(.username)
+                    .autocorrectionDisabled()
+                #if os(iOS)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                #endif
+            }
             if mode == .create {
                 NewPasswordRows(
                     password: $password, confirmation: $confirmation, isRevealed: $isRevealed, onSubmit: submit

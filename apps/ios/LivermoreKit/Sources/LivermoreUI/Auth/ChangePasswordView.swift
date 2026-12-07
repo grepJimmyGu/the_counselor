@@ -31,7 +31,7 @@ struct ChangePasswordView: View {
         Form {
             Group {
                 Section {
-                    PasswordRow(placeholder: "Current password", text: $current, isRevealed: $isCurrentRevealed)
+                    PasswordRow(placeholder: "Current password", text: $current, isRevealed: $isCurrentRevealed, showsLabel: false)
                         .accessibilityIdentifier("current-password-field")
                 } header: {
                     Group {
@@ -47,7 +47,7 @@ struct ChangePasswordView: View {
                 Section {
                     NewPasswordRows(
                         password: $password, confirmation: $confirmation, isRevealed: $isRevealed,
-                        placeholder: "New password", onSubmit: submit
+                        placeholder: "New password", labelsFirst: false, onSubmit: submit
                     )
                 } header: {
                     Group {

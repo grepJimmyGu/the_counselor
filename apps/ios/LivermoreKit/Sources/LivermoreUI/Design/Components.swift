@@ -519,6 +519,43 @@ struct AdaptiveRow<Content: View>: View {
     }
 }
 
+// MARK: - Adaptive label
+
+/// A row's label as the system draws it, and with the icon above the title
+/// at the accessibility text sizes, where the icon beside it left so little
+/// width that a single word was hyphenated ("Broker-age"; F3, AC1).
+struct AdaptiveLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                configuration.icon.foregroundStyle(.tint)
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
+    }
+}
+
+// MARK: - Labelled field
+
+/// A text field with its label above it, where it stays once something is
+/// typed (F3, S3). A placeholder alone was 1.72 : 1 and went away on the first
+/// character. The label is for the eye; VoiceOver reads the field's own label.
+struct LabeledField<Field: View>: View {
+    let label: String
+    @ViewBuilder var field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.inkSecondary).accessibilityHidden(true)
+            field
+        }
+    }
+}
+
 // MARK: - Chart style
 
 /// One look for a single price line (Ledger, F4): a 2 pt line in the gain or

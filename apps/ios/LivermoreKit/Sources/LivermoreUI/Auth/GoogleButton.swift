@@ -14,8 +14,8 @@ struct GoogleButton: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(Color.primary)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline))
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous).strokeBorder(Color.hairline))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("google-sign-in-button")

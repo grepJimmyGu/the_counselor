@@ -30,11 +30,11 @@ struct PlansSection: View {
                             Text("Open a stock, tap Consider a trade, then Watch or I placed it.")
                         }
                     }
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.inkSecondary)
                     .accessibilityIdentifier("plans-empty")
                 }
             } else if let failure = plans.failure {
-                Section { Text(failure.message).font(.subheadline).foregroundStyle(.secondary) }
+                Section { Text(failure.message).font(.subheadline).foregroundStyle(.inkSecondary) }
             }
         } else {
             let waiting = plans.needsYou
@@ -90,7 +90,9 @@ struct TradeRow: View {
     let showsReminder: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // The icon beside the text; above it at accessibility sizes, where
+        // the text ran under the icon (F3, P1).
+        AdaptiveRow(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.title3).foregroundStyle(tint)
                 .frame(width: 42, height: 42)
