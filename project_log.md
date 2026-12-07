@@ -8,6 +8,20 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Slice F3: the iOS polish pass on Plans, Ask, Account and sign-in
+
+The last screens of the F0 audit (P1, A1, A2, S1–S3, S5, AC1), plus Ask's
+sector picture.
+
+- **Sign-in fields carry a label that stays** (S3). Sign in, Create account, Reset password and Change password: each box has its placeholder's words above it ("Email", "Password", "Name (optional)", "Type the password again"), in the secondary ink. The placeholder inside a labelled box is gone, since it said the same words at 1.72 : 1; VoiceOver reads the same label as before. On Change password the section headers already name the first boxes, so only "Type the password again" gains a label. This is the pass's one wording addition.
+- **Sign in** (S1, S2). The subtitle's last line is no longer clipped, and the logo's symbol keeps to its tile at the largest text size.
+- **Largest text size.** A Plans row puts its icon above the text (P1). Account wraps the name and email instead of cutting them, and a row's icon sits above its title so "Brokerage" is one word (AC1). Ask's privacy note follows the conversation instead of filling the first screen (A2); at ordinary sizes it stays on top. Same words.
+- **Ask.** The send button and the source rows have a 44 pt tap area (A1). The sector picture's "5 days" figure prints through `PercentText` and takes the flat colour when it prints as zero; its week squares carry ▲/▼ as Today's do, so they no longer rely on colour alone.
+- **Smaller.** The eye button has a 44 pt tap area (S5). Plans and Brokerage text moved off the system grey.
+
+`-demoChangePassword` (DEBUG) shows the Change password row for the sample
+account, for screenshots. No section, navigation, request or number changed.
+
 ## 2026-12-06 — Slice F2: the iOS polish pass on the company page and Consider a trade
 
 The F0 findings for the company page, its two pushed pages and Consider a

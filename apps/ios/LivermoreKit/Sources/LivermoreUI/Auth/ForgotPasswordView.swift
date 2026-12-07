@@ -76,14 +76,16 @@ struct ForgotPasswordView: View {
 
     @ViewBuilder private var emailStep: some View {
         Section {
-            TextField("Email", text: $email)
-                .textContentType(.username)
-                .autocorrectionDisabled()
-            #if os(iOS)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-            #endif
-                .onSubmit(sendCode)
+            LabeledField(label: "Email") {
+                TextField(text: $email, prompt: Text("")) { Text("Email") }
+                    .textContentType(.username)
+                    .autocorrectionDisabled()
+                #if os(iOS)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                #endif
+                    .onSubmit(sendCode)
+            }
         } footer: {
             Group {
                 VStack(alignment: .leading, spacing: 6) {

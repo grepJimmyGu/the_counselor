@@ -22,7 +22,7 @@ struct BrokerageView: View {
                     if !status.configured {
                         Section {
                             Label("Brokerage links aren't available right now.", systemImage: "wrench.and.screwdriver")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkSecondary)
                         }
                     } else if !status.isLinked {
                         connectSection(isFirst: true)
@@ -32,11 +32,11 @@ struct BrokerageView: View {
                     }
                 } else if let failure = link.failure {
                     Section {
-                        Text(failure.message).foregroundStyle(.secondary)
+                        Text(failure.message).foregroundStyle(.inkSecondary)
                         Button("Try again") { Task { await link.refresh() } }
                     }
                 } else {
-                    Section { HStack { ProgressView(); Text("Checking your brokerage link…").foregroundStyle(.secondary) } }
+                    Section { HStack { ProgressView(); Text("Checking your brokerage link…").foregroundStyle(.inkSecondary) } }
                 }
             }
             // Every card on the app's own surface (F4; finishes K12).
@@ -122,7 +122,7 @@ struct BrokerageView: View {
         }
         Section {
             if invested.isEmpty {
-                Text("No stock or fund holdings in the linked accounts.").foregroundStyle(.secondary)
+                Text("No stock or fund holdings in the linked accounts.").foregroundStyle(.inkSecondary)
             }
             ForEach(Array(invested.enumerated()), id: \.offset) { _, holding in
                 HoldingRow(holding: holding, quote: session.quotes.quotes[holding.symbol.uppercased()])
@@ -233,7 +233,7 @@ struct HoldingRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(holding.symbol).font(.headline.monospaced())
                 Text("\(Fmt.shares(holding.units)) shares" + (holding.averagePurchasePrice.map { " · cost \(Fmt.price($0))" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.inkSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {

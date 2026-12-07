@@ -488,7 +488,9 @@ struct ConsiderTradeView: View {
 
     private func stepButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.body.weight(.semibold))
+            // Sized by the taller glyph, so − and + are the same height at
+            // every text size (F3 sweep).
+            Image(systemName: "plus").hidden().overlay(Image(systemName: symbol)).font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 38)
                 // 44 pt to tap without growing the page, which must still fit
                 // the screen (R20; F2, C6).
