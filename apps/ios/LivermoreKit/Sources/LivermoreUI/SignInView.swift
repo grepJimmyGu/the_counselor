@@ -41,37 +41,44 @@ struct SignInView: View {
     var body: some View {
         NavigationStack {
             Form {
-                header
-                Section {
-                    Picker("Mode", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("auth-mode")
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-
-                if mode == .signIn, let saved = session.biometricEmail, let biometry = session.biometry {
+                Group {
+                    header
                     Section {
-                        Button(action: signInWithBiometrics) {
-                            Label("Sign in with \(biometry.name)", systemImage: biometry.symbol)
+                        Picker("Mode", selection: $mode) {
+                            ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .disabled(isBusy)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("biometric-sign-in-button")
-                    } footer: {
-                        Text("Signs in as \(saved).")
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("auth-mode")
                     }
-                }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
 
-                fields
-                if mode == .create {
-                    PasswordChecklist(password: password, confirmation: confirmation, broken: broken)
+                    if mode == .signIn, let saved = session.biometricEmail, let biometry = session.biometry {
+                        Section {
+                            Button(action: signInWithBiometrics) {
+                                Label("Sign in with \(biometry.name)", systemImage: biometry.symbol)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(isBusy)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("biometric-sign-in-button")
+                        } footer: {
+                            Group {
+                                Text("Signs in as \(saved).")
+                            }
+                            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                        }
+                    }
+
+                    fields
+                    if mode == .create {
+                        PasswordChecklist(password: password, confirmation: confirmation, broken: broken)
+                    }
+                    actions
                 }
-                actions
+                // Every card on the app's own surface (F4; finishes K12).
+                .listRowBackground(Color.surface)
             }
             .screenBackground()
             .navigationTitle("")
@@ -144,11 +151,14 @@ struct SignInView: View {
                     .accessibilityIdentifier("forgot-password")
             }
         } footer: {
-            if let errorMessage, !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .foregroundStyle(.loss)
-                    .accessibilityIdentifier("sign-in-error")
+            Group {
+                if let errorMessage, !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .foregroundStyle(.loss)
+                        .accessibilityIdentifier("sign-in-error")
+                }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 
@@ -180,9 +190,12 @@ struct SignInView: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } footer: {
-            Text(mode == .create
-                ? "A free account keeps the trades you watch and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
-                : "Use the email and password from your Livermore account. Research tool, not advice.")
+            Group {
+                Text(mode == .create
+                    ? "A free account keeps the trades you watch and lets you link your brokerage. The same account works on livermorealpha.com. Research tool, not advice."
+                    : "Use the email and password from your Livermore account. Research tool, not advice.")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 

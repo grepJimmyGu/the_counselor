@@ -47,8 +47,13 @@ private struct ClosesChart: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(.inkSecondary)
             Chart(pts) { p in
+                // The one chart style (F4).
+                AreaMark(x: .value("Date", p.date), yStart: .value("Floor", low - pad), yEnd: .value("Close", p.close))
+                    .foregroundStyle(ChartStyle.fill(up ? Color.gain : Color.loss))
+                    .interpolationMethod(.monotone)
                 LineMark(x: .value("Date", p.date), y: .value("Close", p.close))
                     .foregroundStyle(up ? Color.gain : Color.loss)
+                    .lineStyle(ChartStyle.line)
                     .interpolationMethod(.monotone)
             }
             .chartYScale(domain: (low - pad)...(high + pad))

@@ -98,19 +98,21 @@ struct TodaySections: View {
                     HStack(spacing: 12) {
                         Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
                             .foregroundStyle(Color.brand)
+                            .headerAction()
                             // 44 pt to tap, the same look and the same layout (F1, T1).
                             .touchTarget(width: 24, height: 22)
                             .accessibilityLabel("How unusual today is worked out")
                         Button("Add") { sheet = .add(withPrice: false) }
                             .font(.subheadline)
                             .foregroundStyle(Color.brand)
+                            .headerAction()
                             // 44 pt to tap, the same look and the same layout (F1, T1).
                             .touchTarget(width: 24, height: 22)
                             .accessibilityIdentifier("today-stocks-add")
                     }
                 }
             }
-            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+            .sectionByline() // F4: a section header is a byline
         } footer: {
             Group {
                 VStack(alignment: .leading, spacing: 2) {
@@ -208,12 +210,13 @@ struct TodaySections: View {
                     Button("Add") { sheet = .add(withPrice: true) }
                         .font(.subheadline)
                         .foregroundStyle(Color.brand)
+                        .headerAction()
                         // 44 pt to tap, the same look and the same layout (F1, T1).
                         .touchTarget(width: 24, height: 22)
                         .accessibilityIdentifier("today-prices-add")
                 }
             }
-            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+            .sectionByline() // F4: a section header is a byline
         }
     }
 
@@ -245,12 +248,13 @@ struct TodaySections: View {
                     Spacer(minLength: 8)
                     Button { sheet = .note(.moneyFlow) } label: { Image(systemName: "info.circle") }
                         .foregroundStyle(Color.brand)
+                        .headerAction()
                         // 44 pt to tap, the same look and the same layout (F1, T1).
                         .touchTarget(width: 24, height: 22)
                         .accessibilityLabel("How money moved is worked out")
                 }
             }
-            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+            .sectionByline() // F4: a section header is a byline
         } footer: {
             Group {
                 if let through = today.sectors.compactMap(\.asOf).max().flatMap(MoveWording.day) {
@@ -623,7 +627,7 @@ struct SectorSheet: View {
                                 Text("Changing most \(when == "Today" ? "today" : "on \(when)") · \(stocks.stocks.count) of \(stocks.universeCount) on \(stocks.universe ?? "Livermore's large-company list")")
                             }
                         }
-                        .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                        .sectionByline() // F4: a section header is a byline
                     } footer: {
                         Group {
                             if let stocks {

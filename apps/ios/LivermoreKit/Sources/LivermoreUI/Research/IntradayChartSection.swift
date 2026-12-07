@@ -174,10 +174,10 @@ struct IntradayChartSection: View {
                     yStart: .value("Floor", low - pad),
                     yEnd: .value("Price", point.price)
                 )
-                .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom))
+                .foregroundStyle(ChartStyle.fill(color))
                 LineMark(x: .value("Time", point.x), y: .value("Price", point.price))
                     .foregroundStyle(color)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .lineStyle(ChartStyle.line)
             }
             if let close = series.previousClose {
                 RuleMark(y: .value("Previous close", close))

@@ -72,7 +72,7 @@ struct AskView: View {
         let questions = Ask.starterQuestions(from: TodaySections.tileMoves(session).map(\.symbol))
         if !questions.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Try").font(.caption.weight(.semibold)).foregroundStyle(.inkSecondary)
+                Text("Try").sectionByline() // F4
                 ForEach(questions, id: \.symbol) { starter in
                     Button {
                         focused = false

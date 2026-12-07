@@ -90,9 +90,15 @@ struct PasswordChecklist: View {
             .padding(.vertical, 2)
             .accessibilityIdentifier("password-checklist")
         } header: {
-            Text("The password needs")
+            Group {
+                Text("The password needs")
+            }
+            .sectionByline() // F4: a section header is a byline
         } footer: {
-            Text("It is also checked against passwords exposed in known data breaches.")
+            Group {
+                Text("It is also checked against passwords exposed in known data breaches.")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 }

@@ -15,28 +15,32 @@ struct BrokerageView: View {
 
     var body: some View {
         List {
-            if session.isDemo { SampleDataNotice() }
+            Group {
+                if session.isDemo { SampleDataNotice() }
 
-            if let status = link.status {
-                if !status.configured {
-                    Section {
-                        Label("Brokerage links aren't available right now.", systemImage: "wrench.and.screwdriver")
-                            .foregroundStyle(.secondary)
+                if let status = link.status {
+                    if !status.configured {
+                        Section {
+                            Label("Brokerage links aren't available right now.", systemImage: "wrench.and.screwdriver")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if !status.isLinked {
+                        connectSection(isFirst: true)
+                    } else {
+                        linkedSections(status)
+                        connectSection(isFirst: false)
                     }
-                } else if !status.isLinked {
-                    connectSection(isFirst: true)
+                } else if let failure = link.failure {
+                    Section {
+                        Text(failure.message).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await link.refresh() } }
+                    }
                 } else {
-                    linkedSections(status)
-                    connectSection(isFirst: false)
+                    Section { HStack { ProgressView(); Text("Checking your brokerage link…").foregroundStyle(.secondary) } }
                 }
-            } else if let failure = link.failure {
-                Section {
-                    Text(failure.message).foregroundStyle(.secondary)
-                    Button("Try again") { Task { await link.refresh() } }
-                }
-            } else {
-                Section { HStack { ProgressView(); Text("Checking your brokerage link…").foregroundStyle(.secondary) } }
             }
+            // Every card on the app's own surface (F4; finishes K12).
+            .listRowBackground(Color.surface)
         }
         .screenBackground()
         .navigationTitle("Brokerage")
@@ -62,17 +66,23 @@ struct BrokerageView: View {
             .disabled(isOpeningLink)
             .accessibilityIdentifier("link-brokerage")
         } header: {
-            if isFirst { Text("Connect your own broker") }
+            Group {
+                if isFirst { Text("Connect your own broker") }
+            }
+            .sectionByline() // F4: a section header is a byline
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                if let linkFailure { Text(linkFailure.message).foregroundStyle(.loss) }
-                if isFirst {
-                    Text("You sign in on your broker's own page, through SnapTrade — Robinhood, Charles Schwab and the other brokers it supports. Livermore never sees your brokerage password and cannot withdraw or move money.")
-                    Text("Once linked, Livermore can show what you hold and size a trade against your account. It places no orders.")
-                } else {
-                    Text("When you finish on your broker's page, tap Done to come back here.")
+            Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let linkFailure { Text(linkFailure.message).foregroundStyle(.loss) }
+                    if isFirst {
+                        Text("You sign in on your broker's own page, through SnapTrade — Robinhood, Charles Schwab and the other brokers it supports. Livermore never sees your brokerage password and cannot withdraw or move money.")
+                        Text("Once linked, Livermore can show what you hold and size a trade against your account. It places no orders.")
+                    } else {
+                        Text("When you finish on your broker's page, tap Done to come back here.")
+                    }
                 }
             }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
     }
 
@@ -83,16 +93,22 @@ struct BrokerageView: View {
                 Label(account.displayName, systemImage: "building.columns")
             }
         } header: {
-            Text(link.accounts.count == 1 ? "Linked account" : "Linked accounts")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if let loaded = link.loadedAt {
-                    // When this was read, in plain view next to the numbers.
-                    Text("READ FROM YOUR BROKER \(loaded.formatted(date: .abbreviated, time: .shortened).uppercased())")
-                        .font(.caption2.weight(.semibold)).tracking(0.6)
-                }
-                if let failure = link.failure { Text(failure.message).foregroundStyle(.caution) }
+            Group {
+                Text(link.accounts.count == 1 ? "Linked account" : "Linked accounts")
             }
+            .sectionByline() // F4: a section header is a byline
+        } footer: {
+            Group {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let loaded = link.loadedAt {
+                        // When this was read, in plain view next to the numbers.
+                        Text("READ FROM YOUR BROKER \(loaded.formatted(date: .abbreviated, time: .shortened).uppercased())")
+                            .font(.caption2.weight(.semibold)).tracking(0.6)
+                    }
+                    if let failure = link.failure { Text(failure.message).foregroundStyle(.caution) }
+                }
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
 
         let invested = link.holdings.filter { $0.cashEquivalent != true }
@@ -104,7 +120,7 @@ struct BrokerageView: View {
                     .listRowBackground(Color.clear)
             }
         }
-        Section("Holdings") {
+        Section {
             if invested.isEmpty {
                 Text("No stock or fund holdings in the linked accounts.").foregroundStyle(.secondary)
             }
@@ -112,6 +128,8 @@ struct BrokerageView: View {
                 HoldingRow(holding: holding, quote: session.quotes.quotes[holding.symbol.uppercased()])
             }
             if !invested.isEmpty { QuoteFreshnessLabel() }
+        } header: {
+            Text("Holdings").sectionByline() // F4
         }
         .liveQuotes(invested.map(\.symbol))
 
@@ -121,9 +139,15 @@ struct BrokerageView: View {
                     LabeledContent(holding.symbol, value: Fmt.price(holding.marketValue ?? holding.units))
                 }
             } header: {
-                Text("Cash and sweep funds")
+                Group {
+                    Text("Cash and sweep funds")
+                }
+                .sectionByline() // F4: a section header is a byline
             } footer: {
-                Text("Your broker classifies these as cash. They are your money, not positions you chose.")
+                Group {
+                    Text("Your broker classifies these as cash. They are your money, not positions you chose.")
+                }
+                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
             }
         }
     }

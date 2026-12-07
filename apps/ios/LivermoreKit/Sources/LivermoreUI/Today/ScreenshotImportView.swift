@@ -140,7 +140,7 @@ struct ScreenshotImportView: View {
             Group {
                 Text("Found \(recognised.count)")
             }
-            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+            .sectionByline() // F4: a section header is a byline
         }
         if !unread.isEmpty {
             Section {
@@ -151,7 +151,7 @@ struct ScreenshotImportView: View {
                 Group {
                     Text("Couldn't read the ticker — not added")
                 }
-                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+                .sectionByline() // F4: a section header is a byline
             } footer: {
                 Group {
                     Text("These rows had a price but no ticker the phone could read (a one-letter ticker is often missed). Search for them to add them.")
@@ -165,7 +165,10 @@ struct ScreenshotImportView: View {
                     Text(stock.symbol).font(.body.monospaced()).foregroundStyle(.inkSecondary)
                 }
             } header: {
-                Text("Not found — not added").foregroundStyle(.inkSecondary) // F1, K1
+                Group {
+                    Text("Not found — not added").sectionByline() // F4
+                }
+                .sectionByline() // F4: a section header is a byline
             }
         }
     }
