@@ -8,6 +8,17 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-06 — Slice F1c: a sector row that is behind says which day it runs to
+
+"Where money moved" printed each sector's five-day figure with no date under a
+footer naming the newest date of all sectors. When one sector fund's stored
+closes were behind, its row showed an older window under a later date (Energy:
++5.3% for the five sessions to Dec 2 under "through Friday, Dec 4"). Jimmy:
+"Yes, show the date." A row whose own `as_of` is earlier than the footer's now
+carries "to Dec 2" under its figure, and the sector sheet carries it by its
+reading; rows in step show nothing extra. The rule is `SectorFreshness` in
+LivermoreKit, with tests. `-demoStaleSector` shows the state.
+
 ## 2026-12-06 — Slice F4: the Ledger look across the iOS app
 
 Jimmy saw three before/after screens and said "apply Ledger across the app".
