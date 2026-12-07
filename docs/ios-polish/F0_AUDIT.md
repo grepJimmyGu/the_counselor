@@ -35,6 +35,7 @@ nowhere; see K11), a real account and a real broker.
 | Screen | Strip |
 |---|---|
 | Today, top | [01](f0/01-today-top.jpg) |
+| Today, treemap before and after a refresh | [01b](f0/01b-treemap-refresh.jpg) |
 | Today, Your stocks and Prices you care about | [02](f0/02-today-mid.jpg) |
 | Today, Where money moved | [03](f0/03-today-bottom.jpg) |
 | Sector sheet (tap a sector) | [03b](f0/03b-sector-sheet.jpg) |
@@ -183,7 +184,7 @@ K3.)
 | T3 | At AX5, the panel's "Close" wraps to "Clos / e"; the panel title crowds the ⓘ | [04](f0/04-panel.jpg) | ux#84 | Header stacks vertically at accessibility sizes |
 | T4 | At AX5, sector rows wrap the percentage one character per line ("+ / 0. / 4 / %"); in the sector sheet the week dates break inside words ("No / v 2") | [02](f0/02-today-mid.jpg), [03b](f0/03b-sector-sheet.jpg) | ux#84 | Value under the name at accessibility sizes; week labels as "Nov 2" on one line, or numeric |
 | T5 | At AX5, the change pill in Prices you care about rows wraps ("2.1 / 7%") | [02](f0/02-today-mid.jpg) | ux#84 | As T2 |
-| T6 | **The treemap jumps after the first refresh** and then hides two numbers. On three launches the first layout was MSFT/TSLA/…; after "Checked" updated it re-laid out as MSFT/NVDA/…, and AAPL and AMZN then show only their ticker, without their move | [01](f0/01-today-top.jpg) vs [direction-today](f0/direction-today.jpg) | ux#19 Content Jumping; R35 (every number visible) | Trace first (the re-weighting after refresh). Then keep the order stable across a refresh, and give every tile room for its move. If the cause turns out to be the weighting rule itself, it goes to Jimmy (P3) |
+| T6 | **The treemap re-lays out after a refresh, and small tiles lose figures.** On the first layout (MSFT/TSLA across the top) AAPL and AMZN show ticker and move but not their "× a normal day" line. After "Checked" updates, the same eight stocks re-lay out (MSFT/NVDA/GOOGL across the top) and AAPL and AMZN show their ticker only, with no move. The planning session's simulator, with seven stocks, shows AAPL with no move either | [01b](f0/01b-treemap-refresh.jpg) (main build, 5:15 vs 5:18) | ux#19 Content Jumping; R35 (every number visible) | Trace first (what changes the weights on refresh). Then keep the order stable across a refresh, and make every tile's move reachable (see ruling 6). A change to the sizing rule itself goes to Jimmy (P-c) |
 | T7 | Where money moved: the five weekly squares tell money in/out by colour alone; light-mode pale squares are nearly invisible on white (about 1.2 : 1) | [03](f0/03-today-bottom.jpg) | ux#37 Color Only; R44 | A mark in each square (▲/▼ or +/−) alongside the colour; the faintest step raised to a visible minimum |
 | T8 | Add a price you care about: once the search field is active, Cancel disappears and the sheet will not swipe away; the decimal pad has no Done; at AX5 the keypad covers "Add AAPL" | [07b](f0/07b-add-watched-price-level.jpg) | ux#88 User Freedom, ux#63 Mobile Keyboards | Keep Cancel visible; a Done key above the pad |
 | T9 | At AX5 the Add-price sheet title truncates ("Add a price you care ab…") | [07](f0/07-add-watched-price.jpg) | ux#84 | Inline title wraps to two lines (no wording change) |
@@ -274,3 +275,36 @@ Order of sections, navigation, `TwoTabsTests`, any number's value or meaning,
 any method text, any request. Every PR lists each wording change (only T9, S3
 if agreed, and none else are expected) and carries light, dark and AX5
 before/after for each screen it touches.
+
+## Planning session's rulings (2026-12-06)
+
+1. **Go, as kind 1:** K1–K6, K11–K14, T1–T10, C1–C7, P1–P2, A1–A2, S1–S2,
+   S4–S5, AC1–AC2.
+2. **K4:** the fix must pass on every background the pill sits on. A 10% tint
+   passes on white (4.59) but is 4.36 on the canvas, where the company page's
+   price pill sits. Pick the value from the worst case and show the measured
+   ratio per background in the PR.
+3. **K13:** one RangePicker with a 44 pt hit area. The panel has nine ranges:
+   show it at 390 pt wide and at AX5 with no label truncated. If nine don't fit
+   in the capsule style, keep the panel's present look and unify only the hit
+   area and the selected state.
+4. **S3:** yes, in F3, under R40. A persistent label is a control label. Use
+   the placeholders' present words exactly, add nothing else, list it in the PR.
+5. **P-b ("−0.0%" in red):** yes, as kind 1, in F1. Sign, arrow and colour
+   follow the number as displayed: a value that rounds to 0.0 shows "0.0%" in
+   `inkSecondary` with no sign. Apply it in the shared percent formatting, with
+   a unit test, and list it in the PR. The weekly squares keep their own
+   colours.
+6. **T6 / P-c:** trace first. A stable order across a refresh and room for
+   every tile's move are kind 1. If a tile is too small for its move at a
+   readable size, the move must still be reachable (R35), and the PR says how.
+   A change to the sizing rule itself stays a proposal.
+7. **P-a and P-e: not built.** P-a goes to Jimmy with the look; P-e goes on the
+   issues list.
+8. **T7:** go, but show it at the default size first. If five marks in small
+   squares get noisy, say so and propose the lighter alternative (the faintest
+   step raised, plus the VoiceOver value).
+
+**F4 / Ledger:** the planning session is showing Jimmy the three pairs. Nothing
+of the direction is applied before he answers, except move 3 (cards on
+`surface`), which is K12 and goes in F1.
