@@ -51,6 +51,49 @@ public struct TileStyle: Equatable, Sendable {
     }
 }
 
+/// Which sector rows must carry their own date (R45, F1c). Each sector has its
+/// own `as_of`; the section's footer names the newest of them. A sector whose
+/// stored closes are behind shows a five-day figure, and weekly squares, for an
+/// older window, so its row says which day it runs to. A sector in step with
+/// the footer shows nothing extra.
+public enum SectorFreshness {
+    /// The newest `as_of` among the sectors that have one: the footer's date.
+    public static func newest(_ sectors: [TodaySector]) -> String? {
+        sectors.compactMap { day($0.asOf) }.max()
+    }
+
+    /// The sector's own day when it is earlier than the newest shown; nil when
+    /// it is current, or has no date.
+    public static func behind(_ sector: TodaySector, among sectors: [TodaySector]) -> String? {
+        guard let own = day(sector.asOf), let newest = newest(sectors), own < newest else { return nil }
+        return own
+    }
+
+    /// "to Dec 2", for the row.
+    public static func marker(_ day: String) -> String? {
+        MoveWording.day(day).map { "to \($0.formatted(Self.short))" }
+    }
+
+    /// "to December 2", for VoiceOver.
+    public static func spoken(_ day: String) -> String? {
+        MoveWording.day(day).map { "to \($0.formatted(Self.long))" }
+    }
+
+    /// The date part of an `as_of` ("2026-12-02", from a date or a timestamp).
+    private static func day(_ asOf: String?) -> String? {
+        guard let asOf, asOf.count >= 10 else { return nil }
+        return String(asOf.prefix(10))
+    }
+
+    private static var short: Date.FormatStyle { style(.abbreviated) }
+    private static var long: Date.FormatStyle { style(.wide) }
+    private static func style(_ month: Date.FormatStyle.Symbol.Month) -> Date.FormatStyle {
+        var style = Date.FormatStyle.dateTime.month(month).day().locale(Locale(identifier: "en_US"))
+        style.timeZone = Calendar.newYork.timeZone
+        return style
+    }
+}
+
 /// What a tile has room to say (F1, T6). Thresholds are in points at the
 /// default text size and grow with it (`scale` is the reader's text size
 /// relative to the default), so a tile that is roomy at the default size is

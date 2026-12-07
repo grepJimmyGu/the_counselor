@@ -182,7 +182,7 @@ struct MarketSearchSheet: View {
                                 ForEach(rows, id: \.id) { entry in row(entry) }
                             } header: {
                                 Group {
-                                    Text(title).sectionByline() // F4
+                                    Text(title)
                                 }
                                 .sectionByline() // F4: a section header is a byline
                             }
