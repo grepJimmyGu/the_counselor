@@ -572,6 +572,48 @@ Not timed: the company page's daily-price request, because that route writes
 on production; the sentiment page, because a first view calls the language
 model.
 
+## Slice F (polish pass on the iOS app), from 2026-12-06
+
+Jimmy asked for it after Slice E merged; the plan is `docs/REVAMP_PLAN.md` §6,
+Slice F. He also said the planning session merges these PRs ("You merge
+them"), Slice F only.
+
+### F0, PR #428 at e25b87c: audit accepted, two fixes before merge (2026-12-06)
+
+The builder audited every screen in scope on the simulator, light, dark and
+the largest text size, and cited a skill rule for each finding. It set the
+skill's own design-system answer aside (a cyan web landing page) under R42.
+
+Checked by the planning session:
+
+- Code citations hold: no reference to Reduce Motion anywhere; range pickers
+  at 28, 32 and 34 points and a stepper at 38; 19 uses of the system's grey;
+  13 different corner radii; one inline palette.
+- Contrast recomputed from `Theme.swift`: system grey 3.29 to 3.44 against
+  the 4.5 needed; caution text 3.12; white on the dark-mode blue 3.29; the
+  green pill 4.44. The proposed values pass, with one correction: the green
+  pill at a 10% tint is 4.59 on white but 4.36 on the page background, so the
+  fix must be chosen from the worst background.
+- On the planning session's simulator, with seven stocks, the AAPL tile on
+  Today shows its ticker and no move (R35).
+
+Rulings sent: all measurable findings go ahead; visible labels on the sign-in
+fields are allowed under R40 with the placeholders' own words; "−0.0%" in red
+becomes "0.0%" in grey wherever a value rounds to zero, with a test; the
+tile-size rule itself stays a proposal; "which span the line covers" in Prices
+you care about goes to Jimmy; Title Case from the API is out of scope.
+
+Asked before merge: retake the proposed trend-panel pictures (they show a
+large "Today" title that the direction does not cause; confirmed on the
+planning session's simulator), state exactly what the Today tiles lose, and
+add the rulings to the audit file.
+
+**The proposed look, "Ledger", is with Jimmy:** section headers as small
+capitals; a change as coloured ▲/▼ text without the tinted capsule; dark-mode
+cards on the app's own surface; the panel chart with the company chart's area
+fill. Nothing of it is applied before he answers, except the dark-mode card
+colour, which is also a consistency fix.
+
 ## Stops
 
 None.
