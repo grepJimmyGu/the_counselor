@@ -318,7 +318,9 @@ private struct CompanyHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             Text([overview.exchange, overview.sector].compactMap { $0 }.joined(separator: " · ")).eyebrowStyle()
             Text(overview.name).font(.title2.weight(.bold))
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // At accessibility sizes the change sits under the price, which
+            // then has the full width instead of shrinking beside it (F2).
+            AdaptiveRow(alignment: .firstTextBaseline, spacing: 10) {
                 LivePriceText(price: quote?.price ?? fallbackPrice).heroFont()
                 if let quote {
                     VStack(alignment: .leading, spacing: 2) {
@@ -460,7 +462,7 @@ struct PerformanceCard: View {
                         Text(title).eyebrowStyle()
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(Fmt.percent(change, signed: true))
-                                .font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+                                .font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle((change ?? 0).changeColor(shownTo: 1))
                             if let excess = series?.excessReturn {
                                 Text("\(Fmt.percent(excess, signed: true)) vs S&P 500")
                                     .font(.subheadline.monospacedDigit()).foregroundStyle(.inkSecondary)
@@ -512,18 +514,18 @@ struct PerformanceCard: View {
                             AxisGridLine().foregroundStyle(Color.hairline.opacity(0.5))
                             AxisValueLabel {
                                 if let amount = value.as(Double.self) { Text(Fmt.axisPrice(amount)) }
-                            }
+                            }.foregroundStyle(Color.inkSecondary)
                         }
                     }
                     .chartXAxis {
                         if points.count <= 6 {
                             // One label per trading day.
                             AxisMarks(values: points.map(\.date)) { _ in
-                                AxisValueLabel(format: Fmt.utc(.dateTime.month(.abbreviated).day()))
+                                AxisValueLabel(format: Fmt.utc(.dateTime.month(.abbreviated).day())).foregroundStyle(Color.inkSecondary)
                             }
                         } else {
                             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                                AxisValueLabel(format: Self.axisFormat(spanning: points))
+                                AxisValueLabel(format: Self.axisFormat(spanning: points)).foregroundStyle(Color.inkSecondary)
                             }
                         }
                     }
@@ -539,39 +541,28 @@ struct PerformanceCard: View {
                 }
             }
 
-            HStack(spacing: 4) {
-                ForEach(IntradayRange.allCases) { option in
-                    rangeButton(option.rawValue, isSelected: intraday == option) {
-                        selectedDate = nil
-                        intraday = option
-                    }
-                }
-                ForEach(PerformanceRange.allCases) { option in
-                    rangeButton(option.rawValue, isSelected: intraday == nil && option == range) {
-                        selectedDate = nil
-                        intraday = nil
-                        range = option
-                    }
+            // The shared range control (F2, K13): the same track as the market
+            // panel's, with a 44 pt tap area.
+            RangePicker(
+                options: IntradayRange.allCases.map(\.rawValue) + PerformanceRange.allCases.map(\.rawValue),
+                label: { $0 },
+                isSelected: { label in
+                    if let intraday { return intraday.rawValue == label }
+                    return range.rawValue == label
+                },
+                identifier: { "range-\($0)" }
+            ) { label in
+                selectedDate = nil
+                if let option = IntradayRange.allCases.first(where: { $0.rawValue == label }) {
+                    intraday = option
+                } else if let option = PerformanceRange.allCases.first(where: { $0.rawValue == label }) {
+                    intraday = nil
+                    range = option
                 }
             }
-            .padding(3)
-            .background(Color.well, in: Capsule())
             .sensoryFeedback(.selection, trigger: range)
             .sensoryFeedback(.selection, trigger: intraday)
         }
-    }
-
-    private func rangeButton(_ label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.footnote.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .foregroundStyle(isSelected ? Color.white : .inkSecondary)
-                .background(isSelected ? Color.brandFill : Color.clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("range-\(label)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -292,11 +292,11 @@ struct MetricDetailView: View {
                                 AxisGridLine().foregroundStyle(Color.hairline.opacity(0.5))
                                 AxisValueLabel {
                                     if let amount = value.as(Double.self) { Text(metric.formatted(amount)) }
-                                }
+                                }.foregroundStyle(Color.inkSecondary)
                             }
                         }
                         .chartXAxis {
-                            AxisMarks { _ in AxisValueLabel().font(.system(size: axisLabelSize)) }
+                            AxisMarks { _ in AxisValueLabel().foregroundStyle(Color.inkSecondary).font(.system(size: axisLabelSize)) }
                         }
                         .frame(height: 190)
                         .accessibilityLabel("\(metric.label) by quarter")

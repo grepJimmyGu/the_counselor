@@ -80,8 +80,10 @@ extension Components.Schemas.FilingMetric {
     public func formattedChange(_ change: Double?) -> String? {
         guard let change else { return nil }
         switch changeKind {
-        case "relative": return String(format: "%+.1f%%", change * 100)
-        case "points": return String(format: "%+.1f pts", change * 100)
+        // A change that rounds to zero prints "0.0%" / "0.0 pts", unsigned,
+        // and `isImprovement` then gives no colour (F2, P-b).
+        case "relative": return PercentText.signed(change, decimals: 1)
+        case "points": return PercentText.signedPts(change, decimals: 1)
         default:
             switch unit {
             case "days": return String(format: "%+.0f days", change)
@@ -96,8 +98,13 @@ extension Components.Schemas.FilingMetric {
     /// change is nil or negligible.
     public func isImprovement(_ change: Double?) -> Bool? {
         guard let change, better != "none" else { return nil }
-        let negligible = changeKind == "relative" || changeKind == "points" ? 0.0005 : 0.5
-        if abs(change) < negligible { return nil }
+        if changeKind == "relative" || changeKind == "points" {
+            // Flat exactly when the printed figure is zero, so the text and
+            // its colour cannot disagree.
+            if PercentText.roundsToZero(change, decimals: 1) { return nil }
+        } else if abs(change) < 0.5 {
+            return nil
+        }
         return better == "up" ? change > 0 : change < 0
     }
 

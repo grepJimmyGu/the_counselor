@@ -14,12 +14,13 @@ enum CompanyTab: String, CaseIterable, Identifiable {
 /// A segmented control in the app's own style.
 struct CompanyTabBar: View {
     @Binding var selection: CompanyTab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(CompanyTab.allCases) { tab in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
+                    withMotion(reduceMotion, .easeInOut(duration: 0.18)) { selection = tab }
                 } label: {
                     Text(tab.rawValue)
                         .font(.subheadline.weight(.semibold))
@@ -27,7 +28,8 @@ struct CompanyTabBar: View {
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .foregroundStyle(tab == selection ? Color.white : .inkSecondary)
                         .background(tab == selection ? Color.brandFill : Color.clear, in: Capsule())
-                        .contentShape(Capsule())
+                        // 44 pt to tap, the same look (F2, C3).
+                        .touchTarget(width: 44, height: 36)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("company-tab-\(tab.id)")
@@ -77,6 +79,8 @@ struct RivalChips: View {
                             .font(.subheadline.weight(.semibold).monospaced())
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .background(Color.well, in: Capsule())
+                            // 44 pt to tap, the same look (F2, C3).
+                            .touchTarget(width: 44, height: 34)
                     }
                     .buttonStyle(.plain)
                 }
@@ -108,7 +112,7 @@ struct SetupCard: View {
                 Image(systemName: read.trend == .up ? "arrow.up.right" : read.trend == .down ? "arrow.down.right" : "arrow.left.and.right")
                     .font(.title3.weight(.bold)).foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(tint, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 Text(read.headline).font(.title2.weight(.bold))
             }
             // One segment per signal: green leans up, red down, grey neither.
@@ -168,9 +172,9 @@ struct PriceContextCard: View {
 
             if let trend {
                 HStack(spacing: 8) {
-                    StatTile(label: "1 month", value: Fmt.percent(trend.perf1m, signed: true), tint: trend.perf1m?.changeColor)
-                    StatTile(label: "3 months", value: Fmt.percent(trend.perf3m, signed: true), tint: trend.perf3m?.changeColor)
-                    StatTile(label: "12 months", value: Fmt.percent(trend.perf12m, signed: true), tint: trend.perf12m?.changeColor)
+                    StatTile(label: "1 month", value: Fmt.percent(trend.perf1m, signed: true), tint: trend.perf1m?.changeColor(shownTo: 1))
+                    StatTile(label: "3 months", value: Fmt.percent(trend.perf3m, signed: true), tint: trend.perf3m?.changeColor(shownTo: 1))
+                    StatTile(label: "12 months", value: Fmt.percent(trend.perf12m, signed: true), tint: trend.perf12m?.changeColor(shownTo: 1))
                 }
             }
 

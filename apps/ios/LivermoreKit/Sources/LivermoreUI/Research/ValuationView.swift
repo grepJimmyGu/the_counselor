@@ -5,6 +5,7 @@ import SwiftUI
 /// What the company is worth under assumptions the user sets, and what a
 /// lasting drop in demand would do to that.
 struct ValuationView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let overview: CompanyOverview
     let price: Double?
 
@@ -53,7 +54,7 @@ struct ValuationView: View {
             Text("What these assumptions imply · \(overview.symbol)").eyebrowStyle()
             if let value = model.valuePerShare {
                 Text(Fmt.price(value)).heroFont().contentTransition(.numericText(value: value))
-                    .animation(.default, value: value)
+                    .animation(reduceMotion ? nil : .default, value: value)
                 if let price, price > 0 {
                     let gap = value / price - 1
                     HStack(spacing: 8) {
@@ -137,7 +138,7 @@ struct ValuationView: View {
                                 .foregroundStyle(tint(value))
                                 .background(
                                     (isCentre ? Color.brand.opacity(0.12) : Color.well),
-                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    in: RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous)
                                 )
                         }
                     }

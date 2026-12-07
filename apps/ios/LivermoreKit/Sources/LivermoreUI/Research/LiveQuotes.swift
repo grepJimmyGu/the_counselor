@@ -52,7 +52,7 @@ struct QuoteFreshnessLabel: View {
                         "Prices checked \(checked.formatted(date: .omitted, time: .standard))",
                         systemImage: "dot.radiowaves.left.and.right"
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkSecondary)
                 }
             } else if store.lastRefreshFailed {
                 Label("Couldn't load live prices", systemImage: "wifi.exclamationmark")
@@ -67,11 +67,13 @@ struct QuoteFreshnessLabel: View {
 /// A price that rolls to its new value when a refresh changes it.
 struct LivePriceText: View {
     let price: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Text(Fmt.price(price))
             .monospacedDigit()
             .contentTransition(.numericText(value: price ?? 0))
-            .animation(.default, value: price)
+            // The digits change at once when the reader asked for less motion (F2, K11).
+            .animation(reduceMotion ? nil : .default, value: price)
     }
 }
