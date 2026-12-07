@@ -34,37 +34,45 @@ struct ScreenshotImportView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Read on this phone. Only the tickers are looked up.")
-                        .font(.footnote).foregroundStyle(.inkSecondary)
-                        .accessibilityIdentifier("import-privacy")
-                }
-                switch phase {
-                case .choosing:
+                Group {
                     Section {
-                        PhotosPicker(selection: $item, matching: .screenshots) {
-                            Label("Choose a screenshot of the Stocks app", systemImage: "photo.on.rectangle")
+                        Text("Read on this phone. Only the tickers are looked up.")
+                            .font(.footnote).foregroundStyle(.inkSecondary)
+                            .accessibilityIdentifier("import-privacy")
+                    }
+                    switch phase {
+                    case .choosing:
+                        Section {
+                            PhotosPicker(selection: $item, matching: .screenshots) {
+                                Label("Choose a screenshot of the Stocks app", systemImage: "photo.on.rectangle")
+                            }
+                        } footer: {
+                            Group {
+                                Text("Take a screenshot of your watchlist in Apple's Stocks app, then choose it here. Tickers with a price beside them are read.")
+                            }
+                            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                         }
-                    } footer: {
-                        Text("Take a screenshot of your watchlist in Apple's Stocks app, then choose it here. Tickers with a price beside them are read.")
-                    }
-                case .reading, .checking:
-                    Section {
-                        HStack {
-                            ProgressView()
-                            Text(phase == .reading ? "Reading the picture…" : "Looking up \(found.count) tickers…")
-                                .foregroundStyle(.inkSecondary)
+                    case .reading, .checking:
+                        Section {
+                            HStack {
+                                ProgressView()
+                                Text(phase == .reading ? "Reading the picture…" : "Looking up \(found.count) tickers…")
+                                    .foregroundStyle(.inkSecondary)
+                            }
+                        }
+                    case .confirming:
+                        confirmList
+                    case .failed(let message):
+                        Section {
+                            Text(message).foregroundStyle(.inkSecondary)
+                            PhotosPicker(selection: $item, matching: .screenshots) { Text("Choose another screenshot") }
                         }
                     }
-                case .confirming:
-                    confirmList
-                case .failed(let message):
-                    Section {
-                        Text(message).foregroundStyle(.inkSecondary)
-                        PhotosPicker(selection: $item, matching: .screenshots) { Text("Choose another screenshot") }
-                    }
                 }
+                // Rows on the app's own surface, the sheet on its canvas (F1, K12).
+                .listRowBackground(Color.surface)
             }
+            .screenBackground()
             .navigationTitle("From a screenshot")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -129,7 +137,10 @@ struct ScreenshotImportView: View {
                 }
             }
         } header: {
-            Text("Found \(recognised.count)")
+            Group {
+                Text("Found \(recognised.count)")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
         if !unread.isEmpty {
             Section {
@@ -137,16 +148,24 @@ struct ScreenshotImportView: View {
                     Text(name).foregroundStyle(.inkSecondary)
                 }
             } header: {
-                Text("Couldn't read the ticker — not added")
+                Group {
+                    Text("Couldn't read the ticker — not added")
+                }
+                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
             } footer: {
-                Text("These rows had a price but no ticker the phone could read (a one-letter ticker is often missed). Search for them to add them.")
+                Group {
+                    Text("These rows had a price but no ticker the phone could read (a one-letter ticker is often missed). Search for them to add them.")
+                }
+                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
             }
         }
         if !unknown.isEmpty {
-            Section("Not found — not added") {
+            Section {
                 ForEach(unknown) { stock in
                     Text(stock.symbol).font(.body.monospaced()).foregroundStyle(.inkSecondary)
                 }
+            } header: {
+                Text("Not found — not added").foregroundStyle(.inkSecondary) // F1, K1
             }
         }
     }

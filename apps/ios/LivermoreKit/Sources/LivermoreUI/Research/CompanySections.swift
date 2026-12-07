@@ -26,7 +26,7 @@ struct CompanyTabBar: View {
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .foregroundStyle(tab == selection ? Color.white : .inkSecondary)
-                        .background(tab == selection ? Color.brand : Color.clear, in: Capsule())
+                        .background(tab == selection ? Color.brandFill : Color.clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

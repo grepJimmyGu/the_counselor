@@ -173,7 +173,7 @@ private struct HoldingsSummary: View {
 
         return Card {
             Text("Holdings at your broker").eyebrowStyle()
-            Text(Fmt.price(value)).font(.hero).contentTransition(.numericText(value: value))
+            Text(Fmt.price(value)).heroFont().contentTransition(.numericText(value: value))
             if hasCost {
                 HStack(spacing: 8) {
                     ChangePill(fraction: cost > 0 ? profit / cost : nil)

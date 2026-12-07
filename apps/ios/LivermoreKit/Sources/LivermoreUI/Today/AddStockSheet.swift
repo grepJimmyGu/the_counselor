@@ -31,39 +31,47 @@ struct AddStockSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let picked {
-                    chosen(picked)
-                } else {
-                    if trimmed.isEmpty {
-                        Section {
-                            Button(action: importScreenshot) {
-                                Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
+                Group {
+                    if let picked {
+                        chosen(picked)
+                    } else {
+                        if trimmed.isEmpty {
+                            Section {
+                                Button(action: importScreenshot) {
+                                    Label("Add from a screenshot of Stocks", systemImage: "text.viewfinder")
+                                }
+                                .accessibilityIdentifier("add-import")
+                            } footer: {
+                                Group {
+                                    Text("Or search for a company or ticker.")
+                                }
+                                .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
                             }
-                            .accessibilityIdentifier("add-import")
-                        } footer: {
-                            Text("Or search for a company or ticker.")
+                        } else if let failure {
+                            Text(failure).foregroundStyle(.inkSecondary)
+                        } else if results.isEmpty && !searching {
+                            ContentUnavailableView.search(text: trimmed).listRowBackground(Color.clear)
                         }
-                    } else if let failure {
-                        Text(failure).foregroundStyle(.inkSecondary)
-                    } else if results.isEmpty && !searching {
-                        ContentUnavailableView.search(text: trimmed).listRowBackground(Color.clear)
-                    }
-                    ForEach(results.filter(ResearchService.isUSListing), id: \.symbol) { match in
-                        Button { choose(match) } label: {
-                            HStack {
-                                Text(match.symbol).font(.headline.monospaced())
-                                Text(match.name).font(.subheadline).foregroundStyle(.inkSecondary).lineLimit(1)
-                                Spacer()
-                                if session.watchlist.contains(match.symbol) {
-                                    Text("Following").font(.caption).foregroundStyle(.inkSecondary)
+                        ForEach(results.filter(ResearchService.isUSListing), id: \.symbol) { match in
+                            Button { choose(match) } label: {
+                                HStack {
+                                    Text(match.symbol).font(.headline.monospaced())
+                                    Text(match.name).font(.subheadline).foregroundStyle(.inkSecondary).lineLimit(1)
+                                    Spacer()
+                                    if session.watchlist.contains(match.symbol) {
+                                        Text("Following").font(.caption).foregroundStyle(.inkSecondary)
+                                    }
                                 }
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-result-\(match.symbol)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("add-result-\(match.symbol)")
                     }
                 }
+                // Rows on the app's own surface, the sheet on its canvas (F1, K12).
+                .listRowBackground(Color.surface)
             }
+            .screenBackground()
             .navigationTitle(withPrice ? "Add a price you care about" : "Add a stock")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -97,7 +105,10 @@ struct AddStockSheet: View {
                 .focused($priceFocused)
                 .accessibilityIdentifier("add-price")
         } footer: {
-            Text("Prices you care about shows how far the price is from it. Nothing reminds you.")
+            Group {
+                Text("Prices you care about shows how far the price is from it. Nothing reminds you.")
+            }
+            .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
         Section {
             Button("Add \(match.symbol)") { add(match, level: level) }

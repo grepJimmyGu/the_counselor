@@ -64,7 +64,7 @@ struct AccountButton: View {
                 Text(initial)
                     .font(.subheadline.weight(.bold)).foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(Color.brand, in: Circle())
+                    .background(Color.brandFill, in: Circle())
             } else {
                 Image(systemName: "person.crop.circle").font(.title3)
             }

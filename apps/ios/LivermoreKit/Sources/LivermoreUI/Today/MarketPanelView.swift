@@ -139,28 +139,19 @@ struct MarketPanelView: View {
     // MARK: Ranges (R30)
 
     private var ranges: some View {
-        HStack(spacing: 4) {
-            ForEach(MarketRange.allCases, id: \.self) { r in
-                let on = offered.contains(r)
-                Button {
-                    if on {
-                        rangeNote = nil
-                        range = r
-                    } else {
-                        rangeNote = MarketPanelMath.notOfferedLine(entry)
-                    }
-                } label: {
-                    Text(r.rawValue)
-                        .font(.caption.weight(range == r ? .bold : .regular))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                        .foregroundStyle(on ? (range == r ? Color.white : Color.primary) : Color.inkSecondary.opacity(0.5))
-                        .background(range == r ? Color.brand : Color.clear, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(on ? r.rawValue : "\(r.rawValue), not available")
-                .accessibilityIdentifier("panel-range-\(r.rawValue)")
+        RangePicker(
+            options: MarketRange.allCases,
+            label: { $0.rawValue },
+            isSelected: { range == $0 },
+            isAvailable: { offered.contains($0) },
+            unavailableLabel: { "\($0.rawValue), not available" },
+            identifier: { "panel-range-\($0.rawValue)" }
+        ) { r in
+            if offered.contains(r) {
+                rangeNote = nil
+                range = r
+            } else {
+                rangeNote = MarketPanelMath.notOfferedLine(entry)
             }
         }
     }
@@ -219,7 +210,14 @@ struct MarketPanelView: View {
             .chartYScale(domain: (low - pad)...(high + pad))
             .chartXScale(domain: 0...(pts.count - 1))
             .chartXAxis(.hidden)
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+                    AxisGridLine()
+                    AxisTick()
+                    // The default axis grey was 3.44 : 1 (F1, K1).
+                    AxisValueLabel().foregroundStyle(Color.inkSecondary)
+                }
+            }
             .chartOverlay { proxy in
                 GeometryReader { geo in
                     Rectangle().fill(.clear).contentShape(Rectangle())
@@ -424,7 +422,7 @@ private struct MoversBlock: View {
                         Text(m.symbol).font(.caption.weight(.bold).monospaced())
                         Spacer(minLength: 4)
                         Text(MarketPanelMath.percent(m.changePct)).font(.caption.monospacedDigit())
-                            .foregroundStyle(m.changePct >= 0 ? Color.gain : Color.loss)
+                            .foregroundStyle(m.changePct.changeColor(shownTo: 2))
                     }
                 }
                 .buttonStyle(.plain)

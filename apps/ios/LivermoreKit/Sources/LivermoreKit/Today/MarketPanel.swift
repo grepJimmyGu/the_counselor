@@ -103,7 +103,7 @@ public enum MarketPanelMath {
     }
 
     public static func percent(_ fraction: Double) -> String {
-        String(format: "%+.2f%%", fraction * 100)
+        PercentText.signed(fraction, decimals: 2)
     }
 
     /// The read-out for a point: its date or time, its value, and the change
