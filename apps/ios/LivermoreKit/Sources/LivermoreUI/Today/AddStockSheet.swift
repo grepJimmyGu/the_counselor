@@ -78,6 +78,8 @@ struct AddStockSheet: View {
             #endif
             .searchable(text: $query, prompt: "Ticker or company")
             #if os(iOS)
+            // Cancel stays on screen while the search is active (F1, T8).
+            .modifier(KeepToolbarWhileSearching())
             .textInputAutocapitalization(.characters)
             // Tickers and names are Latin text: a pinyin or kana keyboard would
             // send its half-composed text, as on Today's own search.
@@ -87,6 +89,27 @@ struct AddStockSheet: View {
             .task(id: trimmed) { await search() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // The title wraps rather than truncating at the largest sizes
+                // ("Add a price you care ab…"; F1, T9). Same words.
+                ToolbarItem(placement: .principal) {
+                    Text(withPrice ? "Add a price you care about" : "Add a stock")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                #if os(iOS)
+                // The decimal pad has no return key: Done puts it away and
+                // nothing else; it does not add (F1, T8).
+                ToolbarItemGroup(placement: .keyboard) {
+                    if priceFocused {
+                        Spacer()
+                        Button("Done") { priceFocused = false }
+                            .accessibilityIdentifier("add-price-done")
+                    }
+                }
+                #endif
             }
         }
     }
@@ -160,3 +183,18 @@ struct AddStockSheet: View {
         searching = false
     }
 }
+
+
+#if os(iOS)
+/// Keeps the navigation bar, and its Cancel, while the search field is active
+/// (iOS 17.1 and later; earlier systems keep their default).
+private struct KeepToolbarWhileSearching: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.1, *) {
+            content.searchPresentationToolbarBehavior(.avoidHidingContent)
+        } else {
+            content
+        }
+    }
+}
+#endif

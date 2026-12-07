@@ -97,7 +97,7 @@ enum Fmt {
     /// A value that is already in percent units: -0.98 → "-0.98%".
     static func percentPoints(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return PercentText.signed(v / 100, decimals: 2)
+        return PercentText.signedPoints(v, decimals: 2)
     }
 
     /// Share counts: whole numbers without a decimal, fractions as typed.

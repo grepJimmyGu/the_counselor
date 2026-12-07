@@ -88,20 +88,26 @@ struct TodaySections: View {
             }
         } header: {
             Group {
-                HStack {
+                AdaptiveRow {
                     if showsLargest {
                         Text("Largest companies\(today.largest?.readRange.map { " · market values read \($0)" } ?? "")")
                     } else {
                         Text("Your stocks · \(MoveWording.label(marketOpen: today.marketOpen, sessionDate: today.sessionDate))")
                     }
-                    Spacer()
-                    Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
-                        .foregroundStyle(Color.brand)
-                        .accessibilityLabel("How unusual today is worked out")
-                    Button("Add") { sheet = .add(withPrice: false) }
-                        .font(.subheadline)
-                        .foregroundStyle(Color.brand)
-                        .accessibilityIdentifier("today-stocks-add")
+                    Spacer(minLength: 8)
+                    HStack(spacing: 12) {
+                        Button { sheet = .note(.unusualToday) } label: { Image(systemName: "info.circle") }
+                            .foregroundStyle(Color.brand)
+                            // 44 pt to tap, the same look and the same layout (F1, T1).
+                            .touchTarget(width: 24, height: 22)
+                            .accessibilityLabel("How unusual today is worked out")
+                        Button("Add") { sheet = .add(withPrice: false) }
+                            .font(.subheadline)
+                            .foregroundStyle(Color.brand)
+                            // 44 pt to tap, the same look and the same layout (F1, T1).
+                            .touchTarget(width: 24, height: 22)
+                            .accessibilityIdentifier("today-stocks-add")
+                    }
                 }
             }
             .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
@@ -196,12 +202,14 @@ struct TodaySections: View {
             }
         } header: {
             Group {
-                HStack {
+                AdaptiveRow {
                     Text("Prices you care about")
-                    Spacer()
+                    Spacer(minLength: 8)
                     Button("Add") { sheet = .add(withPrice: true) }
                         .font(.subheadline)
                         .foregroundStyle(Color.brand)
+                        // 44 pt to tap, the same look and the same layout (F1, T1).
+                        .touchTarget(width: 24, height: 22)
                         .accessibilityIdentifier("today-prices-add")
                 }
             }
@@ -232,11 +240,13 @@ struct TodaySections: View {
             }
         } header: {
             Group {
-                HStack {
+                AdaptiveRow {
                     Text("Where money moved")
-                    Spacer()
+                    Spacer(minLength: 8)
                     Button { sheet = .note(.moneyFlow) } label: { Image(systemName: "info.circle") }
                         .foregroundStyle(Color.brand)
+                        // 44 pt to tap, the same look and the same layout (F1, T1).
+                        .touchTarget(width: 24, height: 22)
                         .accessibilityLabel("How money moved is worked out")
                 }
             }
@@ -337,29 +347,39 @@ private struct Tile: View {
 
     private var ink: Color { style.strength >= 4 ? .white : .primary }
 
+    /// The reader's text size relative to the default, for the tile's
+    /// thresholds (F1, T6).
+    @ScaledMetric(relativeTo: .caption) private var textScale: Double = 1
+
+    @ViewBuilder private var moveText: some View {
+        if let pct = move.movePct {
+            Text(PercentText.signed(pct, decimals: 1))
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                // Never below 10 pt (caption is 12 pt at the default size).
+                .minimumScaleFactor(10 / 12)
+        }
+    }
+
     var body: some View {
-        let roomy = width > 70 && height > 54
-        // Short and wide: the move fits beside the symbol.
-        let wideOnly = !roomy && width > 110
+        let fit = TileText.fitting(width: width, height: height, scale: textScale)
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
-                if wideOnly, let pct = move.movePct {
-                    Text(PercentText.signed(pct, decimals: 1)).font(.caption.weight(.semibold).monospacedDigit())
-                        .lineLimit(1)
-                }
+                if fit == .wide { moveText }
             }
-            if roomy, let pct = move.movePct {
-                Text(PercentText.signed(pct, decimals: 1)).font(.caption.weight(.semibold).monospacedDigit())
-            }
-            if roomy, height > 72 {
-                if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
-                    Text("normal day from \(through.formatted(.dateTime.month(.abbreviated).day()))").font(.caption2)
-                } else if let text = TileStyle.ratioText(move.ratio) {
-                    Text(text).font(.caption2)
-                } else {
-                    Text("—").font(.caption2)
+            if fit == .full || fit == .symbolAndMove { moveText }
+            if fit == .full {
+                Group {
+                    if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
+                        Text("normal day from \(through.formatted(.dateTime.month(.abbreviated).day()))")
+                    } else if let text = TileStyle.ratioText(move.ratio) {
+                        Text(text)
+                    } else {
+                        Text("—")
+                    }
                 }
+                .font(.caption2)
             }
             Spacer(minLength: 0)
         }
@@ -400,7 +420,9 @@ private struct FollowedRow: View {
     let line: [Double]?
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Side by side; one under another at accessibility sizes, where the
+        // name read "Alph…" and the change wrapped (F1, T5).
+        AdaptiveRow(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(symbol).font(.headline.monospaced())
                 if let name { Text(name).font(.caption).foregroundStyle(.inkSecondary).lineLimit(1) }
@@ -437,10 +459,12 @@ private struct LevelRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            // At accessibility sizes the ticker, the level and the price each
+            // take a line; side by side they broke into one-letter columns.
+            AdaptiveRow {
                 Text(symbol).font(.headline.monospaced())
                 Text("\(name) \(Fmt.price(level))").font(.subheadline)
-                Spacer()
+                Spacer(minLength: 8)
                 if let price = move?.price {
                     Text(Fmt.price(price)).font(.subheadline.weight(.semibold).monospacedDigit())
                         .lineLimit(1).fixedSize()
@@ -483,23 +507,33 @@ private struct LevelRow: View {
 
 struct SectorRow: View {
     let sector: TodaySector
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
+        // At accessibility sizes the name sits above the weeks and the value,
+        // so neither is cut nor wrapped a character a line (F1, T4).
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            // One line always: a name is one or two words, and a word must not
+            // break ("Communicati / on"); at the largest sizes it shrinks.
             Text(sector.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                .minimumScaleFactor(stacked ? 0.5 : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 3) {
-                ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(SectorRow.color(week.cmf))
-                        .frame(width: 18, height: 18)
+            HStack(spacing: 10) {
+                HStack(spacing: 3) {
+                    ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                        WeekSquare(cmf: week.cmf).frame(width: 18, height: 18)
+                    }
                 }
+                .accessibilityHidden(true)
+                Text(sector.return5d.map { PercentText.signed($0, decimals: 1) } ?? "—")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle((sector.return5d ?? 0).changeColor(shownTo: 1))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: 54, alignment: .trailing)
             }
-            .accessibilityHidden(true)
-            Text(sector.return5d.map { PercentText.signed($0, decimals: 1) } ?? "—")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle((sector.return5d ?? 0).changeColor(shownTo: 1))
-                .frame(width: 54, alignment: .trailing)
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
@@ -531,6 +565,10 @@ struct SectorRow: View {
 
 /// A sector's stocks, most unusual first, with how many of how many.
 struct SectorSheet: View {
+    static func weekLabel(_ week: TodayWeek) -> String {
+        MoveWording.day(week.weekStart).map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? ""
+    }
+
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     let sector: TodaySector
@@ -544,12 +582,25 @@ struct SectorSheet: View {
                 Group {
                     Section {
                         Text(SectorRow.reading(sector)).font(.subheadline)
-                        HStack(spacing: 6) {
-                            ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
-                                VStack(spacing: 3) {
-                                    RoundedRectangle(cornerRadius: 3).fill(SectorRow.color(week.cmf)).frame(height: 18)
-                                    Text(MoveWording.day(week.weekStart).map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "")
-                                        .font(.caption2).foregroundStyle(.inkSecondary)
+                        // Five columns; when a week's date can't fit its column
+                        // on one line (the largest sizes), one week a row
+                        // instead of "No / v 2" (F1, T4).
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                                    VStack(spacing: 3) {
+                                        WeekSquare(cmf: week.cmf).frame(height: 18)
+                                        Text(Self.weekLabel(week)).font(.caption2).foregroundStyle(.inkSecondary)
+                                            .lineLimit(1).fixedSize()
+                                    }
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(Array(sector.weeks.suffix(5).enumerated()), id: \.offset) { _, week in
+                                    HStack(spacing: 8) {
+                                        WeekSquare(cmf: week.cmf).frame(width: 28, height: 28)
+                                        Text(Self.weekLabel(week)).font(.caption2).foregroundStyle(.inkSecondary)
+                                    }
                                 }
                             }
                         }
@@ -630,5 +681,24 @@ private struct StockMoveRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+/// One week of money flow: the colour from money out (red) to money in
+/// (green), and a mark that says the same thing without colour (R44; F1, T7).
+struct WeekSquare: View {
+    let cmf: Double?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .fill(SectorRow.color(cmf))
+            .overlay {
+                if let cmf {
+                    Image(systemName: cmf >= 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(abs(cmf) >= 0.15 ? Color.white : Color.primary.opacity(0.75))
+                }
+            }
     }
 }
