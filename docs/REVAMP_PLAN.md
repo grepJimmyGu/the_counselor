@@ -709,7 +709,11 @@ bylines; a change as coloured ▲/▼ text without the tinted capsule; every car
 on the app's own surface in dark mode; the panel chart with the company
 chart's area fill. No layout change, no new colour, no wording change.
 
-**Order from here:** F1b (Today's screens), then F4, then F2 and F3, so the
+**Slice F is merged (2026-12-06):** F0 #428, F1a #429, F1b #430, F4 #431,
+F1c #432, F2 #433, F3 #434. Not done: a live VoiceOver pass. The record is
+`agent-system/REVAMP_BUILD_WATCH.md`, "Slice F, delivery".
+
+**Order as it was built:** F1b (Today's screens), then F4, then F2 and F3, so the
 last two rows are built on the final look. F1 was split into F1a (design
 level, merged as #429) and F1b. F4 also finishes the dark-mode card colour on
 Account and Brokerage, which F3 would otherwise have done.

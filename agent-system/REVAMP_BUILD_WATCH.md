@@ -831,6 +831,83 @@ explicit None check per score and a regression test that stores a zero and
 reads it back. It is backend code, outside Slice F and outside the planning
 session's merge authority.
 
+### F3, PR #434 merged at 4476308 (2026-12-06, main `018b9d4`)
+
+Plans, Ask, Account and sign-in: the Plans row and the Account rows put the
+icon above the text at accessibility sizes; the Account name and email wrap;
+44-point tap areas on Ask's send button and source links and on the password
+eye; the sign-in subtitle is no longer clipped and the logo keeps to its tile;
+each sign-in field has a visible label above it with the placeholder's own
+words ("Email", "Password", "Name (optional)", "Type the password again"),
+and the placeholder inside a labelled box is gone; Ask's privacy note follows
+the conversation at accessibility sizes; Ask's sector picture uses the shared
+percent rule and the weekly marks. A third commit makes the − and + step
+buttons on Consider a trade the same height at every text size.
+
+Checked by the planning session: the diff, all three commits; 426 tests on
+its own checkout at the final head; the sign-in and create-account strips;
+the sign-in sheet on its simulator, with nothing typed. A launch flag that
+shows the Change password row in the sample account is compiled only in
+debug builds. Launch to first content: 1.99 to 2.05 s against 1.99 to 2.15 s.
+
+## Slice F, delivery (2026-12-06)
+
+**Merged, seven PRs:** #428 (audit), #429 (design-level fixes), #430 (Today's
+screens), #431 (the Ledger look), #432 (a stale sector row shows its date),
+#433 (company page and Consider a trade), #434 (Plans, Ask, Account,
+sign-in). `main` is at `018b9d4`. The app tests went from 409 to 426.
+
+**What changed for a user:**
+
+- Text that was hard to read now passes 4.5 to 1: grey text and chart axes,
+  the amber "Sample data" line, white on blue in dark mode, the disabled
+  button.
+- Everything tappable has a 44-point tap area.
+- At the largest text sizes nothing truncates a number or breaks a word a
+  character a line on the screens audited; rows stack instead.
+- One look: small-capital section headers, changes as coloured ▲/▼ text, one
+  card colour in dark mode, one range control, one chart style.
+- Reduce Motion is respected.
+- Three truth fixes: a change that rounds to zero shows "0.0%" in grey, not
+  "−0.0%" in red; a small Today tile keeps its move and the tiles no longer
+  re-arrange when the title collapses; a sector row whose figures are behind
+  the footer's date shows its own date (R45).
+- Sign-in fields have visible labels.
+
+**What did not change:** no section moved, no navigation changed, no number's
+value changed, no backend code changed, no new request was added. Launch to
+first content stayed at about 2.0 s and tap to chart at about 0.2 s in every
+PR's measurement.
+
+**Wording changes, all of them:** a signed zero ("−0.0%", "+0.0%", "−0.0
+pts") prints unsigned; the screen reader says "unchanged, 0.00 percent" for a
+zero change; "to Dec 2" on a stale sector row; the four sign-in field labels,
+which repeat the placeholders' words.
+
+**Not done:**
+
+- A live VoiceOver pass on Today and the trend panel. The builder's request
+  for desktop access went unanswered three times; the labels were checked
+  from code only.
+- Left by the builder, with reasons, in F3: Ask's "Also named" links keep a
+  small tap area (a larger one would overlap its neighbours); at the largest
+  text size the Ask field's placeholder truncates and a long email breaks
+  inside the address.
+- Not built, Jimmy did not take it up: a "1M" label by the line in Prices you
+  care about.
+- Nobody has seen any of this signed in on a real phone.
+
+**Found on the way, older than this slice:**
+
+- A percent helper that divided by 100 and multiplied back (fixed in #430).
+- A sector figure for an older week than the footer said (fixed in #432).
+- A sentiment score of 0 read back from the cache as 30 or 50 (backend; not
+  fixed; waiting on Jimmy).
+- Change figures print a fraction times 100 where the provider sent percent
+  units; about one quote in 11,000 can differ in the last digit.
+
+The planning session's authority to merge Slice F PRs ended with #434.
+
 ## Stops
 
 None.

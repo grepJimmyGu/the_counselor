@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-06
 
-**`main` is at #433 (`912fb41`). The iOS revamp is built, Slice E included.**
+**`main` is at #434 (`018b9d4`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -80,22 +80,16 @@ Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
   `/api/today/markets/sp500/movers` in production.
 - **Not yet seen:** the daily refresh's first real run (Monday 2026-12-07,
   5:40pm New York); the panel during a live session; anything signed in.
-- **Slice F, a polish pass on the iOS app, asked by Jimmy on 2026-12-06** and
-  handed to the "IOS: Livermore" session: rows F0 to F4 in
-  [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6. The repo's
-  `ui-ux-pro-max` skill is the checklist. Structure, functions and numbers are
-  frozen (R39 to R44). F0 is an audit; measurable defects (contrast, touch
-  targets, large text, VoiceOver, dark mode, layout jumps) are fixed without
-  asking; one proposed look is shown on three screens for Jimmy before it
-  spreads. The planning session reviews and merges the Slice F PRs (Jimmy,
-  2026-12-06: "You merge them"; Slice F only, not #399).
-  **State:** merged: the audit (F0, #428), the design-level fixes (F1a,
-  #429), Today's own screens (F1b, #430), the look Jimmy chose, "Ledger"
-  (F4, #431), the date on a stale sector row (F1c, #432, R45), and the
-  company page and Consider a trade (F2, #433). **Being built:** F3, the
-  last row (Plans, Ask, Account, sign-in), plan approved. Open: a live
-  VoiceOver pass on Today and the panel, which waits for Jimmy to answer the
-  builder's desktop-access prompt.
+- **Slice F, the polish pass on the iOS app, is built and merged
+  (2026-12-06):** #428 to #434, `main` at `018b9d4`. Readable contrast,
+  44-point tap areas, large text sizes, Reduce Motion, the look Jimmy chose
+  ("Ledger"), and three truth fixes (a rounded zero, the Today tiles, a stale
+  sector row's date, R45). Structure, numbers and requests unchanged. The
+  record is `REVAMP_BUILD_WATCH.md`, "Slice F, delivery"; the audit is
+  `docs/ios-polish/F0_AUDIT.md`. The planning session merged these at Jimmy's
+  word ("You merge them"); that authority ended with #434. **Not done:** a
+  live VoiceOver pass on Today and the panel (the builder's desktop-access
+  prompt was never answered).
 - **Backend defect waiting on Jimmy (found 2026-12-06):** a sentiment score
   stored as 0 is read back from the cache as its default (30 for Risk, 50 for
   the others), so the first viewer and later viewers of one analysis see
