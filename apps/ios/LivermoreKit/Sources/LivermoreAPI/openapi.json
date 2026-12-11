@@ -916,6 +916,32 @@
     "title": "BacktestRunRequest",
     "type": "object"
    },
+   "BalancePointView": {
+    "description": "The broker's estimate of one account's value on one date.\n\nFields from the SDK's AccountValueHistoryResponse / AccountValueHistoryItem\n(13.0.3); `currency` is the response's, repeated on each row.",
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "currency": {
+      "title": "Currency",
+      "type": "string"
+     },
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "total_value": {
+      "title": "Total Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "account_id"
+    ],
+    "title": "BalancePointView",
+    "type": "object"
+   },
    "BehaviorAggregate": {
     "description": "% of book (weight-adjusted) in each behavior bucket.\n\nRolled up from per-holding fingerprints computed by\n`compute_asset_behavior_fingerprint`. Sums to ~1.0.",
     "properties": {
@@ -7739,6 +7765,32 @@
      "channels"
     ],
     "title": "ReminderStatus",
+    "type": "object"
+   },
+   "ReturnRateView": {
+    "description": "One of the broker's own return figures for one account and timeframe.\n\nFields from the SnapTrade SDK's RateOfReturnObject (13.0.3). The figure is\nthe BROKER's: Livermore does not see deposits and withdrawals and computes\nno return of its own.",
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "created_date": {
+      "title": "Created Date",
+      "type": "string"
+     },
+     "return_percent": {
+      "title": "Return Percent",
+      "type": "number"
+     },
+     "timeframe": {
+      "title": "Timeframe",
+      "type": "string"
+     }
+    },
+    "required": [
+     "account_id"
+    ],
+    "title": "ReturnRateView",
     "type": "object"
    },
    "RevenueSegmentSection": {
@@ -21113,8 +21165,7 @@
        "application/json": {
         "schema": {
          "items": {
-          "additionalProperties": true,
-          "type": "object"
+          "$ref": "#/components/schemas/BalancePointView"
          },
          "title": "Response Snaptrade Balance History Api Snaptrade Balance History Get",
          "type": "array"
@@ -21410,8 +21461,7 @@
        "application/json": {
         "schema": {
          "items": {
-          "additionalProperties": true,
-          "type": "object"
+          "$ref": "#/components/schemas/ReturnRateView"
          },
          "title": "Response Snaptrade Performance Api Snaptrade Performance Get",
          "type": "array"

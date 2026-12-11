@@ -8,6 +8,26 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice G3a: the broker's own figures, read as the SDK sends them
+
+Building G3, the two routes were checked against the SnapTrade SDK's own
+types (snaptrade-python-sdk 13.0.3) instead of field names guessed in the
+code (apps/api/CLAUDE.md trap 14). Both were wrong.
+
+- **`/api/snaptrade/balance-history` returned [] for every account.** The SDK
+  answers `{history: [{date, total_value}], currency}`; the service read
+  `data`. The test passed only because its mock invented `data` and `value`.
+  It now reads `history`, parses the string `total_value` (unreadable is
+  None, never 0) and carries the currency on each row.
+- **`/api/snaptrade/performance`** read the right container, but the figure
+  is `return_percent` in percent units (5.97 means 5.97%), with `timeframe`
+  and `created_date`. The website's tile looks for other names and prints
+  "—"; left for a separate decision.
+- Both routes now declare their fields (`ReturnRateView`,
+  `BalancePointView`, `account_id` on every row) instead of `List[dict]`;
+  `openapi.json` refreshed with the script. The two tests that pinned the
+  invented shapes were changed openly; a regression test and a test on
+  bodies built by the SDK's own model classes were added.
 ## 2026-12-11 — Slice G2: worth changing and timing on "Your trading"
 
 - **Worth changing**, from the same `/behavior` answer as the record (so the
