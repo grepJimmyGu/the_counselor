@@ -935,6 +935,32 @@ summary was cached and unexpired (0 rows, read-only query), and opening one
 would have called the language model. The regression test is the proof. The
 planning session's authority covered this PR only.
 
+## Slice G (Your trading: behaviour and performance on the phone)
+
+Asked by Jimmy on 2026-12-11; plan agreed the same day: "yes start building
+all G1/G2/G3, no need to ask, IOS: Livermore build, you approve and merge."
+The planning session merges Slice G's PRs only.
+
+**What the planning session read before writing the plan** (main `138725a`):
+`services/trading_behavior.py`, `routes/snaptrade.py` (`/behavior`,
+`/performance`, `/balance-history`), `routes/mirror.py` (`/timing`), the
+website's `trading-behavior-panel.tsx`, `mirror-when-section.tsx` and
+`/account/brokerage`, and the app's Brokerage and Account screens. Findings
+that shaped the plan:
+
+- Neither analysis route calls a language model.
+- The app's `openapi.json` already holds all four routes; the app calls none
+  of them.
+- `/behavior` takes a date range and asks the broker on every call;
+  `/timing` takes no dates, covers the whole record and is saved for an hour.
+  The two blocks therefore describe different periods, which R50 makes the
+  screen say.
+- `/performance` and `/balance-history` return rows with no declared fields;
+  the website tries several names for each. G3 declares them first.
+
+**G1 handed to the builder 2026-12-11.** Rows, requirements R46 to R57,
+defaults and what is left out are in `docs/REVAMP_PLAN.md`, Slice G.
+
 ## Stops
 
 None.

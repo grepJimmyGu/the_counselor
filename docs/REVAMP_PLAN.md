@@ -747,6 +747,105 @@ polish PRs: "You merge them"). That covers Slice F's PRs (F0 to F4) and
 nothing else: not PR #399, not other work. F4 still does not start until
 Jimmy has looked at the three before/after screens.
 
+### Slice G — Your trading: behaviour and performance on the phone (asked 2026-12-11)
+
+Jimmy, 2026-12-11: "I would like to integrate a functionality that analyze
+trading behaviors and summarize performance, you can reference what I have
+done on website, then propose a plan for mobile." On the plan: "yes start
+building all G1/G2/G3, no need to ask, IOS: Livermore build, you approve and
+merge."
+
+**What the website already does, and where.** All of it is arithmetic on the
+user's own broker record; no route here calls a language model.
+
+| Website | Route | What it gives |
+|---|---|---|
+| "How you actually trade" (`trading-behavior-panel.tsx`, shown in the portfolio upload step, last 12 months) | `GET /api/snaptrade/behavior?start_date=&end_date=` | Realised profit and loss, closed trades, wins and losses, average win and loss and their ratio, median and average hold, hold for winners and for losers, by-stock lists, what was left out, and the "worth changing" ceiling (exits, fees, fill prices) |
+| "Did I buy and sell at the right time?" (`mirror-when-section.tsx`) | `GET /api/mirror/timing` (no dates; saved one hour per user; 30 reads an hour) | The costliest habits with the trades behind each, how far trades went against the user, share of positions measured; also setups, markout profiles and the exit-plan card |
+| Your account (`/account/brokerage`) | `GET /api/snaptrade/performance`, `GET /api/snaptrade/balance-history` | The broker's own return figures and account value over time. Both return rows with no declared fields; the page tries several field names |
+
+**What the phone has.** Account → Brokerage: holdings and account value.
+Nothing on behaviour or performance. `openapi.json` in the app already holds
+all four routes, so G1 and G2 need no backend change.
+
+**The screen.** "Your trading", pushed on the Plans tab's stack from one row at
+the top of Plans. One column, in this order: the record (G1), the broker's own
+figures (G3), worth changing and timing (G2), what was left out (G1).
+
+**Requirements.**
+
+- **R46.** Every figure on the screen is one the backend returned. The app
+  computes no profit, rate, average or return of its own; it formats.
+- **R47.** Win rate never shows without the average win and average loss in
+  the same block. The sentence comparing them shows whenever the ratio exists.
+- **R48.** "Winners held / losers held" shows only when `holds_losers_longer`
+  is not null. The words describe what happened; no advice, no score, no
+  prediction anywhere on the screen.
+- **R49.** What was left out is always on screen, never collapsed: stocks
+  excluded and why, "N of M stocks", sales with no cost basis and their
+  symbols, lots still open, splits accounted for, fees paid.
+- **R50.** Every block names its dates. The record carries the range asked for
+  and the first and last trade dates returned. The exit figure carries its
+  "priced at" date. The timing block carries its own dates from `coverage`,
+  and says that it covers the whole record the broker gave, not the range
+  picked above it.
+- **R51.** Every counterfactual figure says it is one, in the sentence beside
+  it and not in a footnote: the ceiling ("a ceiling, not an expectation"), the
+  exit figure (both sides when both exist: sold early, sold well), each
+  habit's dollars. A ceiling of zero or less shows no headline figure.
+- **R52.** Every timing figure carries its count, and the block says "measured
+  on N of M closed positions across K stocks".
+- **R53.** Return figures are the broker's, labelled as the broker's, with the
+  sentence saying Livermore does not see deposits and withdrawals. The app
+  shows no return of its own.
+- **R54.** Opening Plans sends no new request. The row reads nothing until the
+  screen has been opened; after that it shows the realised figure and its
+  dates from memory for this visit. Memory is cleared at sign-out. Each block
+  loads alone, in the page's shape, and fails alone with its own line and a
+  retry.
+- **R55.** Every state has its own plain line: signed out; no broker linked
+  (opens the link screen); no trades in the range; bought but nothing closed
+  in the range; the broker could not be read (502/503); too many reads (429).
+- **R56.** Up and down keep the app's one colour pair and always carry a sign
+  (R44). Money and percentages go through `Fmt` and `PercentText`.
+- **R57.** The sample account (`-demo`) answers all four routes from fixtures
+  shaped like the real answers, with launch arguments for the states in R55.
+  Nothing on this screen places an order, saves a rule or writes anything.
+
+| Row | Side | What | Done when |
+|---|---|---|---|
+| G1 | iOS | The row on Plans; the screen; the range picker (1M, 6M, 1Y; 1Y first); the record block (realised, closed trades, win rate with wins and losses, median hold; the win-against-loss sentence; winners and losers held; traded most; made and lost the most); what was left out | R46 to R50 and R54 to R57 pass for these blocks; tests decode the fixtures through the generated client and pin R47, R48 and R55; strips light, dark and largest text |
+| G2 | iOS | Worth changing (the ceiling and its parts; exits both sides with the priced-at date; fills with "N of M fills") and timing (the two costliest habits with up to five trades each and column headers that name the number; how far trades went against the user, with counts and the same-day note; the measured share) | R50 to R52 pass; tests pin: no headline at a ceiling of zero, the net shown as two numbers only when both sides exist, a habit with no trades draws no table; strips as G1 |
+| G3 | API then iOS | Declared fields for `/performance` and `/balance-history`, taken from the SnapTrade SDK's own types and an existing in-repo read, not guessed; `openapi.json` refreshed with the script; then the broker's return figures per account and account value over time on the screen | R53 passes; backend test on the declared shape; the website's page still renders (its `pick()` keeps working); strips as G1 |
+
+G1 first; G2 and G3 in either order after it. One PR per row, each based on
+`main`; G3 may be two PRs (API, then iOS).
+
+**Left out of this pass, on purpose:** the exit-plan card (it creates a rule
+and a strategy, and strategies are unlinked on the phone); the setup table and
+its "Save a rule"; the markout profiles and box plots; a written summary from
+a language model (the website has none); any change to what the two analysis
+routes compute.
+
+**Not known, to be measured by the builder and reported:** how long
+`/api/snaptrade/behavior` takes. It asks the broker on every call, in pages,
+and saves nothing. If a first open is slow on the builder's measure, a saved
+answer for an hour (as `/api/mirror/timing` has) is proposed as its own
+backend PR; it is not built without being reported first.
+
+**Not checked by anyone:** the phone signed in to a real linked account. The
+website's figures were checked against Jimmy's account in September 2026.
+
+**Defaults used in place of questions:** the entry is a row on Plans, not a
+third tab; the row shows figures only after the screen has been read once
+(R54), so Plans never waits on a broker; 1Y is the first range, to match the
+website's 12 months; no tier gate, as on the website today.
+
+**Who merges:** the planning session reviews each PR (diff, tests, its own
+simulator) and merges it (Jimmy, 2026-12-11: "IOS: Livermore build, you
+approve and merge"). That covers Slice G's PRs and nothing else: not PR #399,
+not other work.
+
 ---
 
 ## 7. What the backend has today
