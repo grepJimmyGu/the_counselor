@@ -1005,6 +1005,42 @@ cancelled the two iOS jobs because no macOS runner took them in 15 minutes
 ("capacity constraints"); no step had run. Merged by the planning session
 under Jimmy's Slice G appointment. G2 and G3 handed to the builder.
 
+### G2, PR #437: review (2026-12-11)
+
+Commit `0f33b2d`; 453 tests pass on the planning session's checkout. Each
+habit's title and "what the dollars are" sentence was checked against
+`timing/classify.py` (`timing_outcome`) and `timing/report.py`
+(`_leak_dollars`). Sent back, all words: titles that interpret instead of
+saying what the definition tests ("recover" for a rise of 3% or more; "sell
+for much less" for keeping under half the best gain; early entry without its
+second half); the exit habits price only each position's last sale and the
+entry habits only its first buy; "today" in the exit figure, which is priced
+at the newest stored close; and one sentence saying the timing figures and
+the ceiling are not to be added. The website carries the same titles and
+"today"; nobody was asked to change it.
+
+### G3: both broker routes are wrong today (found by the builder, 2026-12-11)
+
+Checked by the planning session against snaptrade-python-sdk 13.0.3 on this
+machine:
+
+- `GET /api/snaptrade/balance-history` **returns nothing for every account.**
+  `get_balance_history` reads `body["data"]`; the SDK's answer is
+  `{history: [{date, total_value}], currency}`. The existing test passes
+  because its mock invents a `data` key. The website hides the section when
+  the list is empty, so nobody saw it.
+- `GET /api/snaptrade/performance` reads the right key, and the website never
+  finds the figure: the SDK's field is `return_percent` (percent units), and
+  the page looks for `rate_of_return`, `return_rate`, `rate`, `value`. Every
+  tile prints "—".
+
+Ruled: G3a (backend) reads `history`, declares both responses, changes the
+two tests openly and adds a regression test, logs row counts so production
+can be read after a first real use. The website is not touched; once G3a
+deploys its "Account value" section starts to render and its Performance
+tile still prints "—". Verified against the SDK's types only; no real linked
+account was available.
+
 ## Stops
 
 None.
