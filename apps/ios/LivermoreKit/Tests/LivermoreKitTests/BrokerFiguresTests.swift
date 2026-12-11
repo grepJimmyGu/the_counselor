@@ -14,6 +14,7 @@ private let valuesOp = "snaptrade_balance_history_api_snaptrade_balance_history_
 private let accountsOp = "snaptrade_accounts_api_snaptrade_accounts_get"
 private let en = Locale(identifier: "en_US")
 private let names = ["acct-1": "Sample Brokerage ···4821"]
+private let pacific = TimeZone(identifier: "America/Los_Angeles")!
 
 @MainActor
 private func service(_ stubs: [String: MockTransport.Reply]) -> (BrokerageService, MockTransport) {
@@ -48,7 +49,7 @@ struct BrokerFiguresTests {
 
     @Test("returns are grouped by account, shortest period first, signed, with one as-of date")
     func returnsGrouped() async throws {
-        let groups = BrokerFiguresText.returns(try await rates(DemoBrokerFigures.returns), names: names, locale: en)
+        let groups = BrokerFiguresText.returns(try await rates(DemoBrokerFigures.returns), names: names, locale: en, timeZone: pacific)
         #expect(groups.count == 1)
         let group = try #require(groups.first)
         #expect(group.account == "Sample Brokerage ···4821")
@@ -61,7 +62,7 @@ struct BrokerFiguresTests {
     @Test("an account the names don't cover is numbered; mixed days go per row; unknown periods follow as sent")
     func returnsMixed() async throws {
         let all = try await rates(DemoBrokerFigures.joined(DemoBrokerFigures.returns, DemoBrokerFigures.secondReturns))
-        let groups = BrokerFiguresText.returns(all, names: names, locale: en)
+        let groups = BrokerFiguresText.returns(all, names: names, locale: en, timeZone: pacific)
         #expect(groups.map(\.account) == ["Sample Brokerage ···4821", "Account 2"])
         let second = groups[1]
         #expect(second.asOf == nil)
@@ -79,6 +80,18 @@ struct BrokerFiguresTests {
         #expect(group.account == "Account 1")
         #expect(group.asOf == "Your broker gave no date for these figures.")
         #expect(group.rows.first?.asOf == nil)
+    }
+
+    @Test("a figure computed late in the evening prints the phone's day, not the next UTC day")
+    func asOfInPhoneTimeZone() async throws {
+        // 6:30 pm in California on Dec 10 is 02:30 UTC on Dec 11.
+        let late = try await rates(#"[{"account_id":"acct-1","timeframe":"1Y","return_percent":3.0,"created_date":"2026-12-11T02:30:00Z"}]"#)
+        #expect(BrokerFiguresText.returns(late, names: names, locale: en, timeZone: pacific).first?.asOf == "As of Dec 10, 2026.")
+        #expect(BrokerFiguresText.returns(late, names: names, locale: en, timeZone: TimeZone(identifier: "UTC")!).first?.asOf == "As of Dec 11, 2026.")
+        // Fractional seconds and an offset, as Python can send them.
+        #expect(BrokerFiguresText.computedDay("2026-12-10T18:30:00.123456-08:00", locale: en, timeZone: pacific) == "Dec 10, 2026")
+        // A date with no time is that day, wherever the phone is.
+        #expect(BrokerFiguresText.computedDay("2026-12-10", locale: en, timeZone: TimeZone(identifier: "Asia/Tokyo")!) == "Dec 10, 2026")
     }
 
     // MARK: Account value

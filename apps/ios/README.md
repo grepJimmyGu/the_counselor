@@ -412,7 +412,10 @@ the top of Plans; the screen is pushed on Plans' stack.
   you sold, fees in this range, the prices you filled at. They add to the
   headline. The fill part counts buys only, and an exit gap too small to
   count is left out; each says so when its card below shows a different
-  figure. `WorthChangingText.parts`.
+  figure, and a part held at zero because it went the user's way says that.
+  Fees are money already paid, not a decision: with fees the only part above
+  zero there is no headline, one line naming them; with other parts the
+  sentence says "fees are what you paid". `WorthChangingText.parts`.
 - **The broker's own figures (G3b)**, between the record and worth
   changing: `GET /api/snaptrade/performance` and
   `GET /api/snaptrade/balance-history`, each read once per visit when the
@@ -420,7 +423,7 @@ the top of Plans; the screen is pushed on Plans' stack.
   One sentence above both says they are the broker's and that Livermore does
   not see deposits and withdrawals (R53). Returns: one block per account,
   1D, 1W, 1M, YTD, 1Y, ALL and then any other timeframe as sent, printed with
-  `PercentText.signedPoints`, "As of" once per account or per row when the
+  `PercentText.signedPoints`, "As of" (the day in the phone's time zone) once per account or per row when the
   rows were computed on different days; a missing figure prints "Not given".
   Account value: one line per account, never summed, the last value and its
   date, the dates covered; days with no value are left out of the line and
@@ -440,7 +443,7 @@ the top of Plans; the screen is pushed on Plans' stack.
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (10) and `BrokerFiguresTests` (12) with the generated client; the
+- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12) and `BrokerFiguresTests` (13) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
   (`docs/ios-polish/g1/`, `g2/`, `g3/`). Not checked against a real linked account.
 

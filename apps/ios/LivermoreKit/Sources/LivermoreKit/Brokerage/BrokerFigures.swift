@@ -148,7 +148,7 @@ public enum BrokerFiguresText {
     }
 
     public static func returns(
-        _ rates: [BrokerReturnRate], names: [String: String], locale: Locale = .current
+        _ rates: [BrokerReturnRate], names: [String: String], locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReturnGroup] {
         let accounts = accountOrder(rates.map(\.accountId))
         return accounts.enumerated().map { position, id in
@@ -156,7 +156,7 @@ public enum BrokerFiguresText {
             let known = order.flatMap { period in mine.filter { $0.timeframe?.uppercased() == period } }
             let rest = mine.filter { !order.contains($0.timeframe?.uppercased() ?? "") }
             let sorted = known + rest
-            let days = Set(sorted.map { TradingRecordText.day($0.createdDate, locale: locale) })
+            let days = Set(sorted.map { computedDay($0.createdDate, locale: locale, timeZone: timeZone) })
             let shared: String? = days.count == 1 ? days.first ?? nil : nil
             let undated = days == [nil]
             return ReturnGroup(
@@ -168,11 +168,25 @@ public enum BrokerFiguresText {
                         period: period,
                         value: rate.returnPercent.map { PercentText.signedPoints($0, decimals: 2) } ?? "Not given",
                         points: rate.returnPercent,
-                        asOf: shared == nil && !undated ? TradingRecordText.day(rate.createdDate, locale: locale).map { "as of \($0)" } : nil
+                        asOf: shared == nil && !undated ? computedDay(rate.createdDate, locale: locale, timeZone: timeZone).map { "as of \($0)" } : nil
                     )
                 }
             )
         }
+    }
+
+    /// The day a figure was computed, in the phone's time zone. The broker
+    /// sends a timestamp ("2026-12-11T02:00:00Z"), whose first ten characters
+    /// are a UTC day: read that way, a figure fetched at 6 pm in California
+    /// would print tomorrow. A date with no time is read as that day.
+    static func computedDay(_ text: String?, locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
+        guard let text else { return nil }
+        guard text.contains("T"), let instant = SizingAccount.date(from: text) else {
+            return TradingRecordText.day(text, locale: locale)
+        }
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day().year().locale(locale)
+        style.timeZone = timeZone
+        return instant.formatted(style)
     }
 
     // MARK: Account value

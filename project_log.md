@@ -29,6 +29,13 @@ Natural-language investment strategy research tool. Users describe trading strat
   parts the backend never sends); both now hold what `recoverable()` would
   return ($2,382.85; fees alone, $6.00), and the G2 test that pinned the old
   figure was changed openly.
+- **Fees are not called a decision** (review): fees are money already paid,
+  so with fees as the only part above zero there is no "up to" headline,
+  only a line naming the fees; with other parts the sentence says "fees are
+  what you paid; each other part assumes a different decision…". A part the
+  backend held at zero because it went the user's way says so. The broker's
+  "as of" day is read from the full timestamp in the phone's time zone, so a
+  figure fetched in the evening no longer prints tomorrow.
 - Strips in `docs/ios-polish/g3/`. Not checked against a real linked account.
 
 ## 2026-12-11 — Slice G3a: the broker's own figures, read as the SDK sends them

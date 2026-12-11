@@ -86,13 +86,14 @@ struct TradingTimingTests {
         let year = try await record(DemoTrading.year)
         let ceiling = try #require(WorthChangingText.ceiling(year))
         #expect(ceiling.headline == "up to $2,382.85")
-        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once.")
+        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once.")
         #expect(WorthChangingText.noCeilingLine(year) == nil)
 
-        // Fees alone: money that left the account, so still a headline.
+        // Fees alone are money already paid, not a decision: no headline.
         let recent = try await record(DemoTrading.recent)
-        #expect(WorthChangingText.ceiling(recent)?.headline == "up to $6.00")
-        #expect(WorthChangingText.ceiling(recent)?.sentence.hasPrefix("In this range, across 1 part: fees.") == true)
+        #expect(WorthChangingText.ceiling(recent) == nil)
+        #expect(WorthChangingText.parts(recent) == nil)
+        #expect(WorthChangingText.noCeilingLine(recent) == "No headline figure: in this range the only part above zero is fees, $6.00, which you paid.")
 
         let zero = try await record(DemoTrading.recent.replacingOccurrences(
             of: #""recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#,
@@ -100,6 +101,40 @@ struct TradingTimingTests {
         #expect(WorthChangingText.ceiling(zero) == nil)
         #expect(WorthChangingText.parts(zero) == nil)
         #expect(WorthChangingText.noCeilingLine(zero) == "No headline figure: in this range the parts below come to zero or less.")
+    }
+
+    @Test("fees are never called a decision: fees only, fees and one part, fees and two", arguments: [
+        (#"{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#, nil as String?),
+        (#"{"dollars":46.0,"exit_gap":40.0,"fees":6.0,"execution":0.0,"components":["exit_gap","fees"]}"#,
+         "In this range, across 2 parts: when you sold, fees. That is a ceiling, not an expectation: fees are what you paid; the other part assumes a different decision went perfectly."),
+        (#"{"dollars":56.0,"exit_gap":40.0,"fees":6.0,"execution":10.0,"components":["exit_gap","fees","execution"]}"#,
+         "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+        (#"{"dollars":50.0,"exit_gap":40.0,"fees":0.0,"execution":10.0,"components":["exit_gap","execution"]}"#,
+         "In this range, across 2 parts: when you sold, the prices you filled at. That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+    ])
+    func feesAreNotADecision(roll: String, sentence: String?) async throws {
+        let json = DemoTrading.recent.replacingOccurrences(
+            of: #""recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#,
+            with: #""recoverable":"# + roll)
+        let rec = try await record(json)
+        #expect(WorthChangingText.ceiling(rec)?.sentence == sentence)
+        #expect((WorthChangingText.noCeilingLine(rec) != nil) == (sentence == nil))
+    }
+
+    @Test("a part held at zero because it went the user's way says so")
+    func flooredPart() async throws {
+        // 1M: exits came out $84.20 ahead and buys beat the midpoint; with one
+        // counterfactual part above zero there is a headline and its parts.
+        let json = DemoTrading.recent.replacingOccurrences(
+            of: #""recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#,
+            with: #""recoverable":{"dollars":16.0,"exit_gap":0.0,"fees":6.0,"execution":10.0,"components":["fees","execution"]}"#)
+            .replacingOccurrences(of: #""buy_dollars":-8.0"#, with: #""buy_dollars":10.0"#)
+        let parts = try #require(WorthChangingText.parts(try await record(json)))
+        #expect(parts.rows.map(\.value) == ["$0.00", "$6.00", "$10.00"])
+        #expect(parts.notes.contains("A part that went in your favour counts as zero here and is not taken off the others."))
+        // The 1Y sample has no part that went the user's way.
+        let year = try #require(WorthChangingText.parts(try await record(DemoTrading.year)))
+        #expect(!year.notes.contains { $0.hasPrefix("A part that went") })
     }
 
     @Test("the headline's three parts are shown and add to it, fees included (G3b)")
@@ -118,10 +153,14 @@ struct TradingTimingTests {
         #expect(parts.notes == ["The fill part counts your buys only: pricing your sells too would count the same sales twice."])
 
         // An exit gap too small to count shows in its card and is left out of the headline, which says so.
-        let recent = try await record(DemoTrading.recent.replacingOccurrences(
-            of: #""exit_gap":{"dollars":-84.2"#, with: #""exit_gap":{"dollars":40.0"#))
+        let recent = try await record(DemoTrading.recent
+            .replacingOccurrences(of: #""exit_gap":{"dollars":-84.2"#, with: #""exit_gap":{"dollars":40.0"#)
+            .replacingOccurrences(of: #""buy_dollars":-8.0"#, with: #""buy_dollars":10.0"#)
+            .replacingOccurrences(
+                of: #""recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#,
+                with: #""recoverable":{"dollars":16.0,"exit_gap":0.0,"fees":6.0,"execution":10.0,"components":["fees","execution"]}"#))
         let small = try #require(WorthChangingText.parts(recent))
-        #expect(small.rows.map(\.value) == ["$0.00", "$6.00", "$0.00"])
+        #expect(small.rows.map(\.value) == ["$0.00", "$6.00", "$10.00"])
         #expect(small.notes.first == "The exit figure below is left out of the headline: it is too small against what you sold to count.")
     }
 

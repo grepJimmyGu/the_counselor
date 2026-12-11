@@ -19,20 +19,20 @@ public enum DemoBrokerFigures {
     static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
     public static let returns = #"""
-    [{"account_id":"acct-1","timeframe":"ALL","return_percent":18.42,"created_date":"2026-12-10T06:00:00Z"},
-     {"account_id":"acct-1","timeframe":"1D","return_percent":-0.31,"created_date":"2026-12-10T06:00:00Z"},
-     {"account_id":"acct-1","timeframe":"YTD","return_percent":9.87,"created_date":"2026-12-10T06:00:00Z"},
-     {"account_id":"acct-1","timeframe":"1W","return_percent":1.12,"created_date":"2026-12-10T06:00:00Z"},
-     {"account_id":"acct-1","timeframe":"1Y","return_percent":11.3,"created_date":"2026-12-10T06:00:00Z"},
-     {"account_id":"acct-1","timeframe":"1M","return_percent":-2.05,"created_date":"2026-12-10T06:00:00Z"}]
+    [{"account_id":"acct-1","timeframe":"ALL","return_percent":18.42,"created_date":"2026-12-10T14:00:00Z"},
+     {"account_id":"acct-1","timeframe":"1D","return_percent":-0.31,"created_date":"2026-12-10T14:00:00Z"},
+     {"account_id":"acct-1","timeframe":"YTD","return_percent":9.87,"created_date":"2026-12-10T14:00:00Z"},
+     {"account_id":"acct-1","timeframe":"1W","return_percent":1.12,"created_date":"2026-12-10T14:00:00Z"},
+     {"account_id":"acct-1","timeframe":"1Y","return_percent":11.3,"created_date":"2026-12-10T14:00:00Z"},
+     {"account_id":"acct-1","timeframe":"1M","return_percent":-2.05,"created_date":"2026-12-10T14:00:00Z"}]
     """#
 
     /// A second account: two days, a missing figure, a timeframe the app
     /// does not name.
     public static let secondReturns = #"""
-    [{"account_id":"acct-2","timeframe":"1Y","return_percent":4.2,"created_date":"2026-12-09T06:00:00Z"},
-     {"account_id":"acct-2","timeframe":"3M","return_percent":0.0,"created_date":"2026-12-09T06:00:00Z"},
-     {"account_id":"acct-2","timeframe":"1M","return_percent":null,"created_date":"2026-12-10T06:00:00Z"}]
+    [{"account_id":"acct-2","timeframe":"1Y","return_percent":4.2,"created_date":"2026-12-09T14:00:00Z"},
+     {"account_id":"acct-2","timeframe":"3M","return_percent":0.0,"created_date":"2026-12-09T14:00:00Z"},
+     {"account_id":"acct-2","timeframe":"1M","return_percent":null,"created_date":"2026-12-10T14:00:00Z"}]
     """#
 
     /// 53 weeks of one account, in USD, three of them with no value.
