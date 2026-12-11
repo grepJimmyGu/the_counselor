@@ -1041,6 +1041,27 @@ deploys its "Account value" section starts to render and its Performance
 tile still prints "—". Verified against the SDK's types only; no real linked
 account was available.
 
+### G2, PR #437 merged at 2eae8d8 (2026-12-11, 12:17pm PST)
+
+Fix commit `7bde7c0`: the five titles as the definitions test them, the
+last-sale and first-buy wording, the priced-at close in the exit sentences
+(with a no-date case), the not-to-be-added sentence, and the habit table's
+first column split into short lines. 453 tests on the planning session's
+checkout; driven on its simulator as the sample account; four required
+checks green. One gap carried into G3b: the ceiling names three parts and
+the block shows figures for two (fees is missing).
+
+### G3a, PR #438: review (2026-12-11)
+
+`42e2a7e` reads `history`, declares `ReturnRateView` and `BalancePointView`,
+rebuilds the two tests' mocks from the SDK types. On the planning session's
+checkout the four changed or added tests fail against main's service file
+and pass on the PR. `435f7e7` adds a row count per account at INFO and the
+body's key names at WARNING when the expected key is missing. Still owed
+when this was written: non-finite values read as None. Web tests that touch
+the brokerage page pass (43); `brokerage-page.test.tsx` mocks invented
+shapes at three lines, listed in the PR, not edited.
+
 ## Stops
 
 None.

@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #436 (`d481d58`). The iOS revamp is built, Slice E included.**
+**`main` is at #437 (`2eae8d8`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -29,8 +29,9 @@ The website's trading-behaviour analysis and the broker's performance figures,
 shown on one screen opened from a row on Plans. Three rows: G1 the record, G2
 worth changing and timing, G3 the broker's own figures (small backend change
 first). The builder ("IOS: Livermore") builds; the planning session reviews
-and merges Slice G's PRs only (Jimmy, 2026-12-11). **G1 merged 2026-12-11
-(#436, main `d481d58`)**; G2 and G3 are with the builder.
+and merges Slice G's PRs only (Jimmy, 2026-12-11). **G1 (#436) and G2 (#437, main `2eae8d8`) merged 2026-12-11.** G3 is in two
+parts: G3a (#438, backend: both broker routes read the wrong fields today)
+in review, then G3b (the screen).
 
 **What the iOS app is now:** two tabs and an Account button.
 
