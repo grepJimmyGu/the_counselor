@@ -28,6 +28,23 @@ code (apps/api/CLAUDE.md trap 14). Both were wrong.
   `openapi.json` refreshed with the script. The two tests that pinned the
   invented shapes were changed openly; a regression test and a test on
   bodies built by the SDK's own model classes were added.
+## 2026-12-11 — Slice G2: worth changing and timing on "Your trading"
+
+- **Worth changing**, from the same `/behavior` answer as the record (so the
+  range picked and its dates): the ceiling, with a headline only above zero
+  and "a ceiling, not an expectation" beside it; when you sold, both sides
+  only when both exist, with "N of M sales" and the close it was priced at;
+  the prices you filled at, with "N of M fills".
+- **Timing over the whole record** from `GET /api/mirror/timing`, read once
+  per visit: its own dates and the sentence that it is not the range above;
+  the two costliest habits, each with what its dollars are and that they are
+  a counterfactual, and up to five trades under headers naming each number;
+  how far trades went against the user with both counts and the same-day
+  note; "Measured on N of M closed positions across K stocks", always.
+- Loads and fails apart from the record, with its own lines for nothing
+  measured, broker unreadable and too many reads.
+- Left out on purpose: the exit-plan card, the setup table and "Save a rule",
+  the markout profiles, the website's "What would answer this".
 
 ## 2026-12-11 — Slice G1: "Your trading" on the phone, the record
 
