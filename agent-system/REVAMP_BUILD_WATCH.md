@@ -1087,6 +1087,49 @@ history. Its Performance tiles still print a dash (the page looks for field
 names the broker does not send, and guesses the unit). Left for the website
 revamp.
 
+### G3b, PR #439 merged at dc43486 (2026-12-11, 2:00pm PST)
+
+First commit `595ca4a`: the broker's return figures per account and
+timeframe, one account-value line per account (never summed, other
+currencies named, null days counted), and the headline's three parts. The
+builder also found the sample's ceiling had been built by hand ($2,500.15,
+counting both halves of fills); `recoverable()` counts a material exit gap
+above zero, fees and the buy half only, so the fixture became $2,382.85 and
+its test was changed openly. The planning session confirmed that reading in
+`mirror/measurements.py`.
+
+Sent back, all words: the ceiling sentence called fees a decision, and a
+fees-only range read "up to $6.00"; a part floored at zero gave no reason;
+"as of" read the broker's timestamp as a UTC day and could print tomorrow.
+Fix commit `e041ca9`: 469 tests on the planning session's checkout; driven on
+its simulator; four required checks green.
+
+## Slice G, delivery (2026-12-11)
+
+| PR | What | Merged |
+|---|---|---|
+| #436 | G1: the row on Plans, the record, what was left out | 11:50am PST, `d481d58` |
+| #437 | G2: worth changing, timing over the whole record | 12:17pm, `2eae8d8` |
+| #438 | G3a: backend reads the broker's figures as its SDK defines them | 1:30pm, `4c157bd`, deployed |
+| #439 | G3b: the broker's figures on the screen, the headline's parts | 2:00pm, `dc43486` |
+
+Every PR went back once for words or dates before merging; none for
+structure. Package tests grew from 442 to 469.
+
+**Not verified by anyone:** "Your trading" against a real linked account;
+the shape of a real broker answer (SDK types only); how long
+`/api/snaptrade/behavior` takes. After the first real use, read Railway's
+log for `snaptrade: balance_history account=… rows=N`, `return_rates`, and
+any `no 'history' in body; keys=` warning.
+
+**Found on the website, not changed, for the website revamp:** Performance
+tiles on `/account/brokerage` always print a dash and guess the unit; the
+trading panel prints "No trades in this window" for a sales-only range; the
+habit titles interpret ("recover", "a week early") and the exit sentence says
+"today" for a figure priced at the newest stored close.
+
+The planning session's merge authority for Slice G ended with #439.
+
 ## Stops
 
 None.

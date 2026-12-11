@@ -17,24 +17,26 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #438 (`4c157bd`). The iOS revamp is built, Slice E included.**
+**`main` is at #439 (`dc43486`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
 plan and these records and waits for Jimmy to name it.
 
-**In progress since 2026-12-11: Slice G, "Your trading" on the phone**
-([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice G; R46 to R57).
-The website's trading-behaviour analysis and the broker's performance figures,
-shown on one screen opened from a row on Plans. Three rows: G1 the record, G2
-worth changing and timing, G3 the broker's own figures (small backend change
-first). The builder ("IOS: Livermore") builds; the planning session reviews
-and merges Slice G's PRs only (Jimmy, 2026-12-11). **G1 (#436), G2 (#437) and G3a (#438, main `4c157bd`, deployed) merged
-2026-12-11.** G3a fixed both broker routes, which read the wrong fields
-(account value history returned nothing for every account). Left: G3b, the
-broker's own figures on the screen. Not verified by anyone: a real linked
-account; read Railway's log for `snaptrade: balance_history` /
-`return_rates` row counts after the first real use.
+**Slice G, "Your trading" on the phone, is built and merged (2026-12-11):**
+G1 #436, G2 #437, G3a #438 (backend, deployed), G3b #439
+([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice G). A row at the top
+of Plans opens one screen: the record for 1M / 6M / 1Y, the broker's own
+return figures and account value, worth changing, timing over the whole
+record, and what was left out. G3a fixed both broker routes, which read the
+wrong fields. The planning session's merge authority for Slice G has ended.
+**Not verified by anyone:** the screen against a real linked account; read
+Railway's log for `snaptrade: balance_history` / `return_rates` row counts
+after the first real use.
+
+**Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
+over:** a website revamp (lighter, readable by AI search, mirroring the
+phone), rows W0 to W6, builder "Website: LivermoreAlpha".
 
 **What the iOS app is now:** two tabs and an Account button.
 

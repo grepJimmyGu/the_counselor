@@ -846,6 +846,26 @@ simulator) and merges it (Jimmy, 2026-12-11: "IOS: Livermore build, you
 approve and merge"). That covers Slice G's PRs and nothing else: not PR #399,
 not other work.
 
+**Slice G is merged (2026-12-11):** G1 #436, G2 #437, G3a #438 (backend,
+deployed), G3b #439. The planning session's merge authority for Slice G ended
+with #439. What changed against this plan while building:
+
+- G3's "small backend change" became a fix: `/balance-history` read a key the
+  broker's SDK does not send and returned nothing for every account;
+  `/performance` rows are `{timeframe, return_percent, created_date}` with
+  `return_percent` in percent units. Both now have declared responses.
+- The record gained two states the plan did not list: sales with no buys in
+  the range, and buys with earlier sales.
+- The ceiling shows a headline only when a counterfactual part (exits or buy
+  fills) is above zero; a fees-only range shows no headline. Its three parts
+  are listed and add to it.
+- Opening the screen sends four requests at once (`/behavior`, `/mirror/timing`,
+  `/performance`, `/balance-history`), each once per visit; Plans sends none.
+
+**Not verified by anyone:** the screen against a real linked account, and how
+long `/api/snaptrade/behavior` takes. The record is
+`agent-system/REVAMP_BUILD_WATCH.md`, "Slice G".
+
 ---
 
 ## 7. What the backend has today
