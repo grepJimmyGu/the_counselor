@@ -804,15 +804,43 @@ def find_option_orders(
     return orders, live
 
 
+# ── the broker's own figures (revamp G3) ────────────────────────────────────
+#
+# Both shapes are the SDK's, not guessed (apps/api/CLAUDE.md trap 14). From
+# snaptrade-python-sdk 13.0.3:
+#
+#   get_user_account_return_rates → RateOfReturnResponse (type/rate_of_return_
+#   response.py): {"data": [RateOfReturnObject]}, each with `timeframe`
+#   ("ALL", "1Y", "YTD", "1M", "1W", "1D"), `return_percent` ("5.97 indicates
+#   a 5.97% return over the timeframe" — PERCENT units, not a fraction) and
+#   `created_date` ("The date this was fetched").
+#
+#   get_account_balance_history → AccountValueHistoryResponse (type/account_
+#   value_history_response.py): {"history": [AccountValueHistoryItem],
+#   "currency": "USD"}, each item `date` and `total_value` — a STRING
+#   ("Estimate of the total market value of this account … at the given
+#   date"). There is no `data` key: until G3 this function read `data` and
+#   returned nothing for every account.
+
+
+def _iso(value: Any) -> Optional[str]:
+    """A date or datetime from the SDK (or a test's string) as ISO text."""
+    if value is None:
+        return None
+    iso = getattr(value, "isoformat", None)
+    return iso() if callable(iso) else str(value)
+
+
 def get_return_rates(
     db: Session, user_id: str, *, client: Any = None,
 ) -> List[Dict[str, Any]]:
-    """The broker's own performance numbers, per account.
+    """The broker's own performance numbers, per account and timeframe.
 
     Deliberately the BROKER's calculation rather than ours. We do not know
     the deposits and withdrawals that make a return figure meaningful, and a
     number we computed from an incomplete picture would be worse than one we
-    simply passed through.
+    simply passed through. `return_percent` is passed through in the SDK's
+    own units: 5.97 means 5.97%.
     """
     out: List[Dict[str, Any]] = []
     for api, st_user, secret, account_id in _each_account(db, user_id, client):
@@ -821,11 +849,15 @@ def get_return_rates(
                 user_id=st_user, user_secret=secret, account_id=account_id,
             )
             body = _body(resp) or {}
-            rows = body.get("data") if isinstance(body, dict) else body
+            rows = body.get("data") if isinstance(body, dict) or hasattr(body, "get") else body
             for r in rows or []:
-                row = dict(r)
-                row["account_id"] = account_id
-                out.append(row)
+                out.append({
+                    "account_id": account_id,
+                    # Plain str: the SDK hands back a str subclass.
+                    "timeframe": str(r["timeframe"]) if r.get("timeframe") is not None else None,
+                    "return_percent": _maybe_float(r.get("return_percent")),
+                    "created_date": _iso(r.get("created_date")),
+                })
         except Exception:  # noqa: BLE001
             _log.exception("snaptrade: return rates failed for %s", account_id)
     return out
@@ -834,7 +866,7 @@ def get_return_rates(
 def get_balance_history(
     db: Session, user_id: str, *, client: Any = None,
 ) -> List[Dict[str, Any]]:
-    """Account value over time — the equity curve the broker keeps."""
+    """Account value over time — the broker's estimate, one row per date."""
     out: List[Dict[str, Any]] = []
     for api, st_user, secret, account_id in _each_account(db, user_id, client):
         try:
@@ -842,11 +874,17 @@ def get_balance_history(
                 user_id=st_user, user_secret=secret, account_id=account_id,
             )
             body = _body(resp) or {}
-            rows = body.get("data") if isinstance(body, dict) else body
-            for r in rows or []:
-                row = dict(r)
-                row["account_id"] = account_id
-                out.append(row)
+            history = body.get("history") if hasattr(body, "get") else None
+            currency = body.get("currency") if hasattr(body, "get") else None
+            for item in history or []:
+                out.append({
+                    "account_id": account_id,
+                    "date": _iso(item.get("date")),
+                    # The SDK types this as a string. Unreadable → None, never
+                    # 0: a zero would read as an empty account.
+                    "total_value": _maybe_float(item.get("total_value")),
+                    "currency": str(currency) if currency is not None else None,
+                })
         except Exception:  # noqa: BLE001
             _log.exception("snaptrade: balance history failed for %s", account_id)
     return out
