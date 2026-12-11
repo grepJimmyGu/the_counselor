@@ -471,6 +471,14 @@ struct DemoTransport: ClientTransport {
             return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
                     HTTPBody(Data(reply.body.utf8)))
         }
+        // The broker's own figures (revamp G3b).
+        if operationID == "snaptrade_performance_api_snaptrade_performance_get"
+            || operationID == "snaptrade_balance_history_api_snaptrade_balance_history_get" {
+            if DemoBrokerFigures.arguments.contains("-demoBrokerSlow") { try await Task.sleep(for: .seconds(3)) }
+            let reply = operationID.contains("performance") ? DemoBrokerFigures.returnsReply() : DemoBrokerFigures.valuesReply()
+            return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
+                    HTTPBody(Data(reply.body.utf8)))
+        }
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
         }

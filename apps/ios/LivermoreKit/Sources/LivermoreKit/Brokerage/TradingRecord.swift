@@ -168,6 +168,12 @@ public final class TradingRecordStore {
     /// The timing block (G2): one read per visit, apart from the ranges. Its
     /// route answers 429 past 30 reads an hour.
     public private(set) var timing: TradingTimingState?
+    /// The broker's own figures (G3b): two reads per visit, each loading and
+    /// failing alone.
+    public private(set) var returns: BrokerReturnsState?
+    public private(set) var values: BrokerValuesState?
+    /// Account names as Brokerage shows them, keyed by account id.
+    public private(set) var accountNames: [String: String] = [:]
     /// Bumped at sign-out, so an answer still on its way is dropped.
     private var generation = 0
 
@@ -228,9 +234,63 @@ public final class TradingRecordStore {
         }
     }
 
+    /// Names the accounts from what the Brokerage link already read; only
+    /// with none known does it read `/api/snaptrade/accounts` itself. A
+    /// failed name read is not an error: the blocks number the accounts.
+    public func nameAccounts(known: [BrokerAccount]) async {
+        if !known.isEmpty {
+            accountNames = Dictionary(known.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+            return
+        }
+        guard accountNames.isEmpty else { return }
+        let started = generation
+        do throws(APIFailure) {
+            let accounts = try await service.accounts()
+            guard started == generation else { return }
+            accountNames = Dictionary(accounts.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+        } catch {
+            if error == .notSignedIn, started == generation { onSessionExpired?() }
+        }
+    }
+
+    /// Reads the broker's return figures once per visit; `force` reads again.
+    public func loadReturns(force: Bool = false) async {
+        if !force, returns != nil { return }
+        returns = .loading
+        let started = generation
+        do throws(APIFailure) {
+            let rows = try await service.performance()
+            guard started == generation else { return }
+            returns = BrokerReturnsState(rates: rows)
+        } catch {
+            guard started == generation else { return }
+            if error == .notSignedIn { onSessionExpired?() }
+            returns = BrokerReturnsState(failure: error)
+        }
+    }
+
+    /// Reads the account values once per visit; `force` reads again.
+    public func loadValues(force: Bool = false) async {
+        if !force, values != nil { return }
+        values = .loading
+        let started = generation
+        do throws(APIFailure) {
+            let rows = try await service.balanceHistory()
+            guard started == generation else { return }
+            values = BrokerValuesState(points: rows)
+        } catch {
+            guard started == generation else { return }
+            if error == .notSignedIn { onSessionExpired?() }
+            values = BrokerValuesState(failure: error)
+        }
+    }
+
     func reset() {
         generation += 1
         timing = nil
+        returns = nil
+        values = nil
+        accountNames = [:]
         states = [:]
         asked = [:]
         lastRead = nil

@@ -1,3 +1,4 @@
+import Charts
 import LivermoreKit
 import SwiftUI
 
@@ -67,8 +68,8 @@ struct YourTradingRow: View {
 
 /// "Your trading" (revamp G1): the user's own record, read from their broker
 /// through `GET /api/snaptrade/behavior`, formatted and never recomputed
-/// (R46). The broker's own figures (G3) and worth changing and timing (G2)
-/// will sit between the record and what was left out.
+/// (R46). Between the record and what was left out: the broker's own
+/// figures (G3b), then worth changing and timing (G2).
 struct YourTradingView: View {
     @Environment(AppSession.self) private var session
     @State private var range: TradingRange = .year
@@ -144,6 +145,17 @@ struct YourTradingView: View {
                         .listRowInsets(EdgeInsets())
                     }
                     content(store.state(range) ?? .loading)
+                    // The broker's own figures: their own reads, apart from
+                    // the range (G3b, R53, R54).
+                    BrokerFiguresSection(
+                        returns: store.returns ?? .loading, values: store.values ?? .loading,
+                        names: store.accountNames,
+                        retryReturns: { Task { await store.loadReturns(force: true) } },
+                        retryValues: { Task { await store.loadValues(force: true) } }
+                    )
+                    if let record = store.state(range)?.record {
+                        WorthChangingSection(record: record, asked: ask)
+                    }
                     // Its own read, period and failure (G2, R50, R54).
                     TimingSection(state: store.timing ?? .loading) {
                         Task { await store.loadTiming(force: true) }
@@ -167,7 +179,14 @@ struct YourTradingView: View {
             if isOpen { await store.load(range) }
         }
         .task(id: isOpen) {
-            if isOpen { await store.loadTiming() }
+            guard isOpen else { return }
+            // Timing and the broker's two figures load side by side, each
+            // once per visit; names come from the link when it has them.
+            async let timing: Void = store.loadTiming()
+            async let returns: Void = store.loadReturns()
+            async let values: Void = store.loadValues()
+            async let names: Void = store.nameAccounts(known: link.accounts)
+            _ = await (timing, returns, values, names)
         }
         .refreshable {
             if isOpen { await store.load(range, force: true) } else { await link.refresh() }
@@ -191,14 +210,12 @@ struct YourTradingView: View {
             loadingSection
         case .loaded(let record):
             RecordSections(record: record, asked: ask)
-            WorthChangingSection(record: record, asked: ask)
         case .nothingClosed(let record), .earlierSalesOnly(let record):
             Section {
                 Text(TradingRecordText.dates(record, asked: ask)).font(.footnote).foregroundStyle(.inkSecondary)
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-nothing-closed")
-            WorthChangingSection(record: record, asked: ask)
         case .noTrades:
             Section {
                 Text(TradingRecordText.asked(ask)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -419,6 +436,17 @@ private struct WorthChangingSection: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .combine)
+                        if let parts = WorthChangingText.parts(record) {
+                            // The headline's own three parts, which add to it.
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(parts.rows, id: \.label) { FigureRow(label: $0.label, value: $0.value) }
+                                ForEach(parts.notes, id: \.self) { note in
+                                    Text(note).font(.footnote).foregroundStyle(.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .accessibilityIdentifier("worth-changing-parts")
+                        }
                     } else if let none {
                         Text(none).font(.subheadline).foregroundStyle(.inkSecondary)
                             .accessibilityIdentifier("worth-changing-no-ceiling")
@@ -447,6 +475,186 @@ private struct WorthChangingSection: View {
         .background(Color.well, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - The broker's own figures (G3b, R53)
+
+/// The broker's return figures and account values, per account, as the
+/// broker reports them. Each block loads and fails alone (R54); accounts are
+/// never added together.
+private struct BrokerFiguresSection: View {
+    let returns: BrokerReturnsState
+    let values: BrokerValuesState
+    let names: [String: String]
+    let retryReturns: () -> Void
+    let retryValues: () -> Void
+
+    var body: some View {
+        Section {
+            Text(BrokerFiguresText.whose).font(.footnote).foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("broker-whose")
+            returnsBlock
+            valuesBlock
+        } header: { Text("Your broker's figures").sectionByline() }
+        .id("broker")
+    }
+
+    @ViewBuilder
+    private var returnsBlock: some View {
+        switch returns {
+        case .loading:
+            skeleton("Reading your broker's return figures")
+        case .loaded(let rates):
+            ForEach(Array(BrokerFiguresText.returns(rates, names: names).enumerated()), id: \.offset) { _, group in
+                ReturnGroupView(group: group)
+            }
+        default:
+            failure(returns.line ?? "", canRetry: returns.canRetry, retry: retryReturns, id: "broker-returns-line")
+        }
+    }
+
+    @ViewBuilder
+    private var valuesBlock: some View {
+        switch values {
+        case .loading:
+            skeleton("Reading your account values")
+        case .loaded(let points):
+            ForEach(Array(BrokerFiguresText.values(points, names: names).enumerated()), id: \.offset) { index, series in
+                ValueSeriesView(series: series).id("values-\(index)")
+            }
+        default:
+            failure(values.line ?? "", canRetry: values.canRetry, retry: retryValues, id: "broker-values-line")
+        }
+    }
+
+    private func skeleton(_ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SkeletonBlock(height: 12, width: 180)
+            SkeletonBlock(height: 80)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+    }
+
+    private func failure(_ line: String, canRetry: Bool, retry: @escaping () -> Void, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(line).foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            if canRetry { Button("Try again", action: retry).buttonStyle(.borderless) }
+        }
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// One account's return figures, shortest period first.
+private struct ReturnGroupView: View {
+    let group: BrokerFiguresText.ReturnGroup
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Return, \(group.account)").font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let asOf = group.asOf {
+                Text(asOf).font(.footnote).foregroundStyle(.inkSecondary)
+            }
+            ForEach(group.rows, id: \.period) { row in
+                AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(row.period).foregroundStyle(.inkSecondary)
+                        if let asOf = row.asOf { Text(asOf).font(.caption).foregroundStyle(.inkSecondary) }
+                    }
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
+                    Text(row.value).fontWeight(.medium).monospacedDigit()
+                        .foregroundStyle(color(row.points))
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.well, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .accessibilityIdentifier("broker-returns")
+    }
+
+    /// The app's one pair by the sign as printed; quiet ink for zero or none.
+    private func color(_ points: Double?) -> Color {
+        guard let points else { return .inkSecondary }
+        let shown = (points * 100).rounded()
+        return shown > 0 ? .gain : shown < 0 ? .loss : .inkSecondary
+    }
+}
+
+/// One account's value over time: its own line, never summed with another.
+private struct ValueSeriesView: View {
+    let series: BrokerFiguresText.ValueSeries
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Account value, \(series.account)").font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let value = series.latestValue, let day = series.latestDay {
+                AdaptiveRow(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(value).font(.title3.weight(.semibold).monospacedDigit())
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(day).font(.subheadline).foregroundStyle(.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let dates = series.dates {
+                Text(dates).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if series.points.count > 1 {
+                // The axis labels stop growing at the largest sizes, where
+                // they overlapped; the dates and last value above say the
+                // same in full size.
+                chart.frame(height: 120)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityLabel("Account value, \(series.account)")
+                    .accessibilityValue([series.dates, series.latest.map { "last \($0)" }].compactMap { $0 }.joined(separator: ", "))
+            }
+            ForEach([series.currency, series.skipped].compactMap { $0 }, id: \.self) { note in
+                Text(note).font(.footnote).foregroundStyle(.inkSecondary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.well, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .accessibilityIdentifier("broker-values")
+    }
+
+    private var chart: some View {
+        let low = series.points.map(\.value).min() ?? 0
+        let high = series.points.map(\.value).max() ?? 1
+        let pad = max((high - low) * 0.08, high * 0.002)
+        return Chart(series.points) { point in
+            AreaMark(x: .value("Date", point.date), yStart: .value("Floor", low - pad), yEnd: .value("Value", point.value))
+                .foregroundStyle(ChartStyle.fill(.brand))
+            LineMark(x: .value("Date", point.date), y: .value("Value", point.value))
+                .foregroundStyle(Color.brand)
+                .lineStyle(ChartStyle.line)
+        }
+        .chartYScale(domain: (low - pad)...(high + pad))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .month, count: 3)) { _ in
+                AxisValueLabel(format: .dateTime.month(.abbreviated), centered: false)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(Color.hairline)
+                AxisValueLabel {
+                    if let amount = value.as(Double.self) {
+                        Text(amount.formatted(.number.notation(.compactName)))
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -83,19 +83,81 @@ public enum WorthChangingText {
         public let sentence: String
     }
 
+    /// Fees are money already paid, not a decision that could have gone
+    /// another way (`recoverable()` in the backend says so), so a headline
+    /// needs at least one counterfactual part, and the sentence never calls
+    /// fees a decision.
     public static func ceiling(_ record: TradingBehavior) -> Ceiling? {
-        guard let roll = record.recoverable, roll.dollars > 0 else { return nil }
+        guard let roll = record.recoverable, roll.dollars > 0, counterfactuals(roll) > 0 else { return nil }
         let parts = (roll.components ?? []).map { componentLabel[$0] ?? $0 }
         let across = parts.isEmpty ? "" : ", across \(parts.count) \(parts.count == 1 ? "part" : "parts"): \(parts.joined(separator: ", "))"
+        let why: String
+        switch (roll.fees > 0, counterfactuals(roll)) {
+        case (true, 1):
+            why = "fees are what you paid; the other part assumes a different decision went perfectly."
+        case (true, _):
+            why = "fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."
+        default:
+            why = "each part assumes a different decision went perfectly, and you could not have taken all of them at once."
+        }
         return Ceiling(
             headline: "up to \(MoneyText.plain(roll.dollars))",
-            sentence: "In this range\(across). That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once."
+            sentence: "In this range\(across). That is a ceiling, not an expectation: \(why)"
         )
     }
 
-    /// When the parts came to zero or less: no headline, one line.
+    /// The parts that price a decision: the exit gap and the buy fills.
+    static func counterfactuals(_ roll: Components.Schemas.RollUpView) -> Int {
+        (roll.exitGap > 0 ? 1 : 0) + (roll.execution > 0 ? 1 : 0)
+    }
+
+    /// The headline's three parts, each the backend's own figure, so what is
+    /// shown adds to the headline (G3b). Shown with the ceiling only.
+    public struct Part: Equatable, Sendable {
+        public let label: String
+        public let value: String
+    }
+
+    public struct Parts: Equatable, Sendable {
+        public let rows: [Part]
+        /// What the parts count that the cards below them do not, said only
+        /// when a card's figure differs from its part.
+        public let notes: [String]
+    }
+
+    public static func parts(_ record: TradingBehavior) -> Parts? {
+        guard let roll = record.recoverable, ceiling(record) != nil else { return nil }
+        var notes: [String] = []
+        // `recoverable()` floors each part at zero: a decision that went the
+        // user's way is not netted against the others.
+        let exitsAhead = record.exitGap.map { $0.sellsMeasured > 0 && $0.dollars < 0 } ?? false
+        let buysAhead = record.execution.map { $0.fillsMeasured > 0 && $0.buyDollars < 0 } ?? false
+        if exitsAhead || buysAhead {
+            notes.append("A part that went in your favour counts as zero here and is not taken off the others.")
+        }
+        if let gap = record.exitGap, gap.sellsMeasured > 0, gap.dollars > 0, !gap.isMaterial {
+            notes.append("The exit figure below is left out of the headline: it is too small against what you sold to count.")
+        }
+        if let xq = record.execution, xq.fillsMeasured > 0, xq.sellDollars != 0 {
+            notes.append("The fill part counts your buys only: pricing your sells too would count the same sales twice.")
+        }
+        return Parts(
+            rows: [
+                Part(label: "When you sold", value: MoneyText.plain(roll.exitGap)),
+                Part(label: "Fees in this range", value: MoneyText.plain(roll.fees)),
+                Part(label: "The prices you filled at", value: MoneyText.plain(roll.execution)),
+            ],
+            notes: notes
+        )
+    }
+
+    /// No headline (the parts came to zero, or fees are the only part above
+    /// zero): one line instead.
     public static func noCeilingLine(_ record: TradingBehavior) -> String? {
-        guard let roll = record.recoverable, roll.dollars <= 0 else { return nil }
+        guard let roll = record.recoverable, ceiling(record) == nil else { return nil }
+        if roll.fees > 0 {
+            return "No headline figure: in this range the only part above zero is fees, \(MoneyText.plain(roll.fees)), which you paid."
+        }
         return "No headline figure: in this range the parts below come to zero or less."
     }
 
