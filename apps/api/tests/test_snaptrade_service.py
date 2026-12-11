@@ -1870,3 +1870,35 @@ def test_each_read_logs_its_row_count_and_a_missing_key_by_name(
         assert st.get_balance_history(db, user.id, client=api) == []
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert warnings == ["snaptrade: balance_history account=acct-1 no 'history' in body; keys=['data', 'total']"]
+
+
+def test_non_finite_figures_are_none_so_the_routes_can_answer(
+    make_user, db: Session, configured,
+) -> None:
+    """"NaN" and "inf" parse as floats but JSON cannot carry them, so the
+    route would 500. Both readers treat them as unreadable: None."""
+    user = make_user(email="acct-nan@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = {
+        "history": [{"date": "2026-08-01", "total_value": "NaN"},
+                    {"date": "2026-08-02", "total_value": "inf"}], "currency": "USD"}
+    api.account_information.get_user_account_return_rates.return_value = {
+        "data": [{"timeframe": "1Y", "return_percent": float("nan")},
+                 {"timeframe": "ALL", "return_percent": "-Infinity"}]}
+    st.register_user(db, user.id, client=api)
+    assert [r["total_value"] for r in st.get_balance_history(db, user.id, client=api)] == [None, None]
+    assert [r["return_percent"] for r in st.get_return_rates(db, user.id, client=api)] == [None, None]
+
+
+def test_an_empty_body_is_the_broker_reporting_none_not_a_new_shape(
+    make_user, db: Session, configured, caplog,
+) -> None:
+    import logging
+
+    user = make_user(email="acct-empty@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = {}
+    st.register_user(db, user.id, client=api)
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        assert st.get_balance_history(db, user.id, client=api) == []
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]

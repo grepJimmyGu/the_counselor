@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -832,8 +833,17 @@ def _log_shape(call: str, account_id: str, body: Any, key: str, count: int) -> N
     _log.info("snaptrade: %s account=%s rows=%d", call, account_id, count)
     if count == 0:
         keys = sorted(str(k) for k in body.keys()) if hasattr(body, "keys") else [type(body).__name__]
-        if key not in keys:
+        # An empty body is the broker reporting none; a body with other keys
+        # is a shape the SDK types did not predict.
+        if keys and key not in keys:
             _log.warning("snaptrade: %s account=%s no %r in body; keys=%s", call, account_id, key, keys)
+
+
+def _finite_float(value: Any) -> Optional[float]:
+    """A number the JSON response can carry: "NaN" and "inf" parse as floats
+    but would make the route 500, so they are None, like any unreadable value."""
+    number = _maybe_float(value)
+    return number if number is not None and math.isfinite(number) else None
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -869,7 +879,7 @@ def get_return_rates(
                     "account_id": account_id,
                     # Plain str: the SDK hands back a str subclass.
                     "timeframe": str(r["timeframe"]) if r.get("timeframe") is not None else None,
-                    "return_percent": _maybe_float(r.get("return_percent")),
+                    "return_percent": _finite_float(r.get("return_percent")),
                     "created_date": _iso(r.get("created_date")),
                 })
         except Exception:  # noqa: BLE001
@@ -897,7 +907,7 @@ def get_balance_history(
                     "date": _iso(item.get("date")),
                     # The SDK types this as a string. Unreadable → None, never
                     # 0: a zero would read as an empty account.
-                    "total_value": _maybe_float(item.get("total_value")),
+                    "total_value": _finite_float(item.get("total_value")),
                     "currency": str(currency) if currency is not None else None,
                 })
         except Exception:  # noqa: BLE001
