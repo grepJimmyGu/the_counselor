@@ -1062,6 +1062,31 @@ when this was written: non-finite values read as None. Web tests that touch
 the brokerage page pass (43); `brokerage-page.test.tsx` mocks invented
 shapes at three lines, listed in the PR, not edited.
 
+### G3a, PR #438 merged at 4c157bd (2026-12-11, 1:30pm PST), deployed
+
+Added after review: `8968ba3` reads non-finite values ("NaN", "inf") as None
+in both readers and warns only on a body that has keys but not the expected
+one; `68f4207` merges main in (the branch conflicted with main after #437;
+the merge changes nothing under `apps/api` beyond `8968ba3`). On the planning
+session's checkout: 98 tests in the service file, 453 package tests, 211
+routes. All four required checks green; the iOS package tests waited about
+25 minutes for a macOS runner.
+
+After the merge: Railway SUCCESS on `4c157bd`, `/health` 200, production's
+`openapi.json` declares `ReturnRateView` and `BalancePointView` on the two
+routes, both answer 401 signed out.
+
+**Not verified, and cannot be without a linked account:** that a real broker
+answer has the shape the SDK's types describe. The routes log a row count
+per account at INFO and unexpected key names at WARNING; read Railway's log
+after the first real use.
+
+**What the website shows differently from this deploy:** "Account value" on
+`/account/brokerage` starts to render for accounts whose broker reports a
+history. Its Performance tiles still print a dash (the page looks for field
+names the broker does not send, and guesses the unit). Left for the website
+revamp.
+
 ## Stops
 
 None.
