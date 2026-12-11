@@ -107,7 +107,7 @@ enum Fmt {
 
     /// A dollar gain or loss: "+$412.50", "-$88.10".
     static func signedMoney(_ v: Double) -> String {
-        (v < 0 ? "-" : "+") + abs(v).formatted(.currency(code: "USD").precision(.fractionLength(2)))
+        MoneyText.signed(v)
     }
 
     static func multiple(_ v: Double?) -> String {

@@ -35,6 +35,13 @@ struct MainTabView: View {
                 .tag(AppTab.plans)
         }
         .environment(router)
+        #if DEBUG
+        // `-demoPlans` / `-demoYourTrading`: start on Plans, for screenshots.
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-demoPlans") || args.contains("-demoYourTrading") { router.tab = .plans }
+        }
+        #endif
         // What the two tabs and Account need, before either is opened: the
         // trades (Plans' badge) and whether the agent is on (Account's row).
         .task(id: session.isSignedIn) {

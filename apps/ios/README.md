@@ -363,6 +363,42 @@ The app is **Today** and **Plans**, with an **Account** button at the top right 
 - **The watchlist** stays on the device (UserDefaults), across sign-out and sign-in.
 - Checked against: `TwoTabsTests` (5); the sample account and signed out on an iPhone 17e (390 × 844), light, dark and one larger text size.
 
+## Your trading (revamp G1)
+
+The user's own record, read back from their broker. Reached from one row at
+the top of Plans; the screen is pushed on Plans' stack.
+
+- **The request:** `GET /api/snaptrade/behavior?start_date=` for the range
+  picked (1M, 6M, 1Y; 1Y first), counted back from today in the phone's
+  calendar. Read once per range per visit (`TradingRecordStore`), again on
+  Try again or pull to refresh, and forgotten at sign-out. The backend asks
+  the broker on every call and saves nothing.
+- **Opening Plans reads nothing** for the row. After the screen has read a
+  range, the row shows that realised figure and its dates. Signed out the
+  row opens sign-in; with no broker linked (if Today has already read the
+  link) it opens Brokerage.
+- **The app computes no figure.** Every number is the route's, formatted
+  through `MoneyText` and `PercentText`. The words, and the three rules they
+  keep, are in `TradingRecordText`: the win rate is always in one block with
+  the average win and loss (and the sentence comparing them when there is a
+  ratio); "winners held / losers held" shows only when `holds_losers_longer`
+  is not null; every line of what was left out is shown, zero or not.
+- **States:** loading (the page's shape), no trades, bought but nothing
+  closed, broker unreadable (502/503) with Try again, too many reads (429)
+  with Try again, no broker linked, links switched off, signed out.
+- **Still to come:** the broker's own return figures (G3) and worth changing
+  and timing (G2), between the record and what was left out.
+- **Sample account:** `DemoTrading`: 1Y is a year with an excluded split
+  stock, sales with no cost basis, open lots, a split accounted for and fees;
+  6M and 1M are a short recent stretch. Launch arguments `-demoTradingNone`,
+  `-demoTradingOpen`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
+  `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
+  `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
+  screenshots.
+- Checked against: `TradingRecordTests` (16) with the generated client; the
+  sample account on an iPhone 17e, light, dark and the largest text size
+  (`docs/ios-polish/g1/`). Not checked against a real linked account.
+
 ## Plans: trades kept from the trade screen (revamp B4)
 
 - **Watch** (beside "Trade now" on the trade screen) keeps the trade, watching. **"I placed it"** (on "Take it to your broker", or on a watched trade) records the price and size the user entered at the broker. Livermore places no order; the requests are `/api/trades*` and `/api/me/notices/read` only.

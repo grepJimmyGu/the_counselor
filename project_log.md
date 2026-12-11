@@ -8,6 +8,38 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice G1: "Your trading" on the phone, the record
+
+Jimmy, 2026-12-11: put the website's trading-behaviour analysis on the phone
+("yes start building all G1/G2/G3, no need to ask"). G1 is the record; G2
+(worth changing, timing) and G3 (the broker's own figures) follow.
+
+- **A row at the top of Plans** opens "Your trading". Opening Plans reads
+  nothing for it: the row shows the realised figure and its dates only after
+  the screen has read them this visit, and forgets them at sign-out. Signed
+  out it opens sign-in; with no broker linked (known from Today's read) it
+  opens the link screen.
+- **The screen** reads `GET /api/snaptrade/behavior` for 1M, 6M or 1Y (1Y
+  first), once per range per visit. It shows the range asked for and the
+  first and last trade dates returned; realised profit and loss; closed
+  trades; the median hold (average only when there is no median); the win
+  rate in one block with the average win, the average loss and the sentence
+  comparing them; winners and losers held only when the backend says which
+  was longer; traded most; made and lost the most; and every line of what
+  was left out, zero or not.
+- **Each state has its own line:** no trades, bought but nothing closed, the
+  broker couldn't be read (502/503, with Try again), too many reads (429),
+  no broker linked, and signed out.
+- The app computes no figure of its own. The sentence rules live in
+  `TradingRecordText` (LivermoreKit) so the tests can pin them.
+- The sample account answers from fixtures shaped like the real answer
+  (`DemoTrading`), with launch arguments for every state. Nothing on the
+  screen writes anything.
+
+Not measured: how long `/behavior` takes. It asks the broker on every call
+(one call per account per 250 activities, up to 40 pages, accounts in turn),
+and no real linked account was available to time it against.
+
 ## 2026-12-06 — News & sentiment: a stored score of 0 came back as its default
 
 Seen while capturing the iOS polish pass: MSFT's Risk score read 0/100 on the
