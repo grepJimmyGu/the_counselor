@@ -56,6 +56,8 @@ filter:
     - /api/snaptrade/orders/place
     # An order entered at the broker by hand, read back (PRD-44)
     - /api/snaptrade/orders/option
+    # Your trading: the record read back (revamp G1)
+    - /api/snaptrade/behavior
     # Market strip and sparklines; daily history for the price chart
     - /api/market/overview
     - /api/data/daily/{symbol}
