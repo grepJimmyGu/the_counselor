@@ -165,6 +165,9 @@ public final class TradingRecordStore {
     public private(set) var asked: [TradingRange: TradingAsk] = [:]
     /// The range most recently read with closed trades: what the Plans row shows.
     public private(set) var lastRead: TradingRange?
+    /// The timing block (G2): one read per visit, apart from the ranges. Its
+    /// route answers 429 past 30 reads an hour.
+    public private(set) var timing: TradingTimingState?
     /// Bumped at sign-out, so an answer still on its way is dropped.
     private var generation = 0
 
@@ -207,8 +210,27 @@ public final class TradingRecordStore {
         }
     }
 
+    /// Reads timing once per visit; `force` reads it again (Try again).
+    public func loadTiming(force: Bool = false) async {
+        // A failed read is not retried on its own: each retry costs one of
+        // the 30 reads an hour.
+        if !force, timing != nil { return }
+        timing = .loading
+        let started = generation
+        do throws(APIFailure) {
+            let view = try await service.timing()
+            guard started == generation else { return }
+            timing = TradingTimingState(timing: view)
+        } catch {
+            guard started == generation else { return }
+            if error == .notSignedIn { onSessionExpired?() }
+            timing = TradingTimingState(failure: error)
+        }
+    }
+
     func reset() {
         generation += 1
+        timing = nil
         states = [:]
         asked = [:]
         lastRead = nil

@@ -58,6 +58,8 @@ filter:
     - /api/snaptrade/orders/option
     # Your trading: the record read back (revamp G1)
     - /api/snaptrade/behavior
+    # Your trading: timing over the whole record (revamp G2)
+    - /api/mirror/timing
     # Market strip and sparklines; daily history for the price chart
     - /api/market/overview
     - /api/data/daily/{symbol}

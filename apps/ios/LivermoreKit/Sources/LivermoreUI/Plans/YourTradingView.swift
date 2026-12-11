@@ -90,6 +90,27 @@ struct YourTradingView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+            #if DEBUG
+            // `-demoTradingAt worth|timing|leftout`, `-demoTradingRange 1M|6M|1Y`:
+            // open on a block or range, for screenshots.
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                func value(_ flag: String) -> String? {
+                    args.firstIndex(of: flag).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                }
+                if let picked = value("-demoTradingRange").flatMap(TradingRange.init(rawValue:)) { range = picked }
+                if let target = value("-demoTradingAt") {
+                    try? await Task.sleep(for: .seconds(2))
+                    proxy.scrollTo(target, anchor: .top)
+                }
+            }
+            #endif
+        }
+    }
+
+    private var list: some View {
         List {
             Group {
                 if session.isDemo { SampleDataNotice() }
@@ -123,6 +144,13 @@ struct YourTradingView: View {
                         .listRowInsets(EdgeInsets())
                     }
                     content(store.state(range) ?? .loading)
+                    // Its own read, period and failure (G2, R50, R54).
+                    TimingSection(state: store.timing ?? .loading) {
+                        Task { await store.loadTiming(force: true) }
+                    }
+                    if let record = store.state(range)?.record {
+                        LeftOutSection(record: record)
+                    }
                 }
             }
             .listRowBackground(Color.surface)
@@ -137,6 +165,9 @@ struct YourTradingView: View {
         }
         .task(id: TaskKey(range: range, open: isOpen)) {
             if isOpen { await store.load(range) }
+        }
+        .task(id: isOpen) {
+            if isOpen { await store.loadTiming() }
         }
         .refreshable {
             if isOpen { await store.load(range, force: true) } else { await link.refresh() }
@@ -160,14 +191,14 @@ struct YourTradingView: View {
             loadingSection
         case .loaded(let record):
             RecordSections(record: record, asked: ask)
-            LeftOutSection(record: record)
+            WorthChangingSection(record: record, asked: ask)
         case .nothingClosed(let record), .earlierSalesOnly(let record):
             Section {
                 Text(TradingRecordText.dates(record, asked: ask)).font(.footnote).foregroundStyle(.inkSecondary)
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-nothing-closed")
-            LeftOutSection(record: record)
+            WorthChangingSection(record: record, asked: ask)
         case .noTrades:
             Section {
                 Text(TradingRecordText.asked(ask)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -339,6 +370,7 @@ private struct HeldView: View {
 /// One stock: what was done in it and what it realised.
 private struct SymbolRow: View {
     let symbol: TradedSymbol
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         AdaptiveRow(alignment: .firstTextBaseline, spacing: 12) {
@@ -346,7 +378,7 @@ private struct SymbolRow: View {
                 Text(symbol.symbol).font(.body.weight(.semibold))
                 Text(detail).font(.footnote).foregroundStyle(.inkSecondary)
             }
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(MoneyText.signed(symbol.realisedPnl))
                 .font(.body.weight(.semibold).monospacedDigit())
                 .foregroundStyle(moneyColor(symbol.realisedPnl))
@@ -358,6 +390,193 @@ private struct SymbolRow: View {
         var text = "\(symbol.buys) \(symbol.buys == 1 ? "buy" : "buys"), \(symbol.sells) \(symbol.sells == 1 ? "sale" : "sales")"
         if symbol.avgHoldingDays != nil { text += " · held \(TradingRecordText.days(symbol.avgHoldingDays)) on average" }
         return text
+    }
+}
+
+// MARK: - Worth changing (G2, R51)
+
+/// From the same answer as the record, so it follows the range picked and
+/// the record's dates. Nothing shows when the answer has no part of it.
+private struct WorthChangingSection: View {
+    let record: TradingBehavior
+    let asked: TradingAsk
+
+    var body: some View {
+        let ceiling = WorthChangingText.ceiling(record)
+        let none = WorthChangingText.noCeilingLine(record)
+        let exits = WorthChangingText.exits(record)
+        let fills = WorthChangingText.fills(record)
+        if ceiling != nil || none != nil || exits != nil || fills != nil {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    // The record's own dates: this block is the same answer (R50).
+                    Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
+                    if let ceiling {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ceiling.headline).heroFont()
+                                .accessibilityIdentifier("worth-changing-ceiling")
+                            Text(ceiling.sentence).font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else if let none {
+                        Text(none).font(.subheadline).foregroundStyle(.inkSecondary)
+                            .accessibilityIdentifier("worth-changing-no-ceiling")
+                    }
+                    if let exits { part("When you sold", exits, id: "worth-changing-exits") }
+                    if let fills { part("The prices you filled at", fills, id: "worth-changing-fills") }
+                }
+                .padding(.vertical, 6)
+            } header: { Text("Worth changing").sectionByline() }
+            .id("worth")
+        }
+    }
+
+    private func part(_ title: String, _ lines: [String], id: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                Text(line).font(.subheadline)
+                    .foregroundStyle(index == lines.count - 1 ? Color.inkSecondary : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.well, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - Timing (G2, R50–R52)
+
+/// Timing over the whole record the broker gave: its own dates, the two
+/// costliest habits with their trades, how far trades went against the
+/// user, and the measured share, always.
+private struct TimingSection: View {
+    let state: TradingTimingState
+    let retry: () -> Void
+
+    var body: some View {
+        Section {
+            switch state {
+            case .loading:
+                VStack(alignment: .leading, spacing: 10) {
+                    SkeletonBlock(height: 12, width: 240)
+                    SkeletonBlock(height: 90)
+                    SkeletonBlock(height: 90)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement()
+                .accessibilityLabel("Reading your timing")
+            case .loaded(let timing):
+                Text(TimingText.dates(timing)).font(.footnote).foregroundStyle(.inkSecondary)
+                    .accessibilityIdentifier("timing-dates")
+                Text(TimingText.notAdditive).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(TimingText.habits(timing), id: \.key) { HabitView(habit: $0) }
+                if let against = TimingText.againstYou(timing) { AgainstYouView(against: against) }
+                Text(TimingText.coverage(timing)).font(.footnote).foregroundStyle(.inkSecondary)
+                    .accessibilityIdentifier("timing-coverage")
+            case .nothingMeasured(let timing):
+                Text(TimingText.dates(timing)).font(.footnote).foregroundStyle(.inkSecondary)
+                Text(state.line ?? "").foregroundStyle(.inkSecondary)
+                Text(TimingText.coverage(timing)).font(.footnote).foregroundStyle(.inkSecondary)
+            case .brokerUnreadable, .tooManyReads, .failed:
+                Text(state.line ?? "").foregroundStyle(.inkSecondary)
+                Button("Try again", action: retry)
+            }
+        } header: { Text("Timing, whole record").sectionByline() }
+        .id("timing")
+        .accessibilityIdentifier("timing")
+    }
+}
+
+/// One habit: what it cost, what that figure is, and the trades behind it.
+private struct HabitView: View {
+    let habit: TimingText.Habit
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AdaptiveRow(alignment: .firstTextBaseline, spacing: 12) {
+                Text(habit.title).font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                // Side by side only: stacked, a spacer would open a gap.
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    Text(habit.dollars).font(.body.weight(.semibold).monospacedDigit())
+                    Text(habit.count).font(.footnote).foregroundStyle(.inkSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Text(habit.meaning).font(.footnote).foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            // A habit with no trades draws no table.
+            if !habit.rows.isEmpty {
+                if typeSize.isAccessibilitySize {
+                    ForEach(Array(habit.rows.enumerated()), id: \.offset) { _, row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.symbol).font(.subheadline.weight(.semibold))
+                            if let units = row.units { Text(units).font(.footnote).foregroundStyle(.inkSecondary) }
+                            Text("Opened \(row.opened)").font(.footnote).foregroundStyle(.inkSecondary)
+                            ForEach(Array(zip(habit.columns, row.values).enumerated()), id: \.offset) { _, pair in
+                                Text("\(pair.0): \(pair.1)").font(.footnote.monospacedDigit())
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                } else {
+                    Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 6) {
+                        GridRow {
+                            Text("Trade, opened").gridColumnAlignment(.leading)
+                            ForEach(habit.columns, id: \.self) { Text($0).multilineTextAlignment(.trailing) }
+                        }
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.inkSecondary)
+                        ForEach(Array(habit.rows.enumerated()), id: \.offset) { _, row in
+                            GridRow {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(row.symbol).font(.footnote.weight(.semibold))
+                                    if let units = row.units { Text(units).font(.caption2).foregroundStyle(.inkSecondary) }
+                                    Text(row.opened).font(.caption2).foregroundStyle(.inkSecondary)
+                                        .lineLimit(1).minimumScaleFactor(0.9)
+                                }
+                                .gridColumnAlignment(.leading)
+                                ForEach(Array(row.values.enumerated()), id: \.offset) { _, value in
+                                    Text(value).font(.footnote.monospacedDigit())
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                if let shown = habit.shown {
+                    Text(shown).font(.caption).foregroundStyle(.inkSecondary)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityIdentifier("timing-habit-\(habit.key)")
+    }
+}
+
+/// How far trades went against the user while held, each with its count.
+private struct AgainstYouView: View {
+    let against: TimingText.AgainstYou
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("How far trades went against you").font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let worked = against.worked { FigureRow(label: "Trades that worked (\(worked.count))", value: worked.value) }
+            if let didnt = against.didnt { FigureRow(label: "Trades that didn't (\(didnt.count))", value: didnt.value) }
+            Text(against.note).font(.footnote).foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 6)
+        .accessibilityIdentifier("timing-against-you")
     }
 }
 
@@ -375,6 +594,7 @@ private struct LeftOutSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { Text("What was left out").sectionByline() }
+        .id("leftout")
         .accessibilityIdentifier("your-trading-left-out")
     }
 }
