@@ -50,12 +50,15 @@ public enum TradingRecordText {
         return date.formatted(style)
     }
 
-    /// The dates on the record (R50): the range asked for, then the first and
-    /// last trade the backend found in it.
-    public static func dates(_ record: TradingBehavior, range: TradingRange, asked startDate: String,
-                             locale: Locale = .current) -> String {
-        let from = day(startDate, locale: locale) ?? startDate
-        var line = "\(range.label): \(from) to today."
+    /// The range as it was asked: "Last 12 months: Dec 11, 2025 to Dec 11, 2026."
+    public static func asked(_ ask: TradingAsk, locale: Locale = .current) -> String {
+        "\(ask.range.label): \(day(ask.start, locale: locale) ?? ask.start) to \(day(ask.end, locale: locale) ?? ask.end)."
+    }
+
+    /// The dates on the record (R50): the range as it was asked, then the
+    /// first and last trade the backend found in it.
+    public static func dates(_ record: TradingBehavior, asked ask: TradingAsk, locale: Locale = .current) -> String {
+        var line = asked(ask, locale: locale)
         if let first = day(record.windowStart, locale: locale), let last = day(record.windowEnd, locale: locale) {
             line += first == last ? " Trades found on \(first)." : " Trades found from \(first) to \(last)."
         } else {
@@ -152,46 +155,65 @@ public enum TradingRecordText {
         }
     }
 
+    /// The Plans row's dates: the range as asked, then the trades found.
+    public static func rowDates(_ record: TradingBehavior, asked ask: TradingAsk, locale: Locale = .current) -> String {
+        let range = "\(day(ask.start, locale: locale) ?? ask.start) to \(day(ask.end, locale: locale) ?? ask.end)"
+        guard let first = day(record.windowStart, locale: locale), let last = day(record.windowEnd, locale: locale) else {
+            return range
+        }
+        return "\(range); trades \(first) to \(last)"
+    }
+
+    /// One line of what was left out. `dropsAStock` marks a stock left out of
+    /// every figure, which the screen sets apart.
+    public struct LeftOutLine: Equatable, Sendable {
+        public let text: String
+        public let dropsAStock: Bool
+    }
+
     /// Every line, in order, whether or not it is zero.
-    public static func leftOut(_ record: TradingBehavior) -> [String] {
-        var lines: [String] = []
+    public static func leftOut(_ record: TradingBehavior) -> [LeftOutLine] {
+        var lines: [LeftOutLine] = []
+        func add(_ text: String, dropsAStock: Bool = false) { lines.append(LeftOutLine(text: text, dropsAStock: dropsAStock)) }
 
         let excluded = (record.excluded ?? []).compactMap { pair -> (String, String)? in
             guard let symbol = pair.first else { return nil }
             return (symbol, pair.count > 1 ? pair[1] : "")
         }
         if excluded.isEmpty {
-            lines.append("No stock is left out.")
+            add("No stock is left out.")
         } else {
             for (symbol, code) in excluded {
-                lines.append("\(symbol) is left out of everything above: \(reason(code)).")
+                add("\(symbol) is left out of everything above: \(reason(code)).", dropsAStock: true)
             }
         }
 
         let total = record.symbolsTotal ?? 0
         let included = record.symbolsIncluded ?? 0
-        lines.append("Measured on \(included) of \(total) \(total == 1 ? "stock" : "stocks") you traded, matching each sale to the oldest shares bought in the same account.")
+        add("Measured on \(included) of \(total) \(total == 1 ? "stock" : "stocks") you traded, matching each sale to the oldest shares bought in the same account.")
 
         let unmatched = record.unmatchedSells ?? 0
-        if unmatched == 0 {
-            lines.append("Every sale had its purchase in this range.")
+        if record.totalSells == 0 {
+            add("No sales in this range.")
+        } else if unmatched == 0 {
+            add("Every sale had its purchase in this range.")
         } else {
             let symbols = (record.unmatchedSellSymbols ?? []).joined(separator: ", ")
             let what = unmatched == 1 ? "1 sale" : "\(unmatched) sales"
-            lines.append("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") closed a position opened before this range. There is no cost basis for \(unmatched == 1 ? "it" : "them") here, so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
+            add("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") closed a position opened before this range. There is no cost basis for \(unmatched == 1 ? "it" : "them") here, so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
         }
 
         let open = record.openLots ?? 0
-        lines.append(open == 0
+        add(open == 0
             ? "No lots are still open."
             : "\(open == 1 ? "1 lot is" : "\(open) lots are") still open; gains and losses not yet taken aren't counted.")
 
         let splits = record.splitsAdjusted ?? 0
-        lines.append(splits == 0
+        add(splits == 0
             ? "No stock splits needed accounting for."
             : "\(splits == 1 ? "1 stock split was" : "\(splits) stock splits were") accounted for so share counts line up. This changes no dollars.")
 
-        lines.append("Fees are taken off: \(MoneyText.plain(record.feesPaid)) paid in this range.")
+        add("Fees are taken off: \(MoneyText.plain(record.feesPaid)) paid in this range.")
         return lines
     }
 }

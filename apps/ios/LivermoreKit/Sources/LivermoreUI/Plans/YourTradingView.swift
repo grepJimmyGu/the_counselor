@@ -49,7 +49,7 @@ struct YourTradingRow: View {
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(moneyColor(latest.record.realisedPnl))
                         }
-                        Text(rowDates(latest.range, latest.record))
+                        Text(TradingRecordText.rowDates(latest.record, asked: latest.asked))
                             .font(.footnote).foregroundStyle(.inkSecondary)
                     } else {
                         Text("Your record from your broker: what you closed, won and lost.")
@@ -61,12 +61,6 @@ struct YourTradingRow: View {
         }
     }
 
-    private func rowDates(_ range: TradingRange, _ record: TradingBehavior) -> String {
-        if let first = TradingRecordText.day(record.windowStart), let last = TradingRecordText.day(record.windowEnd) {
-            return "\(range.label), trades \(first) to \(last)"
-        }
-        return range.label
-    }
 }
 
 // MARK: - The screen
@@ -165,18 +159,18 @@ struct YourTradingView: View {
         case .loading:
             loadingSection
         case .loaded(let record):
-            RecordSections(record: record, range: range)
+            RecordSections(record: record, asked: ask)
             LeftOutSection(record: record)
-        case .nothingClosed(let record):
+        case .nothingClosed(let record), .earlierSalesOnly(let record):
             Section {
-                Text(dates(record)).font(.footnote).foregroundStyle(.inkSecondary)
+                Text(TradingRecordText.dates(record, asked: ask)).font(.footnote).foregroundStyle(.inkSecondary)
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-nothing-closed")
             LeftOutSection(record: record)
         case .noTrades:
             Section {
-                Text(askedLine).font(.footnote).foregroundStyle(.inkSecondary)
+                Text(TradingRecordText.asked(ask)).font(.footnote).foregroundStyle(.inkSecondary)
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-no-trades")
@@ -189,14 +183,9 @@ struct YourTradingView: View {
         }
     }
 
-    private var askedLine: String {
-        let start = range.startDate()
-        return "\(range.label): \(TradingRecordText.day(start) ?? start) to today."
-    }
-
-    private func dates(_ record: TradingBehavior) -> String {
-        TradingRecordText.dates(record, range: range, asked: range.startDate())
-    }
+    /// The dates this range's answer was asked with (R50). An answer is
+    /// always stored with its dates; the fallback is never printed in practice.
+    private var ask: TradingAsk { store.asked[range] ?? range.asked() }
 
     /// The page's shape while the broker is read.
     private var loadingSection: some View {
@@ -218,14 +207,14 @@ struct YourTradingView: View {
 
 private struct RecordSections: View {
     let record: TradingBehavior
-    let range: TradingRange
+    let asked: TradingAsk
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
                 // Dates above the headline (R50).
-                Text(TradingRecordText.dates(record, range: range, asked: range.startDate()))
+                Text(TradingRecordText.dates(record, asked: asked))
                     .font(.footnote).foregroundStyle(.inkSecondary)
                     .accessibilityIdentifier("your-trading-dates")
 
@@ -381,8 +370,8 @@ private struct LeftOutSection: View {
     var body: some View {
         Section {
             ForEach(Array(TradingRecordText.leftOut(record).enumerated()), id: \.offset) { _, line in
-                Text(line).font(.footnote)
-                    .foregroundStyle(line.contains("left out of everything") ? Color.caution : .inkSecondary)
+                Text(line.text).font(.footnote)
+                    .foregroundStyle(line.dropsAStock ? Color.caution : .inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { Text("What was left out").sectionByline() }

@@ -32,9 +32,36 @@ public enum TradingRange: String, CaseIterable, Identifiable, Sendable {
     /// The first day asked for, counted back from `today` in the phone's
     /// calendar: the `start_date` sent to the backend ("2025-12-11").
     public func startDate(from today: Date = .now, calendar: Calendar = .current) -> String {
-        let start = calendar.date(byAdding: .month, value: -months, to: today) ?? today
-        let parts = calendar.dateComponents([.year, .month, .day], from: start)
+        Self.isoDay(calendar.date(byAdding: .month, value: -months, to: today) ?? today, calendar: calendar)
+    }
+
+    /// A day in the phone's calendar as the backend writes dates: "2026-12-11".
+    static func isoDay(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// The dates a read asks for: the `start_date` sent and the day it was read.
+    public func asked(on today: Date = .now, calendar: Calendar = .current) -> TradingAsk {
+        TradingAsk(range: self, start: startDate(from: today, calendar: calendar),
+                   end: Self.isoDay(today, calendar: calendar))
+    }
+}
+
+/// The dates one read was asked with, kept with its answer so the screen and
+/// the Plans row print the dates that were sent, not ones worked out again
+/// later (R50). ISO days: "2025-12-11".
+public struct TradingAsk: Equatable, Sendable {
+    public let range: TradingRange
+    /// The `start_date` sent.
+    public let start: String
+    /// The day the record was read; the range runs to it.
+    public let end: String
+
+    public init(range: TradingRange, start: String, end: String) {
+        self.range = range
+        self.start = start
+        self.end = end
     }
 }
 
@@ -62,8 +89,12 @@ public enum TradingRecordState: Equatable, Sendable {
     case loading
     /// No trade of any kind in the range.
     case noTrades
-    /// Bought in the range, sold nothing that closed a position.
+    /// Bought in the range and closed nothing in it. Any sales closed
+    /// positions opened before the range.
     case nothingClosed(TradingBehavior)
+    /// Sold in the range, bought nothing in it: every sale closed a position
+    /// opened before the range, so none has a cost to measure against.
+    case earlierSalesOnly(TradingBehavior)
     case loaded(TradingBehavior)
     /// 502 or 503: the broker could not be read.
     case brokerUnreadable
@@ -75,8 +106,10 @@ public enum TradingRecordState: Equatable, Sendable {
     public init(record: TradingBehavior) {
         if record.roundTrips > 0 {
             self = .loaded(record)
-        } else if record.totalBuys > 0 || record.totalSells > 0 {
+        } else if record.totalBuys > 0 {
             self = .nothingClosed(record)
+        } else if record.totalSells > 0 {
+            self = .earlierSalesOnly(record)
         } else {
             self = .noTrades
         }
@@ -95,7 +128,10 @@ public enum TradingRecordState: Equatable, Sendable {
         switch self {
         case .loading, .loaded: nil
         case .noTrades: "No trades in this range."
+        case .nothingClosed(let record) where record.totalSells > 0:
+            "You bought in this range, and your sales in it closed positions opened before it, so no trade both opened and closed in this range."
         case .nothingClosed: "You bought in this range but haven't closed a position yet, so there is nothing to measure until you sell."
+        case .earlierSalesOnly: "You sold in this range, but the shares were bought before it, so there is no cost to measure the sales against."
         case .brokerUnreadable: "Your broker couldn't be read just now."
         case .tooManyReads: "Your trading has been read too many times in the last hour. Try again later."
         case .failed(let message): message
@@ -112,7 +148,7 @@ public enum TradingRecordState: Equatable, Sendable {
 
     public var record: TradingBehavior? {
         switch self {
-        case .loaded(let record), .nothingClosed(let record): record
+        case .loaded(let record), .nothingClosed(let record), .earlierSalesOnly(let record): record
         default: nil
         }
     }
@@ -125,7 +161,9 @@ public enum TradingRecordState: Equatable, Sendable {
 @Observable
 public final class TradingRecordStore {
     public private(set) var states: [TradingRange: TradingRecordState] = [:]
-    /// The range read most recently with a record: what the Plans row shows.
+    /// The dates each range was last asked with (R50).
+    public private(set) var asked: [TradingRange: TradingAsk] = [:]
+    /// The range most recently read with closed trades: what the Plans row shows.
     public private(set) var lastRead: TradingRange?
     /// Bumped at sign-out, so an answer still on its way is dropped.
     private var generation = 0
@@ -141,10 +179,12 @@ public final class TradingRecordStore {
 
     public func state(_ range: TradingRange) -> TradingRecordState? { states[range] }
 
-    /// The record the Plans row shows, with the range it was read for.
-    public var latest: (range: TradingRange, record: TradingBehavior)? {
-        guard let range = lastRead, let record = states[range]?.record else { return nil }
-        return (range, record)
+    /// The record the Plans row shows, with the dates it was asked with.
+    /// Only a range with closed trades: with nothing closed the realised
+    /// figure is not a measure of anything.
+    public var latest: (asked: TradingAsk, record: TradingBehavior)? {
+        guard let range = lastRead, case .loaded(let record) = states[range], let asked = asked[range] else { return nil }
+        return (asked, record)
     }
 
     /// Reads `range` once per visit; `force` reads it again (Try again, pull
@@ -153,11 +193,13 @@ public final class TradingRecordStore {
         if !force, let state = states[range], !state.canRetry { return }
         states[range] = .loading
         let started = generation
+        let ask = range.asked(on: today())
         do throws(APIFailure) {
-            let record = try await service.behavior(startDate: range.startDate(from: today()))
+            let record = try await service.behavior(startDate: ask.start)
             guard started == generation else { return }
+            asked[range] = ask
             states[range] = TradingRecordState(record: record)
-            if states[range]?.record != nil { lastRead = range }
+            if case .loaded = states[range] { lastRead = range }
         } catch {
             guard started == generation else { return }
             if error == .notSignedIn { onSessionExpired?() }
@@ -168,6 +210,7 @@ public final class TradingRecordStore {
     func reset() {
         generation += 1
         states = [:]
+        asked = [:]
         lastRead = nil
     }
 }

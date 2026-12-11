@@ -383,19 +383,23 @@ the top of Plans; the screen is pushed on Plans' stack.
   the average win and loss (and the sentence comparing them when there is a
   ratio); "winners held / losers held" shows only when `holds_losers_longer`
   is not null; every line of what was left out is shown, zero or not.
+- **Dates (R50):** each answer is kept with the dates it was asked with
+  (the `start_date` sent and the day it was read), and the screen and the row
+  print those: "Last 12 months: Dec 11, 2025 to Dec 11, 2026".
 - **States:** loading (the page's shape), no trades, bought but nothing
-  closed, broker unreadable (502/503) with Try again, too many reads (429)
+  closed, sold only shares bought before the range, bought and sold only
+  earlier shares, broker unreadable (502/503) with Try again, too many reads (429)
   with Try again, no broker linked, links switched off, signed out.
 - **Still to come:** the broker's own return figures (G3) and worth changing
   and timing (G2), between the record and what was left out.
 - **Sample account:** `DemoTrading`: 1Y is a year with an excluded split
   stock, sales with no cost basis, open lots, a split accounted for and fees;
   6M and 1M are a short recent stretch. Launch arguments `-demoTradingNone`,
-  `-demoTradingOpen`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
+  `-demoTradingOpen`, `-demoTradingSalesOnly`, `-demoTradingMixed`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (16) with the generated client; the
+- Checked against: `TradingRecordTests` (18) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
   (`docs/ios-polish/g1/`). Not checked against a real linked account.
 

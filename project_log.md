@@ -21,13 +21,16 @@ Jimmy, 2026-12-11: put the website's trading-behaviour analysis on the phone
   opens the link screen.
 - **The screen** reads `GET /api/snaptrade/behavior` for 1M, 6M or 1Y (1Y
   first), once per range per visit. It shows the range asked for and the
-  first and last trade dates returned; realised profit and loss; closed
+  first and last trade dates returned (both the dates actually sent, kept
+  with the answer); realised profit and loss; closed
   trades; the median hold (average only when there is no median); the win
   rate in one block with the average win, the average loss and the sentence
   comparing them; winners and losers held only when the backend says which
   was longer; traded most; made and lost the most; and every line of what
   was left out, zero or not.
-- **Each state has its own line:** no trades, bought but nothing closed, the
+- **Each state has its own line:** no trades, bought but nothing closed,
+  sold only shares bought before the range, bought and sold only earlier
+  shares, the
   broker couldn't be read (502/503, with Try again), too many reads (429),
   no broker linked, and signed out.
 - The app computes no figure of its own. The sentence rules live in

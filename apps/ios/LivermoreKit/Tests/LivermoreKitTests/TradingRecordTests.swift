@@ -34,6 +34,12 @@ private func decoded(_ json: String) async throws -> TradingBehavior {
     return try #require(store.state(.year)?.record)
 }
 
+/// A clock the test moves.
+private final class Clock: @unchecked Sendable {
+    var now: Date
+    init(_ now: Date) { self.now = now }
+}
+
 @MainActor
 @Suite("Your trading (G1)")
 struct TradingRecordTests {
@@ -41,7 +47,8 @@ struct TradingRecordTests {
 
     @Test("every sample fixture decodes through the generated client")
     func fixturesDecode() async throws {
-        for json in [DemoTrading.year, DemoTrading.recent, DemoTrading.openOnly, DemoTrading.none] {
+        for json in [DemoTrading.year, DemoTrading.recent, DemoTrading.openOnly, DemoTrading.salesOnly,
+                     DemoTrading.mixed, DemoTrading.none] {
             let (store, _) = store(.json(status: 200, json))
             await store.load(.year)
             let state = try #require(store.state(.year))
@@ -84,7 +91,7 @@ struct TradingRecordTests {
         await session.tradingRecord.load(.year)
         #expect(transport.requests.filter { $0.operationID == behaviorOp }.count == 1)
         let latest = try #require(session.tradingRecord.latest)
-        #expect(latest.range == .year && latest.record.realisedPnl == -1284.0)
+        #expect(latest.asked.range == .year && latest.record.realisedPnl == -1284.0)
 
         await session.tradingRecord.load(.year, force: true)
         #expect(transport.requests.filter { $0.operationID == behaviorOp }.count == 2)
@@ -114,6 +121,8 @@ struct TradingRecordTests {
     @Test("each state has its own plain line", arguments: [
         (MockTransport.Reply.json(status: 200, DemoTrading.none), "No trades in this range."),
         (.json(status: 200, DemoTrading.openOnly), "You bought in this range but haven't closed a position yet, so there is nothing to measure until you sell."),
+        (.json(status: 200, DemoTrading.salesOnly), "You sold in this range, but the shares were bought before it, so there is no cost to measure the sales against."),
+        (.json(status: 200, DemoTrading.mixed), "You bought in this range, and your sales in it closed positions opened before it, so no trade both opened and closed in this range."),
         (.json(status: 502, #"{"detail":"Couldn't read your trading history."}"#), "Your broker couldn't be read just now."),
         (.json(status: 503, #"{"detail":"Brokerage connections aren't available right now."}"#), "Your broker couldn't be read just now."),
         (.json(status: 429, #"{"detail":"Too many requests."}"#), "Your trading has been read too many times in the last hour. Try again later."),
@@ -146,7 +155,11 @@ struct TradingRecordTests {
         guard case .nothingClosed(let record) = store.state(.month) else {
             Issue.record("expected nothingClosed"); return
         }
-        #expect(TradingRecordText.leftOut(record).contains("3 lots are still open; gains and losses not yet taken aren't counted."))
+        let lines = TradingRecordText.leftOut(record).map(\.text)
+        #expect(lines.contains("3 lots are still open; gains and losses not yet taken aren't counted."))
+        // No sales: the sale line says so rather than claiming each had its purchase.
+        #expect(lines.contains("No sales in this range."))
+        #expect(!lines.contains("Every sale had its purchase in this range."))
     }
 
     @Test("an expired session signs out")
@@ -203,7 +216,7 @@ struct TradingRecordTests {
         var sentences: [String] = []
         for json in [DemoTrading.year, DemoTrading.recent] {
             let record = try await decoded(json)
-            sentences += TradingRecordText.leftOut(record)
+            sentences += TradingRecordText.leftOut(record).map(\.text)
             if let block = TradingRecordText.winRate(record) { sentences += [block.comparison ?? ""] }
             if let held = TradingRecordText.held(record) { sentences.append(held.sentence) }
         }
@@ -227,7 +240,7 @@ struct TradingRecordTests {
     @Test("what was left out names every part, whether or not it is zero")
     func leftOut() async throws {
         let year = try await decoded(DemoTrading.year)
-        #expect(TradingRecordText.leftOut(year) == [
+        #expect(TradingRecordText.leftOut(year).map(\.text) == [
             "SMCI is left out of everything above: it split during this range and the buy and sell records don't line up, either as the broker reported them or adjusted for the split.",
             "Measured on 11 of 12 stocks you traded, matching each sale to the oldest shares bought in the same account.",
             "3 sales (GOOGL, META) closed a position opened before this range. There is no cost basis for them here, so they are left out of the profit and loss.",
@@ -236,8 +249,16 @@ struct TradingRecordTests {
             "Fees are taken off: $41.20 paid in this range.",
         ])
         let recent = try await decoded(DemoTrading.recent)
-        let lines = TradingRecordText.leftOut(recent)
+        // Only the dropped stock is set apart, by a flag, not by its wording.
+        #expect(TradingRecordText.leftOut(year).map(\.dropsAStock) == [true, false, false, false, false, false])
+        let lines = TradingRecordText.leftOut(recent).map(\.text)
+        #expect(TradingRecordText.leftOut(recent).allSatisfy { !$0.dropsAStock })
         #expect(lines.count == 6)
+        // Sales, none of them without a purchase: the plain sentence.
+        let matched = try await decoded(DemoTrading.recent
+            .replacingOccurrences(of: #""unmatched_sells":1,"unmatched_sell_symbols":["MSFT"]"#,
+                                  with: #""unmatched_sells":0,"unmatched_sell_symbols":[]"#))
+        #expect(TradingRecordText.leftOut(matched).map(\.text).contains("Every sale had its purchase in this range."))
         #expect(lines.first == "No stock is left out.")
         #expect(lines.contains("No stock splits needed accounting for."))
     }
@@ -252,11 +273,54 @@ struct TradingRecordTests {
     @Test("the record names the range asked for and the trade dates returned")
     func dates() async throws {
         let year = try await decoded(DemoTrading.year)
-        #expect(TradingRecordText.dates(year, range: .year, asked: "2025-12-11", locale: Locale(identifier: "en_US"))
-            == "Last 12 months: Dec 11, 2025 to today. Trades found from Jan 5, 2026 to Dec 9, 2026.")
+        let en = Locale(identifier: "en_US")
+        let ask = TradingRange.year.asked(on: today, calendar: utc)
+        #expect(ask == TradingAsk(range: .year, start: "2025-12-11", end: "2026-12-11"))
+        #expect(TradingRecordText.dates(year, asked: ask, locale: en)
+            == "Last 12 months: Dec 11, 2025 to Dec 11, 2026. Trades found from Jan 5, 2026 to Dec 9, 2026.")
+        #expect(TradingRecordText.rowDates(year, asked: ask, locale: en)
+            == "Dec 11, 2025 to Dec 11, 2026; trades Jan 5, 2026 to Dec 9, 2026")
         #expect(TradingRecordText.hold(year)! == ("Median hold", "9 days"))
         #expect(TradingRecordText.days(0.4) == "same day")
         #expect(TradingRecordText.days(1) == "1 day")
+    }
+
+    @Test("the dates printed are the ones sent, even when shown later from memory")
+    func datesAreTheOnesSent() async throws {
+        let clock = Clock(today)
+        let transport = MockTransport()
+        transport.stub(behaviorOp, .json(status: 200, DemoTrading.year))
+        let client = Client.livermore(serverURL: server, transport: transport, tokens: TokenBox())
+        let store = TradingRecordStore(service: BrokerageService(client: client), today: { clock.now })
+        await store.load(.year)
+        let sent = try #require(transport.requests.first?.path)
+        let asked = try #require(store.asked[.year])
+        #expect(sent == "/api/snaptrade/behavior?start_date=\(asked.start)")
+        // Midnight passes, and two days more: what is shown keeps its dates.
+        clock.now = today.addingTimeInterval(2 * 86_400 + 43_200)
+        #expect(store.asked[.year] == asked)
+        #expect(store.latest?.asked == asked)
+        // A new read asks with the new dates.
+        await store.load(.year, force: true)
+        #expect(store.asked[.year] != asked)
+        #expect(transport.requests.last?.path == "/api/snaptrade/behavior?start_date=\(store.asked[.year]!.start)")
+    }
+
+    @Test("sales only, or buys with earlier sales, keep their record but give the Plans row no figure")
+    func nothingClosedStates() async throws {
+        let (sales, _) = store(.json(status: 200, DemoTrading.salesOnly))
+        await sales.load(.month)
+        guard case .earlierSalesOnly(let record) = sales.state(.month) else {
+            Issue.record("expected earlierSalesOnly"); return
+        }
+        #expect(TradingRecordText.leftOut(record).map(\.text)
+            .contains("3 sales (AAPL, MSFT) closed a position opened before this range. There is no cost basis for them here, so they are left out of the profit and loss."))
+        #expect(sales.latest == nil)
+
+        let (mixed, _) = store(.json(status: 200, DemoTrading.mixed))
+        await mixed.load(.month)
+        guard case .nothingClosed = mixed.state(.month) else { Issue.record("expected nothingClosed"); return }
+        #expect(mixed.latest == nil)
     }
 
     @Test("made and lost the most lists each stock once, highest first")

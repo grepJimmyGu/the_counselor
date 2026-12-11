@@ -13,6 +13,8 @@ import Foundation
 /// Launch arguments, for checking each state (R55):
 ///   `-demoTradingNone`         no trades in the range;
 ///   `-demoTradingOpen`         bought, nothing closed;
+///   `-demoTradingSalesOnly`    sold shares bought before the range, bought nothing;
+///   `-demoTradingMixed`        bought, and sold shares bought before the range;
 ///   `-demoTradingBrokerDown`   the broker can't be read (502);
 ///   `-demoTradingTooMany`      too many reads (429);
 ///   `-demoTradingSlow`         the record answers after three seconds;
@@ -85,6 +87,24 @@ public enum DemoTrading {
      "symbols_total":2,"symbols_included":2,"excluded":[],"splits_seen":0,"splits_adjusted":0,"remedies":[]}
     """
 
+    /// Sold in the range, every sale of shares bought before it; nothing bought.
+    public static let salesOnly = """
+    {"window_start":"2026-11-19","window_end":"2026-12-05","total_buys":0,"total_sells":3,"symbols_traded":2,
+     "round_trips":0,"realised_pnl":0.0,"fees_paid":1.5,"wins":0,"losses":0,
+     "top_symbols_by_trades":[],"top_symbols_by_pnl":[],"worst_symbols_by_pnl":[],
+     "unmatched_sells":3,"unmatched_sell_symbols":["AAPL","MSFT"],"open_lots":0,
+     "symbols_total":2,"symbols_included":2,"excluded":[],"splits_seen":0,"splits_adjusted":0,"remedies":[]}
+    """
+
+    /// Bought in the range, and sold shares bought before it; nothing closed.
+    public static let mixed = """
+    {"window_start":"2026-11-14","window_end":"2026-12-08","total_buys":2,"total_sells":2,"symbols_traded":2,
+     "round_trips":0,"realised_pnl":0.0,"fees_paid":2.0,"wins":0,"losses":0,
+     "top_symbols_by_trades":[],"top_symbols_by_pnl":[],"worst_symbols_by_pnl":[],
+     "unmatched_sells":2,"unmatched_sell_symbols":["META"],"open_lots":2,
+     "symbols_total":2,"symbols_included":2,"excluded":[],"splits_seen":0,"splits_adjusted":0,"remedies":[]}
+    """
+
     /// No trades at all in the range.
     public static let none = """
     {"total_buys":0,"total_sells":0,"symbols_traded":0,"round_trips":0,"realised_pnl":0.0,"fees_paid":0.0,
@@ -102,6 +122,8 @@ public enum DemoTrading {
         if arguments.contains("-demoTradingTooMany") { return (429, #"{"detail":"Too many requests."}"#) }
         if arguments.contains("-demoTradingNone") { return (200, none) }
         if arguments.contains("-demoTradingOpen") { return (200, openOnly) }
+        if arguments.contains("-demoTradingSalesOnly") { return (200, salesOnly) }
+        if arguments.contains("-demoTradingMixed") { return (200, mixed) }
         let cutoff = TradingRange.sixMonths.startDate(from: today)
         if let startDate, startDate < cutoff { return (200, year) }
         return (200, recent)
