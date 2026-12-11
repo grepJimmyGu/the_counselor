@@ -1841,3 +1841,32 @@ def test_bodies_built_by_the_sdks_own_schemas_are_read(
     assert st.get_return_rates(db, user.id, client=api) == [
         {"account_id": "acct-1", "timeframe": "1Y", "return_percent": 5.97,
          "created_date": "2026-08-02T04:00:00Z"}]
+
+
+def test_each_read_logs_its_row_count_and_a_missing_key_by_name(
+    make_user, db: Session, configured, caplog,
+) -> None:
+    """Trap 14, item 4: unverified against a real account, so each read logs
+    how many rows it got (counts only), and a body without the expected key
+    logs its key names at WARNING."""
+    import logging
+
+    user = make_user(email="acct-log@test.com")
+    api = _account_api()
+    st.register_user(db, user.id, client=api)
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        st.get_balance_history(db, user.id, client=api)
+        st.get_return_rates(db, user.id, client=api)
+    infos = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
+    assert "snaptrade: balance_history account=acct-1 rows=2" in infos
+    assert "snaptrade: return_rates account=acct-1 rows=2" in infos
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    # No values in the log.
+    assert not any("41200" in m or "18.4" in m for m in infos)
+
+    caplog.clear()
+    api.account_information.get_account_balance_history.return_value = {"data": [], "total": 0}
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        assert st.get_balance_history(db, user.id, client=api) == []
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == ["snaptrade: balance_history account=acct-1 no 'history' in body; keys=['data', 'total']"]

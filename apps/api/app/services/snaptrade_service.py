@@ -823,6 +823,19 @@ def find_option_orders(
 #   returned nothing for every account.
 
 
+def _log_shape(call: str, account_id: str, body: Any, key: str, count: int) -> None:
+    """Trap 14, item 4: nobody has checked these against a real account, so
+    say what each one returned. Counts only, never values. A 200 body that
+    lacks the expected key is logged with its key names, so a shape the SDK
+    types don't describe shows up in Railway's log instead of as an empty
+    screen."""
+    _log.info("snaptrade: %s account=%s rows=%d", call, account_id, count)
+    if count == 0:
+        keys = sorted(str(k) for k in body.keys()) if hasattr(body, "keys") else [type(body).__name__]
+        if key not in keys:
+            _log.warning("snaptrade: %s account=%s no %r in body; keys=%s", call, account_id, key, keys)
+
+
 def _iso(value: Any) -> Optional[str]:
     """A date or datetime from the SDK (or a test's string) as ISO text."""
     if value is None:
@@ -849,7 +862,8 @@ def get_return_rates(
                 user_id=st_user, user_secret=secret, account_id=account_id,
             )
             body = _body(resp) or {}
-            rows = body.get("data") if isinstance(body, dict) or hasattr(body, "get") else body
+            rows = body.get("data") if hasattr(body, "get") else body
+            _log_shape("return_rates", account_id, body, "data", len(rows or []))
             for r in rows or []:
                 out.append({
                     "account_id": account_id,
@@ -876,6 +890,7 @@ def get_balance_history(
             body = _body(resp) or {}
             history = body.get("history") if hasattr(body, "get") else None
             currency = body.get("currency") if hasattr(body, "get") else None
+            _log_shape("balance_history", account_id, body, "history", len(history or []))
             for item in history or []:
                 out.append({
                     "account_id": account_id,
