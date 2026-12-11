@@ -474,6 +474,8 @@ private struct TimingSection: View {
             case .loaded(let timing):
                 Text(TimingText.dates(timing)).font(.footnote).foregroundStyle(.inkSecondary)
                     .accessibilityIdentifier("timing-dates")
+                Text(TimingText.notAdditive).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(TimingText.habits(timing), id: \.key) { HabitView(habit: $0) }
                 if let against = TimingText.againstYou(timing) { AgainstYouView(against: against) }
                 Text(TimingText.coverage(timing)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -518,7 +520,8 @@ private struct HabitView: View {
                     ForEach(Array(habit.rows.enumerated()), id: \.offset) { _, row in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.symbol).font(.subheadline.weight(.semibold))
-                            Text(row.detail).font(.footnote).foregroundStyle(.inkSecondary)
+                            if let units = row.units { Text(units).font(.footnote).foregroundStyle(.inkSecondary) }
+                            Text("Opened \(row.opened)").font(.footnote).foregroundStyle(.inkSecondary)
                             ForEach(Array(zip(habit.columns, row.values).enumerated()), id: \.offset) { _, pair in
                                 Text("\(pair.0): \(pair.1)").font(.footnote.monospacedDigit())
                             }
@@ -528,7 +531,7 @@ private struct HabitView: View {
                 } else {
                     Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 6) {
                         GridRow {
-                            Text("Trade").gridColumnAlignment(.leading)
+                            Text("Trade, opened").gridColumnAlignment(.leading)
                             ForEach(habit.columns, id: \.self) { Text($0).multilineTextAlignment(.trailing) }
                         }
                         .font(.caption2.weight(.semibold)).foregroundStyle(.inkSecondary)
@@ -536,7 +539,9 @@ private struct HabitView: View {
                             GridRow {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(row.symbol).font(.footnote.weight(.semibold))
-                                    Text(row.detail).font(.caption2).foregroundStyle(.inkSecondary)
+                                    if let units = row.units { Text(units).font(.caption2).foregroundStyle(.inkSecondary) }
+                                    Text(row.opened).font(.caption2).foregroundStyle(.inkSecondary)
+                                        .lineLimit(1).minimumScaleFactor(0.9)
                                 }
                                 .gridColumnAlignment(.leading)
                                 ForEach(Array(row.values.enumerated()), id: \.offset) { _, value in

@@ -95,14 +95,22 @@ struct TradingTimingTests {
     func exits() async throws {
         let year = try await record(DemoTrading.year)
         #expect(WorthChangingText.exits(year, locale: en) == [
-            "What you sold is worth $2,140.55 more today than what you sold it for, most of it NVDA. This counts exits only, and assumes you would have held every one of them to today.",
+            "What you sold is worth $2,140.55 more at the close of Dec 10, 2026 than what you sold it for, most of it NVDA. This counts exits only, and assumes you would have held every one of them to that day.",
             "That is a net of two numbers: $4,310.20 of sales that look early against $2,169.65 that look well-timed.",
-            "Measured on 34 of 39 sales, priced at the close of Dec 10, 2026.",
+            "Measured on 34 of 39 sales.",
         ])
         let recent = try await record(DemoTrading.recent)
         #expect(WorthChangingText.exits(recent, locale: en) == [
-            "What you sold is worth $84.20 less today than what you sold it for, so your exits came out ahead by that much.",
-            "Measured on 5 of 6 sales, priced at the close of Dec 10, 2026.",
+            "What you sold is worth $84.20 less at the close of Dec 10, 2026 than what you sold it for, so your exits came out ahead by that much.",
+            "Measured on 5 of 6 sales.",
+        ])
+        // No pricing date returned: no date in the sentence, and it says so.
+        let undated = try await record(DemoTrading.year.replacingOccurrences(of: #""as_of":"2026-12-10""#, with: #""as_of":null"#))
+        #expect(WorthChangingText.exits(undated, locale: en) == [
+            "What you sold is worth $2,140.55 more than what you sold it for, most of it NVDA. This counts exits only, and assumes you would have held every one of them to the day it was priced.",
+            "That is a net of two numbers: $4,310.20 of sales that look early against $2,169.65 that look well-timed.",
+            "The date these sales were priced at was not returned.",
+            "Measured on 34 of 39 sales.",
         ])
         #expect(WorthChangingText.exits(try await record(DemoTrading.openOnly)) == nil)
     }
@@ -124,6 +132,7 @@ struct TradingTimingTests {
     func timingDates() async throws {
         let timing = try await decodeTiming(DemoTrading.timing)
         #expect(TimingText.dates(timing, locale: en) == "Your whole record from your broker, Mar 4, 2025 to Dec 9, 2026. It covers every trade the broker gave, not the range picked above.")
+        #expect(TimingText.notAdditive == "The figures here and \"Worth changing\" above price some of the same sales in different ways and over different periods, so they are not to be added together.")
         #expect(TimingText.coverage(timing) == "Measured on 31 of 38 closed positions across 10 stocks. The rest are in stocks Livermore holds no price history for.")
     }
 
@@ -135,10 +144,13 @@ struct TradingTimingTests {
         let giveback = habits[0]
         #expect(giveback.dollars == "$1,840.50" && giveback.count == "4 trades")
         #expect(giveback.columns == ["Best while held", "When sold", "20 days after sale"])
-        #expect(giveback.rows.first == .init(symbol: "NVDA", detail: "40 shares · opened Feb 3, 2026", values: ["+18.4%", "+1.2%", "+6.4%"]))
+        #expect(giveback.title == "You get well ahead, then keep less than half of it")
+        #expect(giveback.rows.first == .init(symbol: "NVDA", units: "40 shares", opened: "Feb 3, 2026", values: ["+18.4%", "+1.2%", "+6.4%"]))
         #expect(giveback.meaning.contains("A counterfactual"))
         #expect(giveback.shown == nil)
         let panic = habits[1]
+        #expect(panic.title == "You sell at a loss after a fall, and the stock rises in the days after")
+        #expect(panic.meaning == "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held.")
         #expect(panic.columns == ["When sold", "5 days after sale", "20 days after sale"])
         #expect(panic.rows.count == 5 && panic.count == "7 trades")
         #expect(panic.shown == "The 5 costliest of 7.")
@@ -150,7 +162,10 @@ struct TradingTimingTests {
         let habits = TimingText.habits(try await decodeTiming(json))
         #expect(habits.count == 1)
         #expect(habits[0].rows.isEmpty && habits[0].shown == nil)
-        #expect(habits[0].title == "You buy after the move has already stretched")
+        #expect(habits[0].title == "You buy after a run, and the stock falls in the days after")
+        #expect(habits[0].meaning.contains("after your first buy of each position"))
+        #expect(TimingText.titles["early_entry"] == "You buy, the stock falls in the days after, and is higher 20 days on")
+        #expect(TimingText.titles["premature_exit"] == "You sell at a gain, and the stock keeps rising in the days after")
     }
 
     @Test("how far trades went against you carries both counts and the same-day note")

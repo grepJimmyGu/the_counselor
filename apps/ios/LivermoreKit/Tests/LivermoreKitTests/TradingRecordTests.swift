@@ -234,7 +234,8 @@ struct TradingRecordTests {
             sentences += (WorthChangingText.exits(record) ?? []) + (WorthChangingText.fills(record) ?? [])
         }
         let timing = try await decodeTiming(DemoTrading.timing)
-        sentences += [TimingText.dates(timing), TimingText.coverage(timing)]
+        sentences += [TimingText.dates(timing), TimingText.coverage(timing), TimingText.notAdditive]
+        sentences += TimingText.titles.values
         sentences += TimingText.habits(timing).flatMap { [$0.title, $0.meaning] + $0.columns }
         sentences += [TimingText.againstYou(timing)?.note].compactMap { $0 }
         sentences += [TradingTimingState.brokerUnreadable, .tooManyReads].compactMap(\.line)

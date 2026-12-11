@@ -104,17 +104,22 @@ public enum WorthChangingText {
     public static func exits(_ record: TradingBehavior, locale: Locale = .current) -> [String]? {
         guard let gap = record.exitGap, gap.sellsMeasured > 0 else { return nil }
         var lines: [String] = []
+        // Priced at the newest stored close, which can be days old: the
+        // sentence names that close, never "today".
+        let close = TradingRecordText.day(gap.asOf, locale: locale)
+        let at = close.map { " at the close of \($0)" } ?? ""
+        let held = close != nil ? "to that day" : "to the day it was priced"
         if gap.dollars > 0 {
             let most = gap.largestSymbol.map { ", most of it \($0)" } ?? ""
-            lines.append("What you sold is worth \(MoneyText.plain(gap.dollars)) more today than what you sold it for\(most). This counts exits only, and assumes you would have held every one of them to today.")
+            lines.append("What you sold is worth \(MoneyText.plain(gap.dollars)) more\(at) than what you sold it for\(most). This counts exits only, and assumes you would have held every one of them \(held).")
         } else {
-            lines.append("What you sold is worth \(MoneyText.plain(-gap.dollars)) less today than what you sold it for, so your exits came out ahead by that much.")
+            lines.append("What you sold is worth \(MoneyText.plain(-gap.dollars)) less\(at) than what you sold it for, so your exits came out ahead by that much.")
         }
         if let early = gap.soldEarlyDollars, let well = gap.soldWellDollars, early > 0, well < 0 {
             lines.append("That is a net of two numbers: \(MoneyText.plain(early)) of sales that look early against \(MoneyText.plain(-well)) that look well-timed.")
         }
-        let priced = TradingRecordText.day(gap.asOf, locale: locale).map { ", priced at the close of \($0)" } ?? ""
-        lines.append("Measured on \(gap.sellsMeasured) of \(gap.sellsTotal) sales\(priced).")
+        if close == nil { lines.append("The date these sales were priced at was not returned.") }
+        lines.append("Measured on \(gap.sellsMeasured) of \(gap.sellsTotal) sales.")
         return lines
     }
 
@@ -187,27 +192,35 @@ public enum TimingText {
 
         public struct Row: Equatable, Sendable {
             public let symbol: String
-            public let detail: String
+            /// "40 shares", when the backend sent the units.
+            public let units: String?
+            /// "Feb 3, 2026": the day the position was opened.
+            public let opened: String
             public let values: [String]
         }
     }
 
+    /// Each title says what `timing_outcome` tests (timing/classify.py),
+    /// not a reading of it.
     static let titles: [String: String] = [
-        "giveback": "You get well ahead, then sell for much less",
-        "panic_exit": "You sell into drawdowns that then recover",
-        "premature_exit": "You sell before the move has finished",
-        "early_entry": "You buy, and the stock falls in the days after",
-        "chased": "You buy after the move has already stretched",
+        "giveback": "You get well ahead, then keep less than half of it",
+        "panic_exit": "You sell at a loss after a fall, and the stock rises in the days after",
+        "premature_exit": "You sell at a gain, and the stock keeps rising in the days after",
+        "early_entry": "You buy, the stock falls in the days after, and is higher 20 days on",
+        "chased": "You buy after a run, and the stock falls in the days after",
     ]
+
+    /// Under the timing block's dates: the two blocks overlap.
+    public static let notAdditive = "The figures here and \"Worth changing\" above price some of the same sales in different ways and over different periods, so they are not to be added together."
 
     static func meaning(_ key: String) -> String {
         switch key {
         case "premature_exit", "panic_exit":
-            "What the shares you sold gained in the 5 trading days after each sale. A counterfactual: it assumes you would have held."
+            "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held."
         case "giveback":
             "The gain from each trade's best point while you held down to where you sold. A counterfactual: no one sells at the top."
         case "early_entry", "chased":
-            "How far each stock fell, on average over the 1, 3 and 5 trading days after you bought. A counterfactual: it assumes a later buy at the lower price."
+            "How far each stock fell, on average over the 1, 3 and 5 trading days after your first buy of each position. A counterfactual: it assumes a later buy at the lower price."
         default:
             "A counterfactual figure from these trades: what a different decision would have been worth."
         }
@@ -227,8 +240,8 @@ public enum TimingText {
                     ? [pct(t.mfe), pct(t.realisedReturn), pct(t.afterExit20d)]
                     : [pct(t.realisedReturn), pct(t.afterExit5d), pct(t.afterExit20d)]
                 let opened = TradingRecordText.day(t.openedOn, locale: locale) ?? t.openedOn
-                let units = t.units.map { "\(Int($0.rounded())) shares · " } ?? ""
-                return Habit.Row(symbol: t.symbol, detail: "\(units)opened \(opened)", values: values)
+                let units = t.units.map { "\(Int($0.rounded())) shares" }
+                return Habit.Row(symbol: t.symbol, units: units, opened: opened, values: values)
             }
             return Habit(
                 key: leak.key,
