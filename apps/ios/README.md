@@ -407,18 +407,45 @@ the top of Plans; the screen is pushed on Plans' stack.
   always. It loads and fails apart from the record. The words are in
   `TimingText`. Not shown: the exit-plan card, the setup table and "Save a
   rule", the markout profiles, the website's "What would answer this".
-- **Still to come:** the broker's own return figures (G3), between the
-  record and worth changing.
+- **The headline's parts (G3b):** under the ceiling, its three parts as the
+  backend added them (`recoverable.exit_gap`, `.fees`, `.execution`): when
+  you sold, fees in this range, the prices you filled at. They add to the
+  headline. The fill part counts buys only, and an exit gap too small to
+  count is left out; each says so when its card below shows a different
+  figure, and a part held at zero because it went the user's way says that.
+  Fees are money already paid, not a decision: with fees the only part above
+  zero there is no headline, one line naming them; with other parts the
+  sentence says "fees are what you paid". `WorthChangingText.parts`.
+- **The broker's own figures (G3b)**, between the record and worth
+  changing: `GET /api/snaptrade/performance` and
+  `GET /api/snaptrade/balance-history`, each read once per visit when the
+  screen opens, loading and failing alone with its own line and Try again.
+  One sentence above both says they are the broker's and that Livermore does
+  not see deposits and withdrawals (R53). Returns: one block per account,
+  1D, 1W, 1M, YTD, 1Y, ALL and then any other timeframe as sent, printed with
+  `PercentText.signedPoints`, "As of" (the day in the phone's time zone) once per account or per row when the
+  rows were computed on different days; a missing figure prints "Not given".
+  Account value: one line per account, never summed, the last value and its
+  date, the dates covered; days with no value are left out of the line and
+  counted; a currency other than USD is named. Accounts are named as
+  Brokerage names them, from the link already read; only when the link has
+  no accounts does the screen read `/api/snaptrade/accounts`, and with no
+  names the blocks say "Account 1", "Account 2". The words are in
+  `BrokerFiguresText`.
+- **What opening the screen sends:** `/behavior` for 1Y, `/mirror/timing`,
+  `/performance` and `/balance-history`: four requests, side by side, each
+  once per visit; plus `/accounts` only when the link holds none, and the
+  link's own reads only if nothing else read it first. Plans sends none.
 - **Sample account:** `DemoTrading`: 1Y is a year with an excluded split
   stock, sales with no cost basis, open lots, a split accounted for and fees;
-  6M and 1M are a short recent stretch. Timing: `DemoTrading.timing` (two habits shown, a third not; 31 of 38 positions measured) with `-demoTimingNone`, `-demoTimingDown`, `-demoTimingTooMany`, `-demoTimingSlow`. `-demoTradingAt worth|timing|leftout` and `-demoTradingRange 1M|6M|1Y` (DEBUG) open on a block or range. Launch arguments `-demoTradingNone`,
+  6M and 1M are a short recent stretch. Timing: `DemoTrading.timing` (two habits shown, a third not; 31 of 38 positions measured) with `-demoTimingNone`, `-demoTimingDown`, `-demoTimingTooMany`, `-demoTimingSlow`. `-demoTradingAt worth|timing|leftout` and `-demoTradingRange 1M|6M|1Y` (DEBUG) open on a block or range (also `broker`, `values-0`, `values-1`). Broker figures: `DemoBrokerFigures` (six timeframes on one day; a year of weekly values, three weeks with none) with `-demoBrokerMixed` (a second, unnamed account in CAD with mixed days, a missing figure and an unknown timeframe), `-demoBrokerNone`, `-demoBrokerDown`, `-demoReturnsDown`, `-demoBrokerTooMany`, `-demoBrokerSlow`. Launch arguments `-demoTradingNone`,
   `-demoTradingOpen`, `-demoTradingSalesOnly`, `-demoTradingMixed`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (18) and `TradingTimingTests` (9) with the generated client; the
+- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12) and `BrokerFiguresTests` (13) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
-  (`docs/ios-polish/g1/`, `g2/`). Not checked against a real linked account.
+  (`docs/ios-polish/g1/`, `g2/`, `g3/`). Not checked against a real linked account.
 
 ## Plans: trades kept from the trade screen (revamp B4)
 

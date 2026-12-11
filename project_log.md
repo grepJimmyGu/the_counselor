@@ -8,6 +8,36 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice G3b: the broker's own figures on "Your trading"
+
+- **The broker's figures**, between the record and worth changing, from
+  `GET /api/snaptrade/performance` and `/balance-history` (declared in G3a,
+  now in the generated client). One sentence says they are the broker's and
+  that Livermore does not see deposits and withdrawals (R53). Returns per
+  account, shortest period first, signed, with their "as of" date; account
+  value as one line per account, never summed, with the days the broker gave
+  no value counted and a non-USD currency named. Accounts named as Brokerage
+  names them; `/accounts` is read only when the link holds none.
+- Each block is read once per visit when the screen opens and loads and fails
+  alone (none reported, broker unreadable, too many reads, loading). Opening
+  the screen now sends four requests side by side (`/behavior` 1Y,
+  `/mirror/timing`, `/performance`, `/balance-history`); Plans sends none.
+- **Worth changing shows the headline's three parts**, fees included
+  (`recoverable.exit_gap`, `.fees`, `.execution`), so what is shown adds to
+  the headline. The sample answers' `recoverable` had been built by hand
+  ($2,500.15 counted both halves of the fills; the 1M answer had negative
+  parts the backend never sends); both now hold what `recoverable()` would
+  return ($2,382.85; fees alone, $6.00), and the G2 test that pinned the old
+  figure was changed openly.
+- **Fees are not called a decision** (review): fees are money already paid,
+  so with fees as the only part above zero there is no "up to" headline,
+  only a line naming the fees; with other parts the sentence says "fees are
+  what you paid; each other part assumes a different decision…". A part the
+  backend held at zero because it went the user's way says so. The broker's
+  "as of" day is read from the full timestamp in the phone's time zone, so a
+  figure fetched in the evening no longer prints tomorrow.
+- Strips in `docs/ios-polish/g3/`. Not checked against a real linked account.
+
 ## 2026-12-11 — Slice G3a: the broker's own figures, read as the SDK sends them
 
 Building G3, the two routes were checked against the SnapTrade SDK's own
