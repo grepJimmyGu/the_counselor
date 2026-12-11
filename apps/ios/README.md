@@ -390,18 +390,35 @@ the top of Plans; the screen is pushed on Plans' stack.
   closed, sold only shares bought before the range, bought and sold only
   earlier shares, broker unreadable (502/503) with Try again, too many reads (429)
   with Try again, no broker linked, links switched off, signed out.
-- **Still to come:** the broker's own return figures (G3) and worth changing
-  and timing (G2), between the record and what was left out.
+- **Worth changing (G2)** comes from the same `/behavior` answer, so it
+  follows the range picked and carries the record's dates. The ceiling has a
+  headline only above zero, with "a ceiling, not an expectation" in the
+  sentence beside it; the exit figure prints both sides only when both
+  exist, with its count and the close it was priced at; fills print "N of M
+  fills". The words are in `WorthChangingText`.
+- **Timing (G2)** is its own read, `GET /api/mirror/timing`, once per visit
+  (the route answers 429 past 30 reads an hour; a failure is retried only by
+  Try again). It covers the whole record the broker gave, says so, and
+  carries its own dates from `coverage`. It shows the two costliest habits
+  with dollars above zero, each with what the figure is and that it is a
+  counterfactual, and up to five of its trades under headers that name each
+  number; how far trades went against the user, with both counts and the
+  same-day note; and "Measured on N of M closed positions across K stocks",
+  always. It loads and fails apart from the record. The words are in
+  `TimingText`. Not shown: the exit-plan card, the setup table and "Save a
+  rule", the markout profiles, the website's "What would answer this".
+- **Still to come:** the broker's own return figures (G3), between the
+  record and worth changing.
 - **Sample account:** `DemoTrading`: 1Y is a year with an excluded split
   stock, sales with no cost basis, open lots, a split accounted for and fees;
-  6M and 1M are a short recent stretch. Launch arguments `-demoTradingNone`,
+  6M and 1M are a short recent stretch. Timing: `DemoTrading.timing` (two habits shown, a third not; 31 of 38 positions measured) with `-demoTimingNone`, `-demoTimingDown`, `-demoTimingTooMany`, `-demoTimingSlow`. `-demoTradingAt worth|timing|leftout` and `-demoTradingRange 1M|6M|1Y` (DEBUG) open on a block or range. Launch arguments `-demoTradingNone`,
   `-demoTradingOpen`, `-demoTradingSalesOnly`, `-demoTradingMixed`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (18) with the generated client; the
+- Checked against: `TradingRecordTests` (18) and `TradingTimingTests` (9) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
-  (`docs/ios-polish/g1/`). Not checked against a real linked account.
+  (`docs/ios-polish/g1/`, `g2/`). Not checked against a real linked account.
 
 ## Plans: trades kept from the trade screen (revamp B4)
 

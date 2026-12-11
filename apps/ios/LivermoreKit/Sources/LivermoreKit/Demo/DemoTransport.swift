@@ -464,6 +464,13 @@ struct DemoTransport: ClientTransport {
             return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
                     HTTPBody(Data(reply.body.utf8)))
         }
+        // Timing over the whole record (revamp G2).
+        if operationID == "mirror_timing_api_mirror_timing_get" {
+            if DemoTrading.arguments.contains("-demoTimingSlow") { try await Task.sleep(for: .seconds(3)) }
+            let reply = DemoTrading.timingReply()
+            return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
+                    HTTPBody(Data(reply.body.utf8)))
+        }
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
         }

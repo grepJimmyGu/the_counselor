@@ -19,6 +19,9 @@ import Foundation
 ///   `-demoTradingTooMany`      too many reads (429);
 ///   `-demoTradingSlow`         the record answers after three seconds;
 ///   `-demoNoBroker`            no broker linked (shared with Today).
+///
+/// Timing (G2), over the whole record: `-demoTimingNone` (nothing measured),
+/// `-demoTimingDown` (502), `-demoTimingTooMany` (429), `-demoTimingSlow`.
 public enum DemoTrading {
     static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
@@ -112,6 +115,27 @@ public enum DemoTrading {
      "unmatched_sells":0,"unmatched_sell_symbols":[],"open_lots":0,"symbols_total":0,"symbols_included":0,
      "excluded":[],"splits_seen":0,"splits_adjusted":0,"remedies":[]}
     """
+
+    /// Timing over the whole record: two costly habits (the second has more
+    /// trades than are shown), a third that is not shown, how far trades went
+    /// against the user, and 31 of 38 positions measured.
+    public static let timing = #"""
+    {"opening_entry_profile":{"horizons":[],"excluded_beyond_window":0,"has_consistent_pattern":false},"add_on_profile":{"horizons":[]},"final_exit_profile":{"horizons":[]},"partial_exit_profile":{"horizons":[]},"excursions":{"winner_mae":-0.042,"winner_n":14,"loser_mae":-0.118,"loser_n":11,"median_capture":0.46,"capture_n":14,"same_day_excluded":3,"approximate_boundary":1},"setups":[],"outcomes":{"giveback":4,"panic_exit":7,"early_entry":2},"leaks":[{"key":"giveback","n":4,"dollars":1840.5,"trades":[{"symbol":"NVDA","opened_on":"2026-02-03","closed_on":"2026-03-10","units":40,"entry_price":100.0,"exit_price":101.0,"realised_return":0.012,"mae":-0.03,"mfe":0.184,"after_exit_5d":0.021,"after_exit_20d":0.064,"dollars":612.4},{"symbol":"AMD","opened_on":"2026-04-14","closed_on":"2026-05-20","units":60,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.004,"mae":-0.03,"mfe":0.126,"after_exit_5d":0.01,"after_exit_20d":-0.022,"dollars":488.1},{"symbol":"TSLA","opened_on":"2026-06-02","closed_on":"2026-06-30","units":25,"entry_price":100.0,"exit_price":101.0,"realised_return":0.021,"mae":-0.03,"mfe":0.142,"after_exit_5d":-0.015,"after_exit_20d":0.038,"dollars":421.0},{"symbol":"AAPL","opened_on":"2026-08-11","closed_on":"2026-09-15","units":30,"entry_price":100.0,"exit_price":101.0,"realised_return":0.008,"mae":-0.03,"mfe":0.091,"after_exit_5d":0.004,"after_exit_20d":0.017,"dollars":319.0}]},{"key":"panic_exit","n":7,"dollars":960.2,"trades":[{"symbol":"PLTR","opened_on":"2026-01-12","closed_on":"2026-01-29","units":80,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.081,"mae":-0.03,"mfe":0.02,"after_exit_5d":0.064,"after_exit_20d":0.112,"dollars":214.3},{"symbol":"AMD","opened_on":"2026-03-02","closed_on":"2026-03-18","units":50,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.066,"mae":-0.03,"mfe":0.01,"after_exit_5d":0.052,"after_exit_20d":0.09,"dollars":198.7},{"symbol":"TSLA","opened_on":"2026-05-04","closed_on":"2026-05-22","units":20,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.094,"mae":-0.03,"mfe":0.03,"after_exit_5d":0.071,"after_exit_20d":0.084,"dollars":176.2},{"symbol":"SHOP","opened_on":"2026-07-07","closed_on":"2026-07-24","units":45,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.052,"mae":-0.03,"mfe":0.02,"after_exit_5d":0.048,"after_exit_20d":0.061,"dollars":142.0},{"symbol":"NVDA","opened_on":"2026-09-08","closed_on":"2026-09-25","units":15,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.047,"mae":-0.03,"mfe":0.04,"after_exit_5d":0.039,"after_exit_20d":0.075,"dollars":118.5},{"symbol":"MSFT","opened_on":"2026-10-05","closed_on":"2026-10-21","units":10,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.038,"mae":-0.03,"mfe":0.02,"after_exit_5d":0.031,"after_exit_20d":0.022,"dollars":62.1},{"symbol":"AAPL","opened_on":"2026-11-02","closed_on":"2026-11-13","units":12,"entry_price":100.0,"exit_price":101.0,"realised_return":-0.029,"mae":-0.03,"mfe":0.01,"after_exit_5d":0.026,"after_exit_20d":0.019,"dollars":48.4}]},{"key":"early_entry","n":2,"dollars":420.0,"trades":[{"symbol":"NVDA","opened_on":"2026-04-01","closed_on":"2026-05-12","units":30,"entry_price":100.0,"exit_price":101.0,"realised_return":0.11,"mae":-0.03,"mfe":0.16,"after_exit_5d":0.01,"after_exit_20d":0.03,"dollars":220.0},{"symbol":"META","opened_on":"2026-07-14","closed_on":"2026-08-20","units":10,"entry_price":100.0,"exit_price":101.0,"realised_return":0.06,"mae":-0.03,"mfe":0.09,"after_exit_5d":0.0,"after_exit_20d":0.02,"dollars":200.0}]}],"coverage":{"episodes_total":38,"episodes_analysed":31,"symbols_measured":10,"excluded":[["SPY","no_price_history"]],"unclassified_entries":5,"classified_entries":26,"unclassified_share":0.16,"window_start":"2025-03-04","window_end":"2026-12-09"}}
+    """#
+
+    /// A record with closed positions, none of which could be measured.
+    public static let timingNone = #"""
+    {"leaks":[],"setups":[],"outcomes":{},"excursions":{"winner_n":0,"loser_n":0},"coverage":{"episodes_total":6,"episodes_analysed":0,"symbols_measured":0,"excluded":[],"window_start":"2026-02-02","window_end":"2026-12-01"}}
+    """#
+
+    static func timingReply() -> (status: Int, body: String) {
+        if arguments.contains("-demoTimingDown") { return (502, #"{"detail":"Couldn't read your trading history."}"#) }
+        if arguments.contains("-demoTimingTooMany") {
+            return (429, #"{"detail":"You've refreshed this a lot in the last hour. Try again shortly."}"#)
+        }
+        if arguments.contains("-demoTimingNone") { return (200, timingNone) }
+        return (200, timing)
+    }
 
     /// The answer for a `start_date`, as status and body. The year's figures
     /// for anything that starts more than six months back.
