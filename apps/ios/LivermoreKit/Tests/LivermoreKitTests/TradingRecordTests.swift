@@ -226,11 +226,26 @@ struct TradingRecordTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/LivermoreUI/Plans/YourTradingView.swift"), encoding: .utf8)
         let literals = source.matches(of: /"([^"\\]|\\.)*"/).map { String($0.output.0) }
-        let banned = ["should", "you need", "try to", "consider ", "recommend", "score", "predict", "will ",
-                      "expect", "better", "worse", "good", "bad", "mistake"]
+        // G2's sentences too: worth changing and timing.
+        for json in [DemoTrading.year, DemoTrading.recent] {
+            let record = try await decoded(json)
+            if let c = WorthChangingText.ceiling(record) { sentences.append(c.sentence) }
+            sentences += [WorthChangingText.noCeilingLine(record)].compactMap { $0 }
+            sentences += (WorthChangingText.exits(record) ?? []) + (WorthChangingText.fills(record) ?? [])
+        }
+        let timing = try await decodeTiming(DemoTrading.timing)
+        sentences += [TimingText.dates(timing), TimingText.coverage(timing)]
+        sentences += TimingText.habits(timing).flatMap { [$0.title, $0.meaning] + $0.columns }
+        sentences += [TimingText.againstYou(timing)?.note].compactMap { $0 }
+        sentences += [TradingTimingState.brokerUnreadable, .tooManyReads].compactMap(\.line)
+        // Whole words, so "an expectation" (the ceiling's required words) is
+        // not read as "expect".
+        let banned = ["should", "you need", "try to", "consider", "recommend", "score", "predict", "will",
+                      "expect", "expects", "better", "worse", "good", "bad", "mistake"]
         for text in sentences + literals {
             for word in banned {
-                #expect(!text.lowercased().contains(word), "\"\(text)\" contains \"\(word)\"")
+                let hit = text.lowercased().range(of: "\\b\(word)\\b", options: .regularExpression) != nil
+                #expect(!hit, "\"\(text)\" contains \"\(word)\"")
             }
         }
     }
