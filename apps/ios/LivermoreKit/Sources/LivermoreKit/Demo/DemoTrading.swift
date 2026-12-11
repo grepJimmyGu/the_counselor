@@ -51,7 +51,7 @@ public enum DemoTrading {
        "as_of":"2026-12-10","excluded":[]},
      "execution":{"dollars":318.4,"buy_dollars":201.1,"sell_dollars":117.3,"fills_measured":80,"fills_total":87,
        "buy_percentile":0.61,"sell_percentile":0.44,"in_worst_tercile":false},
-     "recoverable":{"dollars":2500.15,"exit_gap":2140.55,"fees":41.2,"execution":318.4,
+     "recoverable":{"dollars":2382.85,"exit_gap":2140.55,"fees":41.2,"execution":201.1,
        "components":["exit_gap","fees","execution"]},
      "remedies":["exit_rule","entry_timing"]}
     """
@@ -77,7 +77,7 @@ public enum DemoTrading {
        "as_of":"2026-12-10","excluded":[]},
      "execution":{"dollars":-12.5,"buy_dollars":-8.0,"sell_dollars":-4.5,"fills_measured":14,"fills_total":15,
        "buy_percentile":0.42,"sell_percentile":0.58,"in_worst_tercile":false},
-     "recoverable":{"dollars":-90.7,"exit_gap":-84.2,"fees":6.0,"execution":-12.5,"components":[]},
+     "recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]},
      "remedies":[]}
     """
 

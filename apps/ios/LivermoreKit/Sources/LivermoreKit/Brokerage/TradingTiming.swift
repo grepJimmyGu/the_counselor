@@ -93,6 +93,39 @@ public enum WorthChangingText {
         )
     }
 
+    /// The headline's three parts, each the backend's own figure, so what is
+    /// shown adds to the headline (G3b). Shown with the ceiling only.
+    public struct Part: Equatable, Sendable {
+        public let label: String
+        public let value: String
+    }
+
+    public struct Parts: Equatable, Sendable {
+        public let rows: [Part]
+        /// What the parts count that the cards below them do not, said only
+        /// when a card's figure differs from its part.
+        public let notes: [String]
+    }
+
+    public static func parts(_ record: TradingBehavior) -> Parts? {
+        guard let roll = record.recoverable, roll.dollars > 0 else { return nil }
+        var notes: [String] = []
+        if let gap = record.exitGap, gap.sellsMeasured > 0, gap.dollars > 0, !gap.isMaterial {
+            notes.append("The exit figure below is left out of the headline: it is too small against what you sold to count.")
+        }
+        if let xq = record.execution, xq.fillsMeasured > 0, xq.sellDollars != 0 {
+            notes.append("The fill part counts your buys only: pricing your sells too would count the same sales twice.")
+        }
+        return Parts(
+            rows: [
+                Part(label: "When you sold", value: MoneyText.plain(roll.exitGap)),
+                Part(label: "Fees in this range", value: MoneyText.plain(roll.fees)),
+                Part(label: "The prices you filled at", value: MoneyText.plain(roll.execution)),
+            ],
+            notes: notes
+        )
+    }
+
     /// When the parts came to zero or less: no headline, one line.
     public static func noCeilingLine(_ record: TradingBehavior) -> String? {
         guard let roll = record.recoverable, roll.dollars <= 0 else { return nil }

@@ -78,17 +78,51 @@ struct TradingTimingTests {
 
     @Test("the ceiling has a headline only above zero, and says it is a ceiling in the same sentence")
     func ceiling() async throws {
+        // Changed openly in G3b: the sample answers' `recoverable` used to be
+        // built by hand ($2,500.15 counted both halves of the fills; the 1M
+        // answer had negative parts). The backend's `recoverable()` adds only
+        // the material exit gap, fees and the BUY half of the fills, each
+        // floored at zero, so the fixtures now hold what it would send.
         let year = try await record(DemoTrading.year)
         let ceiling = try #require(WorthChangingText.ceiling(year))
-        #expect(ceiling.headline == "up to $2,500.15")
+        #expect(ceiling.headline == "up to $2,382.85")
         #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once.")
         #expect(WorthChangingText.noCeilingLine(year) == nil)
 
+        // Fees alone: money that left the account, so still a headline.
         let recent = try await record(DemoTrading.recent)
-        #expect(WorthChangingText.ceiling(recent) == nil)
-        #expect(WorthChangingText.noCeilingLine(recent) == "No headline figure: in this range the parts below come to zero or less.")
-        let zero = try await record(DemoTrading.year.replacingOccurrences(of: #""recoverable":{"dollars":2500.15"#, with: #""recoverable":{"dollars":0.0"#))
+        #expect(WorthChangingText.ceiling(recent)?.headline == "up to $6.00")
+        #expect(WorthChangingText.ceiling(recent)?.sentence.hasPrefix("In this range, across 1 part: fees.") == true)
+
+        let zero = try await record(DemoTrading.recent.replacingOccurrences(
+            of: #""recoverable":{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#,
+            with: #""recoverable":{"dollars":0.0,"exit_gap":0.0,"fees":0.0,"execution":0.0,"components":[]}"#))
         #expect(WorthChangingText.ceiling(zero) == nil)
+        #expect(WorthChangingText.parts(zero) == nil)
+        #expect(WorthChangingText.noCeilingLine(zero) == "No headline figure: in this range the parts below come to zero or less.")
+    }
+
+    @Test("the headline's three parts are shown and add to it, fees included (G3b)")
+    func parts() async throws {
+        let year = try await record(DemoTrading.year)
+        let parts = try #require(WorthChangingText.parts(year))
+        #expect(parts.rows == [
+            .init(label: "When you sold", value: "$2,140.55"),
+            .init(label: "Fees in this range", value: "$41.20"),
+            .init(label: "The prices you filled at", value: "$201.10"),
+        ])
+        // The parts are the backend's own and add to its headline.
+        let roll = try #require(year.recoverable)
+        #expect(abs(roll.exitGap + roll.fees + roll.execution - roll.dollars) < 0.005)
+        // The fill card below prints both halves ($318.40); the part is buys only, and says why.
+        #expect(parts.notes == ["The fill part counts your buys only: pricing your sells too would count the same sales twice."])
+
+        // An exit gap too small to count shows in its card and is left out of the headline, which says so.
+        let recent = try await record(DemoTrading.recent.replacingOccurrences(
+            of: #""exit_gap":{"dollars":-84.2"#, with: #""exit_gap":{"dollars":40.0"#))
+        let small = try #require(WorthChangingText.parts(recent))
+        #expect(small.rows.map(\.value) == ["$0.00", "$6.00", "$0.00"])
+        #expect(small.notes.first == "The exit figure below is left out of the headline: it is too small against what you sold to count.")
     }
 
     @Test("exits print both sides only when both exist, with the count and the date priced at")
