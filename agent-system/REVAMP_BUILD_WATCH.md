@@ -961,6 +961,50 @@ that shaped the plan:
 **G1 handed to the builder 2026-12-11.** Rows, requirements R46 to R57,
 defaults and what is left out are in `docs/REVAMP_PLAN.md`, Slice G.
 
+### G1, PR #436: review (2026-12-11)
+
+First commit `6b72d72`. Read by the planning session: the whole diff, the
+strips, 442 package tests on its own checkout. Right as sent: the row on
+Plans reads nothing until the screen is opened (R54, with a test), every
+figure is the route's (R46), the win rate sits with both averages (R47), what
+was left out prints all six lines (R49), each state has its own line (R55).
+
+Sent back, all in the words and dates:
+
+1. A range with sales and no buys (`round_trips == 0`, `total_buys == 0`,
+   `total_sells > 0`) printed "You bought in this range but haven't closed a
+   position yet". It is a common case on 1M: selling shares bought earlier.
+2. "Every sale had its purchase in this range." printed with zero sales.
+3. The range printed "Dec 11, 2025 to today", and the start date was worked
+   out again at render instead of kept with the answer (R50).
+
+Second commit `3b68537`: a state of its own for sales with no buys, a second
+line for buys with earlier sales, "No sales in this range.", both dates
+printed and stored with the answer (a test moves the clock and checks the
+dates shown do not move), and the caution colour carried as a flag. 444
+tests pass on the planning session's checkout. Driven on its own simulator
+(iPhone 17e) as the sample account: the sales-only state, the loaded year,
+the switch to 1M.
+
+Left out by the builder and agreed: the website's "right more often than not
+and still lost money" clause and its interpretive sentences on holding
+(R48). The phone says only which side was held longer.
+
+Noted, not acted on: the website prints "No trades in this window" for a
+sales-only range (`trading-behavior-panel.tsx`, `total_buys > 0 ? … : "No
+trades in this window."`). Nobody was asked to change it.
+
+Not measured: how long `/api/snaptrade/behavior` takes. No real linked
+account was available to the builder, and Railway's request log held no
+recent call to the route.
+
+### G1, PR #436 merged at d481d58 (2026-12-11, 11:50am PST)
+
+The four required checks passed on `3b68537` after one re-run: GitHub had
+cancelled the two iOS jobs because no macOS runner took them in 15 minutes
+("capacity constraints"); no step had run. Merged by the planning session
+under Jimmy's Slice G appointment. G2 and G3 handed to the builder.
+
 ## Stops
 
 None.
