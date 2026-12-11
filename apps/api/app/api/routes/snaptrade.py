@@ -324,7 +324,36 @@ def snaptrade_option_orders(
     )
 
 
-@router.get("/performance", response_model=List[dict])
+class ReturnRateView(BaseModel):
+    """One of the broker's own return figures for one account and timeframe.
+
+    Fields from the SnapTrade SDK's RateOfReturnObject (13.0.3). The figure is
+    the BROKER's: Livermore does not see deposits and withdrawals and computes
+    no return of its own.
+    """
+    account_id: str
+    # "ALL", "1Y", "YTD", "1M", "1W" or "1D", as the broker reports it.
+    timeframe: Optional[str] = None
+    # PERCENT units, as the SDK documents: 5.97 means a 5.97% return.
+    return_percent: Optional[float] = None
+    # When the broker computed it.
+    created_date: Optional[str] = None
+
+
+class BalancePointView(BaseModel):
+    """The broker's estimate of one account's value on one date.
+
+    Fields from the SDK's AccountValueHistoryResponse / AccountValueHistoryItem
+    (13.0.3); `currency` is the response's, repeated on each row.
+    """
+    account_id: str
+    date: Optional[str] = None
+    # None when the broker's value could not be read, never 0.
+    total_value: Optional[float] = None
+    currency: Optional[str] = None
+
+
+@router.get("/performance", response_model=List[ReturnRateView])
 def snaptrade_performance(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -346,7 +375,7 @@ def snaptrade_performance(
         raise HTTPException(status_code=502, detail="Couldn't read your performance.") from exc
 
 
-@router.get("/balance-history", response_model=List[dict])
+@router.get("/balance-history", response_model=List[BalancePointView])
 def snaptrade_balance_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

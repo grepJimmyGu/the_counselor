@@ -559,10 +559,23 @@ def _account_api() -> MagicMock:
     api.account_information.get_user_account_orders.return_value = [
         {"brokerage_order_id": "o1", "status": "EXECUTED", "symbol": "NVDA"},
     ]
+    # The SDK's own shapes (snaptrade-python-sdk 13.0.3): RateOfReturnResponse
+    # and AccountValueHistoryResponse. Until G3 these mocks invented
+    # `rate_of_return` and `{"data": [{"value": …}]}`, and the tests passed
+    # against shapes the broker never sends.
     api.account_information.get_user_account_return_rates.return_value = {
-        "data": [{"timeframe": "1Y", "rate_of_return": 0.184}]}
+        "data": [
+            {"timeframe": "1Y", "return_percent": 18.4,
+             "created_date": "2026-08-02T04:00:00Z"},
+            {"timeframe": "YTD", "return_percent": -2.35,
+             "created_date": "2026-08-02T04:00:00Z"},
+        ]}
     api.account_information.get_account_balance_history.return_value = {
-        "data": [{"date": "2026-08-01", "value": 41200.0}]}
+        "history": [
+            {"date": "2026-07-31", "total_value": "40875.12"},
+            {"date": "2026-08-01", "total_value": "41200.00"},
+        ],
+        "currency": "USD"}
     return api
 
 
@@ -660,9 +673,14 @@ def test_performance_is_the_brokers_number_not_ours(
     api = _account_api()
     st.register_user(db, user.id, client=api)
     rows = st.get_return_rates(db, user.id, client=api)
-    assert rows[0]["timeframe"] == "1Y"
-    assert rows[0]["rate_of_return"] == 0.184
-    assert rows[0]["account_id"] == "acct-1"
+    # CHANGED OPENLY (G3): this pinned an invented `rate_of_return: 0.184`.
+    # The SDK's field is `return_percent`, in percent units.
+    assert rows == [
+        {"account_id": "acct-1", "timeframe": "1Y", "return_percent": 18.4,
+         "created_date": "2026-08-02T04:00:00Z"},
+        {"account_id": "acct-1", "timeframe": "YTD", "return_percent": -2.35,
+         "created_date": "2026-08-02T04:00:00Z"},
+    ]
 
 
 def test_orders_and_balance_history_read(make_user, db: Session, configured):
@@ -670,7 +688,64 @@ def test_orders_and_balance_history_read(make_user, db: Session, configured):
     api = _account_api()
     st.register_user(db, user.id, client=api)
     assert st.list_recent_orders(db, user.id, client=api)[0]["status"] == "EXECUTED"
-    assert st.get_balance_history(db, user.id, client=api)[0]["value"] == 41200.0
+    # CHANGED OPENLY (G3): this pinned an invented {"data": [{"value": …}]}.
+    assert st.get_balance_history(db, user.id, client=api) == [
+        {"account_id": "acct-1", "date": "2026-07-31", "total_value": 40875.12, "currency": "USD"},
+        {"account_id": "acct-1", "date": "2026-08-01", "total_value": 41200.0, "currency": "USD"},
+    ]
+
+
+def test_REGRESSION_balance_history_reads_the_sdks_history_key(
+    make_user, db: Session, configured,
+) -> None:
+    """BUG, found 2026-12-11 building G3.
+
+    SYMPTOM: `GET /api/snaptrade/balance-history` returned [] for every
+    account, so the website's "Account value" section never showed.
+    CAUSE: `get_balance_history` read `body["data"]`; the SDK's
+    AccountValueHistoryResponse has `history` and `currency`, no `data`.
+    FIX: read `history`, parse the string `total_value`, carry `currency`.
+    """
+    user = make_user(email="acct-bal@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = {
+        "history": [{"date": "2026-08-01", "total_value": "not a number"},
+                    {"date": "2026-08-02", "total_value": "41,000"}],
+        "currency": "CAD"}
+    st.register_user(db, user.id, client=api)
+    rows = st.get_balance_history(db, user.id, client=api)
+    assert [r["date"] for r in rows] == ["2026-08-01", "2026-08-02"]
+    # Unreadable is None, never 0.
+    assert [r["total_value"] for r in rows] == [None, None]
+    assert {r["currency"] for r in rows} == {"CAD"}
+    # The old shape is not read: `data` is not the SDK's key.
+    api.account_information.get_account_balance_history.return_value = {
+        "data": [{"date": "2026-08-01", "value": 41200.0}]}
+    assert st.get_balance_history(db, user.id, client=api) == []
+
+
+def test_performance_and_balance_routes_serialise_the_declared_fields(
+    make_user, db: Session, configured,
+) -> None:
+    """Through the routes, with their declared models: the same fields reach
+    the app's generated client, account_id kept on every row."""
+    from unittest.mock import patch as _patch
+    from fastapi.encoders import jsonable_encoder
+    from app.api.routes.snaptrade import (
+        BalancePointView, ReturnRateView, snaptrade_balance_history, snaptrade_performance,
+    )
+
+    user = make_user(email="acct-routes@test.com")
+    api = _account_api()
+    st.register_user(db, user.id, client=api)
+    with _patch.object(st, "_client", return_value=api):
+        perf = [ReturnRateView(**r) for r in snaptrade_performance(current_user=user, db=db)]
+        bal = [BalancePointView(**r) for r in snaptrade_balance_history(current_user=user, db=db)]
+    assert jsonable_encoder(perf[0]) == {
+        "account_id": "acct-1", "timeframe": "1Y", "return_percent": 18.4,
+        "created_date": "2026-08-02T04:00:00Z"}
+    assert jsonable_encoder(bal[-1]) == {
+        "account_id": "acct-1", "date": "2026-08-01", "total_value": 41200.0, "currency": "USD"}
 
 
 def test_an_unregistered_user_reads_empty_rather_than_erroring(
@@ -1743,3 +1818,87 @@ def test_the_route_says_it_could_not_read_rather_than_answering_empty(
     assert caught.value.status_code == 502
     assert caught.value.detail == "Couldn't read your orders from your brokerage."
     assert blank.value.status_code == 400
+
+
+def test_bodies_built_by_the_sdks_own_schemas_are_read(
+    make_user, db: Session, configured,
+) -> None:
+    """The mocks above are plain dicts. These bodies are built by the SDK's
+    own model classes, whose values are Decimal and str subclasses, so the
+    read is checked against what the SDK hands back, not our idea of it."""
+    from snaptrade_client.model.account_value_history_response import AccountValueHistoryResponse
+    from snaptrade_client.model.rate_of_return_response import RateOfReturnResponse
+
+    user = make_user(email="acct-sdk@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = AccountValueHistoryResponse(
+        history=[{"date": "2026-08-01", "total_value": "41200.00"}], currency="USD")
+    api.account_information.get_user_account_return_rates.return_value = RateOfReturnResponse(
+        data=[{"timeframe": "1Y", "return_percent": 5.97, "created_date": "2026-08-02T04:00:00Z"}])
+    st.register_user(db, user.id, client=api)
+    assert st.get_balance_history(db, user.id, client=api) == [
+        {"account_id": "acct-1", "date": "2026-08-01", "total_value": 41200.0, "currency": "USD"}]
+    assert st.get_return_rates(db, user.id, client=api) == [
+        {"account_id": "acct-1", "timeframe": "1Y", "return_percent": 5.97,
+         "created_date": "2026-08-02T04:00:00Z"}]
+
+
+def test_each_read_logs_its_row_count_and_a_missing_key_by_name(
+    make_user, db: Session, configured, caplog,
+) -> None:
+    """Trap 14, item 4: unverified against a real account, so each read logs
+    how many rows it got (counts only), and a body without the expected key
+    logs its key names at WARNING."""
+    import logging
+
+    user = make_user(email="acct-log@test.com")
+    api = _account_api()
+    st.register_user(db, user.id, client=api)
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        st.get_balance_history(db, user.id, client=api)
+        st.get_return_rates(db, user.id, client=api)
+    infos = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
+    assert "snaptrade: balance_history account=acct-1 rows=2" in infos
+    assert "snaptrade: return_rates account=acct-1 rows=2" in infos
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    # No values in the log.
+    assert not any("41200" in m or "18.4" in m for m in infos)
+
+    caplog.clear()
+    api.account_information.get_account_balance_history.return_value = {"data": [], "total": 0}
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        assert st.get_balance_history(db, user.id, client=api) == []
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == ["snaptrade: balance_history account=acct-1 no 'history' in body; keys=['data', 'total']"]
+
+
+def test_non_finite_figures_are_none_so_the_routes_can_answer(
+    make_user, db: Session, configured,
+) -> None:
+    """"NaN" and "inf" parse as floats but JSON cannot carry them, so the
+    route would 500. Both readers treat them as unreadable: None."""
+    user = make_user(email="acct-nan@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = {
+        "history": [{"date": "2026-08-01", "total_value": "NaN"},
+                    {"date": "2026-08-02", "total_value": "inf"}], "currency": "USD"}
+    api.account_information.get_user_account_return_rates.return_value = {
+        "data": [{"timeframe": "1Y", "return_percent": float("nan")},
+                 {"timeframe": "ALL", "return_percent": "-Infinity"}]}
+    st.register_user(db, user.id, client=api)
+    assert [r["total_value"] for r in st.get_balance_history(db, user.id, client=api)] == [None, None]
+    assert [r["return_percent"] for r in st.get_return_rates(db, user.id, client=api)] == [None, None]
+
+
+def test_an_empty_body_is_the_broker_reporting_none_not_a_new_shape(
+    make_user, db: Session, configured, caplog,
+) -> None:
+    import logging
+
+    user = make_user(email="acct-empty@test.com")
+    api = _account_api()
+    api.account_information.get_account_balance_history.return_value = {}
+    st.register_user(db, user.id, client=api)
+    with caplog.at_level(logging.INFO, logger=st._log.name):
+        assert st.get_balance_history(db, user.id, client=api) == []
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
