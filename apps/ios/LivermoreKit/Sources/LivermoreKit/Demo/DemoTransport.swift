@@ -454,6 +454,16 @@ struct DemoTransport: ClientTransport {
            DemoTrades.arguments.contains("-demoNoBroker") {
             return Self.json(["configured": true, "registered": false, "connected_accounts": 0, "trading_enabled": false])
         }
+        // The trading record (revamp G1): per range, with the R55 states.
+        if operationID == "snaptrade_behavior_api_snaptrade_behavior_get" {
+            if DemoTrading.arguments.contains("-demoTradingSlow") { try await Task.sleep(for: .seconds(3)) }
+            let query = (request.path ?? "").split(separator: "?").dropFirst().first.map(String.init) ?? ""
+            let start = query.split(separator: "&").first { $0.hasPrefix("start_date=") }?
+                .dropFirst("start_date=".count).removingPercentEncoding
+            let reply = DemoTrading.reply(startDate: start)
+            return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
+                    HTTPBody(Data(reply.body.utf8)))
+        }
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
         }
