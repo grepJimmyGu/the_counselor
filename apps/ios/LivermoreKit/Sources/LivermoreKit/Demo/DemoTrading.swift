@@ -203,7 +203,7 @@ public enum DemoTrading {
             : "[]"
         let fetched = ISO8601DateFormatter().string(from: today.addingTimeInterval(-11 * 60))
         let end = TradingRange.isoDay(today)
-        return #"{"trades_read":\#(rows.count),"counted":\#(counted),"still_open":\#(open),"left_out":\#(rows.count - counted - open),"left_out_by_reason":[\#(byReason.joined(separator: ","))],"partly_matched":\#(partly),"option_rows":\#(options),"other_rows":\#(rows.isEmpty ? 0 : 6),"accounts_read":1,"accounts_unread":\#(unread),"history_start":"2024-03-04","fetched_at":"\#(fetched)","range_start":\#(startDate.map { "\"\($0)\"" } ?? "null"),"range_end":"\#(end)"}"#
+        return #"{"trades_read":\#(rows.count),"counted":\#(counted),"still_open":\#(open),"left_out":\#(rows.count - counted - open),"left_out_by_reason":[\#(byReason.joined(separator: ","))],"partly_matched":\#(partly),"option_rows":\#(options),"other_rows":\#(rows.isEmpty ? 0 : 6),"accounts_read":1,"accounts_unread":\#(unread),"history_start":"2025-03-04","fetched_at":"\#(fetched)","range_start":\#(startDate.map { "\"\($0)\"" } ?? "null"),"range_end":"\#(end)"}"#
     }
 
     // MARK: The trade rows

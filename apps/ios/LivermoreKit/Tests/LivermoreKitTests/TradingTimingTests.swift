@@ -205,7 +205,9 @@ struct TradingTimingTests {
     func timingDates() async throws {
         let timing = try await decodeTiming(DemoTrading.timing)
         #expect(TimingText.dates(timing, locale: en) == "Your whole record from your broker, Mar 4, 2025 to Dec 9, 2026. It covers every trade the broker gave, not the range picked above.")
-        #expect(TimingText.notAdditive == "The figures here and \"Worth changing\" above price some of the same sales in different ways and over different periods, so they are not to be added together.")
+        // Changed openly in the #443 review: the detail is renamed so it is not
+        // read as the same thing as "What to change".
+        #expect(TimingText.notAdditive == "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together.")
         #expect(TimingText.coverage(timing) == "Measured on 31 of 38 closed positions across 10 stocks. The rest are in stocks Livermore holds no price history for.")
     }
 

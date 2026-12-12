@@ -467,6 +467,13 @@ struct DemoTransport: ClientTransport {
         // Timing over the whole record (revamp G2).
         if operationID == "mirror_timing_api_mirror_timing_get" {
             if DemoTrading.arguments.contains("-demoTimingSlow") { try await Task.sleep(for: .seconds(3)) }
+            // `-demoTimingWait <seconds>` (H2b): hold timing back long enough
+            // to look at "What to change" while it is still loading.
+            let args = DemoTrading.arguments
+            if let index = args.firstIndex(of: "-demoTimingWait"), args.indices.contains(index + 1),
+               let seconds = Double(args[index + 1]) {
+                try await Task.sleep(for: .seconds(seconds))
+            }
             let reply = DemoTrading.timingReply()
             return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
                     HTTPBody(Data(reply.body.utf8)))
