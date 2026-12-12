@@ -88,9 +88,14 @@ public enum BrokerFiguresText {
     /// R53, said once above both blocks.
     public static let whose = "These figures are your broker's, as it reports them. Livermore does not see your deposits and withdrawals, so it shows no return of its own."
 
-    /// Each account the broker refused, or failed to give, `figure` for
-    /// ("returns" or "values"), in words (R63). A refusal is never shown as
-    /// "none reported".
+    /// Each account `figure` ("returns" or "values") was refused or failed
+    /// for, in words (R63). A refusal is never shown as "none reported".
+    /// Whether Try again can help: only a failure, never a refusal, which
+    /// does not change on retry (H2a review).
+    public static func canRetry(_ refused: [BrokerFigureRefusal]) -> Bool {
+        refused.contains { $0.kind != "refused" }
+    }
+
     public static func refusals(
         _ refused: [BrokerFigureRefusal], figure: String, names: [String: String]
     ) -> [String] {
@@ -99,9 +104,12 @@ public enum BrokerFiguresText {
             let account = names[refusal.accountId]
                 ?? [refusal.institutionName, refusal.name].compactMap { $0 }.joined(separator: " ")
             let label = account.isEmpty ? "one account" : account
+            // Not "your broker": the refusal comes from the service between
+            // Livermore and the broker (H2a review), and naming the broker
+            // would send the user to the wrong party.
             return refusal.kind == "refused"
-                ? "Your broker refused to give Livermore the \(what) for \(label)."
-                : "The \(what) for \(label) couldn't be read from your broker."
+                ? "Livermore was refused the \(what) for \(label)."
+                : "The \(what) for \(label) couldn't be read just now."
         }
     }
 

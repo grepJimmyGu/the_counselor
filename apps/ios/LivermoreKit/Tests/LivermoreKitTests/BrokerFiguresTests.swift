@@ -179,9 +179,14 @@ struct BrokerFiguresTests {
         #expect(store.returns?.line == nil && store.values?.line == nil)
         #expect(store.returns?.canRetry == true)
         #expect(BrokerFiguresText.refusals(store.refusals, figure: "returns", names: names)
-            == ["Your broker refused to give Livermore the return figures for Sample Brokerage ···4821."])
+            == ["Livermore was refused the return figures for Sample Brokerage ···4821."])
         #expect(BrokerFiguresText.refusals(store.refusals, figure: "values", names: [:])
-            == ["The account values for Sample Brokerage Individual couldn't be read from your broker."])
+            == ["The account values for Sample Brokerage Individual couldn't be read just now."])
+        // Not "your broker": the refusal comes from the service in between.
+        #expect(!BrokerFiguresText.refusals(store.refusals, figure: "returns", names: names)[0].contains("broker refused"))
+        // Try again only when something failed; a refusal does not change on retry.
+        #expect(BrokerFiguresText.canRetry(store.refusals))
+        #expect(!BrokerFiguresText.canRetry(store.refusals.filter { $0.kind == "refused" }))
 
         // One account refused while figures came back: the figures and the refusal both show.
         transport.stub(figuresOp, .json(status: 200, DemoBrokerFigures.figures(

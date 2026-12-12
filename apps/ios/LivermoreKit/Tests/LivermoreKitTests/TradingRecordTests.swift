@@ -260,7 +260,9 @@ struct TradingRecordTests {
     func leftOut() async throws {
         let year = try await decoded(DemoTrading.year)
         #expect(TradingRecordText.leftOut(year).map(\.text) == [
-            "SMCI is left out of everything above: it split during this range and the buy and sell records don't line up, either as the broker reported them or adjusted for the split.",
+            // Changed openly in the H2a review: since #440 the split can be
+            // anywhere in the history, not only in the range.
+            "SMCI is left out of everything above: it had a stock split where the buy and sell records don't line up, with or without adjusting for the split.",
             "Measured on 11 of 12 stocks you traded, matching each sale to the oldest shares bought in the same account.",
             // Changed openly in Slice H (R59): matched against the whole history.
             "3 sales (GOOGL, META) sold shares bought before your broker's history starts. There is no cost basis for them, so they are left out of the profit and loss.",

@@ -106,7 +106,7 @@ public enum TradeCoverageText {
         "no_price": "your broker sent no price",
         "no_units": "your broker sent no number of shares",
         "no_date": "your broker sent no date, so it can't be placed in any range",
-        "split_unreconciled": "a stock split that doesn't reconcile either way",
+        "split_unreconciled": "a stock split where the buy and sell records don't line up, with or without adjusting for the split",
         "transfer_no_basis": "shares moved in with no cost, so there is nothing to measure against",
         "exercised_or_assigned": "the option was exercised or assigned",
         "unknown_instrument": "your broker didn't say what was traded",
@@ -140,7 +140,11 @@ public enum TradeCoverageText {
         if top.count == left {
             return left == 1 ? "Left out: \(reason(top.reason))." : "All of them: \(reason(top.reason))."
         }
-        return "Most of them, \(top.count): \(reason(top.reason))."
+        // "Most" only when it is more than half (H2a review).
+        if top.count * 2 > left {
+            return "Most of them, \(top.count): \(reason(top.reason))."
+        }
+        return "The largest group, \(top.count) of \(left): \(reason(top.reason))."
     }
 
     /// When the record was read and where the broker's history starts (R64).
@@ -192,12 +196,27 @@ public enum TradeCoverageText {
     }
 
     /// One line per reason, largest first, then a line for sales matched
-    /// only in part. Empty when nothing was left out.
-    public static func leftOut(_ coverage: TradeCoverage?) -> [String] {
+    /// only in part. Empty when nothing was left out. With the record, the
+    /// stocks are named in the reason's own line, so nothing is said twice
+    /// (H2a review): "13 trades in SMCI: …", "3 sales (GOOGL, META): …".
+    public static func leftOut(_ coverage: TradeCoverage?, record: TradingBehavior? = nil) -> [String] {
         guard let coverage else { return [] }
+        let splitStocks = (record?.excluded ?? []).compactMap { pair -> String? in
+            pair.count > 1 && pair[1] == "split_unreconciled" ? pair.first : nil
+        }
+        let earlySales = record?.unmatchedSellSymbols ?? []
         var lines = (coverage.leftOutByReason ?? [])
             .sorted { $0.count > $1.count }
-            .map { "\(count($0.count, "trade", "trades")): \(reason($0.reason))." }
+            .map { entry -> String in
+                switch entry.reason {
+                case "split_unreconciled" where !splitStocks.isEmpty:
+                    return "\(count(entry.count, "trade", "trades")) in \(splitStocks.joined(separator: ", ")): \(reason(entry.reason))."
+                case "before_history" where !earlySales.isEmpty:
+                    return "\(count(entry.count, "sale", "sales")) (\(earlySales.joined(separator: ", "))): \(reason(entry.reason)). There is no cost basis for \(entry.count == 1 ? "it" : "them"), so \(entry.count == 1 ? "it is" : "they are") left out of the profit and loss."
+                default:
+                    return "\(count(entry.count, "trade", "trades")): \(reason(entry.reason))."
+                }
+            }
         let partly = coverage.partlyMatched ?? 0
         if partly > 0 {
             lines.append("\(count(partly, "sale was", "sales were")) matched only in part: some of the shares were bought before your broker's history starts. The part with a purchase is counted.")
@@ -253,6 +272,16 @@ public enum TradeCoverageText {
         return text
     }
 
+    static func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...4))) }
+
+    /// The account a row is in, named as Brokerage names it, or "Account 2"
+    /// by its order among the list's accounts when it has no name.
+    public static func account(_ id: String, among ids: [String], names: [String: String]) -> String {
+        var seen: [String] = []
+        for each in ids where !seen.contains(each) { seen.append(each) }
+        return names[id] ?? "Account \((seen.firstIndex(of: id) ?? seen.count) + 1)"
+    }
+
     /// "10 shares at $130.00", "2 contracts at $4.50", "10 shares"; a row
     /// restated for a later split says so: "1,000 shares at $5.00, shown
     /// after a 10-for-1 split".
@@ -284,8 +313,15 @@ public enum TradeCoverageText {
     public static func status(_ row: BrokerTradeRow) -> String {
         switch row.status {
         case "counted":
-            if let realised = row.realised { return "Counted: \(MoneyText.signed(realised))" }
-            return "Counted"
+            guard let realised = row.realised else { return "Counted" }
+            let matched = row.unitsMatched ?? row.units
+            if matched < row.units - 1e-6 {
+                // Only part of the sale has a purchase (H2a review).
+                let noun = row.option != nil ? "contracts" : "shares"
+                let of = "\(number(matched)) of \(number(row.units)) \(noun)"
+                return "Counted for \(of): \(MoneyText.signed(realised)). The rest were bought before your broker's history starts."
+            }
+            return "Counted: \(MoneyText.signed(realised))"
         case "open":
             return "Still open"
         default:

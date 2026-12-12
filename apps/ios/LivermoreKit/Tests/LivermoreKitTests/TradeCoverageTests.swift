@@ -110,12 +110,17 @@ struct TradeCoverageTests {
         #expect(TradeCoverageText.readCount(nil) == nil)
         // The largest reason under it, so a high count reads as explained.
         #expect(TradeCoverageText.mainReason(try await record(yearStart).coverage)
-            == "Most of them, 13: a stock split that doesn't reconcile either way.")
+            == "Most of them, 13: a stock split where the buy and sell records don't line up, with or without adjusting for the split.")
         #expect(TradeCoverageText.mainReason(try await record(monthStart).coverage)
             == "Left out: bought before your broker's history starts.")
         #expect(TradeCoverageText.mainReason(try coverage(#"{"left_out":2,"left_out_by_reason":[{"reason":"no_price","count":2}]}"#))
             == "All of them: your broker sent no price.")
         #expect(TradeCoverageText.mainReason(try coverage(#"{"left_out":0}"#)) == nil)
+        // "Most" only when it is more than half (H2a review).
+        #expect(TradeCoverageText.mainReason(try coverage(#"{"left_out":10,"left_out_by_reason":[{"reason":"no_price","count":4},{"reason":"no_units","count":3},{"reason":"no_date","count":3}]}"#))
+            == "The largest group, 4 of 10: your broker sent no price.")
+        #expect(TradeCoverageText.mainReason(try coverage(#"{"left_out":10,"left_out_by_reason":[{"reason":"no_price","count":5},{"reason":"no_units","count":5}]}"#))
+            == "The largest group, 5 of 10: your broker sent no price.")
     }
 
     // MARK: R64 — when it was read, where the history starts
@@ -156,10 +161,24 @@ struct TradeCoverageTests {
     @Test("what was left out is listed by reason, largest first, with sales matched only in part")
     func leftOut() async throws {
         #expect(TradeCoverageText.leftOut(try await record(yearStart).coverage) == [
-            "13 trades: a stock split that doesn't reconcile either way.",
+            "13 trades: a stock split where the buy and sell records don't line up, with or without adjusting for the split.",
             "5 trades: your broker sent no price.",
             "3 trades: bought before your broker's history starts.",
             "2 trades: the option was exercised or assigned.",
+        ])
+        // With the record, the stocks are named in the reason's own line,
+        // so nothing is said twice (H2a review).
+        let year = try await record(yearStart)
+        #expect(Array(TradeCoverageText.leftOut(year.coverage, record: year).prefix(3)) == [
+            "13 trades in SMCI: a stock split where the buy and sell records don't line up, with or without adjusting for the split.",
+            "5 trades: your broker sent no price.",
+            "3 sales (GOOGL, META): bought before your broker's history starts. There is no cost basis for them, so they are left out of the profit and loss.",
+        ])
+        #expect(TradingRecordText.leftOutContext(year) == [
+            "Measured on 11 of 12 stocks you traded, matching each sale to the oldest shares bought in the same account.",
+            "5 lots are still open; gains and losses not yet taken aren't counted.",
+            "1 stock split was accounted for so share counts line up. This changes no dollars.",
+            "Fees are taken off: $41.20 paid in this range.",
         ])
         let partly = try coverage(#"{"partly_matched":1}"#)
         #expect(TradeCoverageText.leftOut(partly) == [
@@ -183,6 +202,11 @@ struct TradeCoverageTests {
         #expect(TradeCoverageText.instrument(option, locale: en) == "AAPL $200 call, Jan 16, 2026")
         #expect(TradeCoverageText.quantity(option) == "2 contracts at $4.65")
         #expect(TradeCoverageText.status(option) == "Counted: +$310.00")
+
+        // A partly matched sale says how much of it is counted (H2a review).
+        let partSold = try row(#"{"row":7,"account_id":"a","instrument":"NVDA","side":"sold","units":100,"price":130.0,"status":"counted","units_matched":40,"realised":300.0}"#)
+        #expect(TradeCoverageText.status(partSold)
+            == "Counted for 40 of 100 shares: +$300.00. The rest were bought before your broker's history starts.")
 
         let early = try row(#"{"row":2,"date":"2026-11-04","account_id":"a","instrument":"GOOGL","symbol":"GOOGL","side":"sold","units":12,"price":176.4,"status":"left_out","reason":"before_history"}"#)
         #expect(TradeCoverageText.instrument(early) == "GOOGL")
@@ -209,6 +233,13 @@ struct TradeCoverageTests {
         #expect("\(TradeCoverageText.side(transfer)) \(TradeCoverageText.instrument(transfer))" == "Transfer of MSFT")
         #expect(TradeCoverageText.quantity(transfer) == nil)
         #expect(TradeCoverageText.status(transfer) == "Left out: your broker sent no number of shares")
+    }
+
+    @Test("a row's account is named by Brokerage's name, or numbered in the list's order")
+    func accountLabel() {
+        let ids = ["acct-1", "acct-2", "acct-1"]
+        #expect(TradeCoverageText.account("acct-1", among: ids, names: ["acct-1": "Schwab ···4821"]) == "Schwab ···4821")
+        #expect(TradeCoverageText.account("acct-2", among: ids, names: [:]) == "Account 2")
     }
 
     @Test("a contract in Traded most is written in words, a stock as its symbol")

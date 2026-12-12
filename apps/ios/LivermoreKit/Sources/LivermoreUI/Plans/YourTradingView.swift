@@ -508,8 +508,9 @@ private struct BrokerFiguresSection: View {
                 .accessibilityIdentifier("broker-whose")
             returnsBlock
             valuesBlock
-            // One Try again for both refused blocks: they come from one read.
-            if returns == .refused || values == .refused {
+            // One Try again for both blocks, and only when a figure failed:
+            // a refusal does not change on retry.
+            if returns == .refused || values == .refused, BrokerFiguresText.canRetry(refusals) {
                 Button("Try again", action: retry).buttonStyle(.borderless)
                     .accessibilityIdentifier("broker-refused-retry")
             }
@@ -834,8 +835,9 @@ private struct LeftOutSection: View {
 
     var body: some View {
         Section {
-            // Every trade left out, by reason, with its count (H2a, R58).
-            let byReason = TradeCoverageText.leftOut(record.coverage)
+            // Every trade left out, by reason, with its count and the stocks
+            // named in it (H2a, R58); then the lines that are not reasons.
+            let byReason = TradeCoverageText.leftOut(record.coverage, record: record)
             ForEach(byReason, id: \.self) { line in
                 Text(line).font(.footnote).foregroundStyle(Color.caution)
                     .fixedSize(horizontal: false, vertical: true)
@@ -846,10 +848,18 @@ private struct LeftOutSection: View {
                 }
                 .accessibilityIdentifier("your-trading-left-out-list")
             }
-            ForEach(Array(TradingRecordText.leftOut(record).enumerated()), id: \.offset) { _, line in
-                Text(line.text).font(.footnote)
-                    .foregroundStyle(line.dropsAStock ? Color.caution : .inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if record.coverage == nil {
+                // An answer with no coverage block: the G1 lines, all of them.
+                ForEach(Array(TradingRecordText.leftOut(record).enumerated()), id: \.offset) { _, line in
+                    Text(line.text).font(.footnote)
+                        .foregroundStyle(line.dropsAStock ? Color.caution : .inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                ForEach(TradingRecordText.leftOutContext(record), id: \.self) { line in
+                    Text(line).font(.footnote).foregroundStyle(.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         } header: { Text("What was left out").sectionByline() }
         .id("leftout")
@@ -944,12 +954,26 @@ struct TradeListView: View {
                     .accessibilityLabel("Reading your trades")
                 case .loaded(let list):
                     let rows = filter.rows(list)
+                    let accounts = (list.rows ?? []).map(\.accountId)
+                    let several = Set(accounts).count > 1
+                    if let unread = TradeCoverageText.unread(list.coverage, names: store.accountNames) {
+                        Section {
+                            Text(unread).font(.subheadline).foregroundStyle(Color.caution)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("trade-list-unread")
+                        }
+                    }
                     Section {
                         if rows.isEmpty {
                             Text(filter == .leftOut ? "No trade was left out in this range." : "No buys or sales in this range.")
                                 .foregroundStyle(.inkSecondary)
                         }
-                        ForEach(rows, id: \.row) { TradeRowLine(row: $0) }
+                        ForEach(rows, id: \.row) { row in
+                            TradeRowLine(
+                                row: row,
+                                account: several ? TradeCoverageText.account(row.accountId, among: accounts, names: store.accountNames) : nil
+                            )
+                        }
                     } footer: {
                         if let tally = TradeCoverageText.tally(list.coverage) {
                             Text(tally).font(.footnote)
@@ -978,6 +1002,8 @@ struct TradeListView: View {
 /// One trade: what was done, in what, and what became of it.
 private struct TradeRowLine: View {
     let row: BrokerTradeRow
+    /// Named only when the list spans more than one account.
+    let account: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -993,6 +1019,9 @@ private struct TradeRowLine: View {
             }
             if let quantity = TradeCoverageText.quantity(row) {
                 Text(quantity).font(.footnote.monospacedDigit()).foregroundStyle(.inkSecondary)
+            }
+            if let account {
+                Text(account).font(.footnote).foregroundStyle(.inkSecondary)
             }
             Text(TradeCoverageText.status(row)).font(.footnote)
                 .foregroundStyle(statusColor)
