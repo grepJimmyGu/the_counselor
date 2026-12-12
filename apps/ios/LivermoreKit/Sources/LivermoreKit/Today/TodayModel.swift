@@ -60,24 +60,27 @@ public struct TileStyle: Equatable, Sendable {
     /// stock, not a judgement of what kind of fund it is.
     public static let belowFloorText = "normal day under \(TodayFloor.percentText)"
 
-    /// "1.4× a normal day", or "normal day under 0.25%"; nil when neither.
+    /// "1.4× a normal day", or "normal day under 0.10%"; nil when neither.
     public static func caption(_ move: TodayMove) -> String? {
         if move.rangeBelowFloor == true { return belowFloorText }
         return ratioText(move.ratio)
     }
 
-    /// "ex-dividend, $0.40 a share added back".
-    public static func exDividendText(_ amount: Double?) -> String? {
-        guard let amount, amount > 0 else { return nil }
-        return "ex-dividend, \(MoneyText.plain(amount)) a share added back"
+    /// "ex-dividend, $0.40 a share; rated with it added back", or without
+    /// the rating clause on a row that has no rating. The move shown is the
+    /// price's own; only the rating adds the payout back.
+    public static func exDividendText(_ move: TodayMove?) -> String? {
+        guard let move, let amount = move.exDividend, amount > 0 else { return nil }
+        let base = "ex-dividend, \(MoneyText.plain(amount)) a share"
+        return move.ratio == nil ? base : base + "; rated with it added back"
     }
 }
 
 /// The smallest normal day a move is rated against. The backend's
 /// `today_service.MIN_RANGE_PCT`; it decides, the phone only words it.
 public enum TodayFloor {
-    public static let fraction = 0.0025
-    public static let percentText = "0.25%"
+    public static let fraction = 0.001
+    public static let percentText = "0.10%"
 }
 
 /// The order of moves wherever the most unusual come first: rated moves by
@@ -458,7 +461,7 @@ extension MethodNote {
     public static let unusualToday = MethodNote(
         term: "Unusual today",
         meaning: "How far a stock's move is from its own normal day. 1× is an ordinary day for that stock; 2× is twice as far as usual.",
-        method: "The session's % move (the price against the previous close) ÷ the average daily range as a share of the last close. The average daily range is the plain average of the true ranges of the last 14 completed sessions; a session under way is never in it. A true range is the day's high minus its low, or the gap from the previous close when that is wider. A stock whose average daily range is under 0.25% of its price is not rated: its move is shown, and it is listed after the rated ones. On a session the stock went ex-dividend, once that session's prices are stored, the dividend is added back to the move; during the session itself it is not.",
+        method: "The session's % move (the price against the previous close) ÷ the average daily range as a share of the last close. The average daily range is the plain average of the true ranges of the last 14 completed sessions; a session under way is never in it. A true range is the day's high minus its low, or the gap from the previous close when that is wider. A stock whose average daily range is under 0.10% of its price is not rated: its move is shown, and it is listed after the rated ones. On a session the stock went ex-dividend, once that session's prices are stored, the rating is measured with the dividend added back; the move shown is still the price's own. During the session itself the dividend is not known, so the rating is not adjusted.",
         source: "True range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (Trend Research, 1978). The plain 14-session average over completed days, and the ratio, are Livermore's own."
     )
 

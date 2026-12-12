@@ -65,11 +65,12 @@ class MoveView(BaseModel):
     range_behind: bool = False
     # move_pct ÷ range_pct, signed.
     ratio: Optional[float] = None
-    # range_pct is under today.MIN_RANGE_PCT (0.25%): no ratio, by design,
+    # range_pct is under today.MIN_RANGE_PCT (0.10%): no ratio, by design,
     # not for want of data. `reason` says so.
     range_below_floor: bool = False
     # The session went ex-dividend (its stored bar carries the payout): the
-    # payout per share, already added back into move_pct.
+    # payout per share. Added back in `ratio` only; move_pct is the price's
+    # own move.
     ex_dividend: Optional[float] = None
     reason: Optional[str] = None
 

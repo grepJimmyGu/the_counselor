@@ -19,15 +19,16 @@ Unusual today = today's % move ÷ the stock's average daily range, where
     session's move, and `session_date` says which;
   - range % = average range ÷ the last completed adjusted close; ratio =
     move % ÷ range %, signed;
-  - no ratio when range % is under `MIN_RANGE_PCT` (0.25%): a normal day of a
+  - no ratio when range % is under `MIN_RANGE_PCT` (0.10%): a normal day of a
     few cents (a Treasury-bill fund's is about 2 cents on $100) makes one cent
     of price look like half a day, and such a fund would top the list on any
     move. The row says so (`range_below_floor`) and keeps its move;
   - on a session whose bar is already stored with a dividend (an ex-dividend
-    day), the payout is added back to today's move, because the quote's
-    previous close is raw while the normal day is adjusted. During the session
-    itself nothing stored or fetched names today's payout, so it is not
-    corrected then.
+    day), the RATIO is computed from the move with the payout added back,
+    because the quote's previous close is raw while the normal day is
+    adjusted. `move_pct` stays the price's own move, as every other screen
+    shows it. During the session itself nothing stored or fetched names
+    today's payout, so it is not corrected then.
 
 Where money moved = Chaikin Money Flow per week, for each sector's ETF (the
 11 Market Pulse uses): Σ(((2C − H − L) ÷ (H − L)) · V) ÷ ΣV over that week's
@@ -60,9 +61,11 @@ from app.services.price_data_service import last_completed_session
 ET = ZoneInfo("America/New_York")
 RANGE_SESSIONS = 14
 # The smallest normal day, as a share of price, that a move is rated against.
-# Livermore's own choice: measured on 2026-12-12 against production, SGOV's
-# normal day was 0.022% and the smallest ordinary stocks' about 1.5%.
-MIN_RANGE_PCT = 0.0025
+# Livermore's own choice, set between two measurements on production
+# (2026-12-12): SGOV's normal day was 0.022% (two cents on $100, where one cent
+# reads as half a day) and SHY's 0.207% (rated, and its rating reads sensibly).
+# The smallest ordinary stock or broad fund measured was 1.48% (TLT).
+MIN_RANGE_PCT = 0.001
 BENCHMARK = "SPY"
 WEEKS = 5
 
@@ -214,7 +217,8 @@ class Move:
     # The normal day is under MIN_RANGE_PCT, so no ratio is given; not
     # missing data.
     range_below_floor: bool = False
-    # The session went ex-dividend: the payout per share added back to the move.
+    # The session went ex-dividend: the payout per share. It is added back in
+    # the ratio only; move_pct stays the price's own move.
     ex_dividend: Optional[float] = None
     reason: Optional[str] = None
 
@@ -248,17 +252,19 @@ def build_moves(
             move.quote_as_of = _epoch(getattr(quote, "as_of", None))
             move.checked_at = _epoch(getattr(quote, "checked_at", None))
             move.session_date = session_of(move.quote_as_of)
-            # A completed, stored session that paid a dividend: add it back.
-            stored = bars.get(sym) or []
-            last = stored[-1] if stored else None
-            if (move.move_pct is not None and last is not None and last.dividend > 0
-                    and move.session_date == last.day):
-                move.ex_dividend = last.dividend
-                move.move_pct = (price + last.dividend) / previous - 1
+        # A completed, stored session that paid a dividend: the ratio is
+        # measured with it added back; move_pct is left as the price moved.
+        rated_move = move.move_pct
+        stored = bars.get(sym) or []
+        last = stored[-1] if stored else None
+        if (move.move_pct is not None and move.previous_close and last is not None
+                and last.dividend > 0 and move.session_date == last.day):
+            move.ex_dividend = last.dividend
+            rated_move = (move.price + last.dividend) / move.previous_close - 1
         if move.range_pct is not None and move.range_pct < MIN_RANGE_PCT:
             move.range_below_floor = True
-        elif move.move_pct is not None and move.range_pct:
-            move.ratio = move.move_pct / move.range_pct
+        elif rated_move is not None and move.range_pct:
+            move.ratio = rated_move / move.range_pct
         if move.price is None:
             move.reason = "No price for this symbol right now."
         elif move.range is None:

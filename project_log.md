@@ -14,25 +14,31 @@ Jimmy: "on homepage, SGOV always shows as the biggest improvement". Production
 `/api/today/moves` on Dec 11: SGOV +0.050% against a normal day of 0.022%
 (2.2 cents on $100), ratio 2.24, above AAPL, KO, NVDA and SPY.
 
-- **Floor.** `today_service.MIN_RANGE_PCT = 0.0025`: under it, no ratio,
-  `range_below_floor: true` and the reason "Its normal day is under 0.25% of
-  its price, too small to measure today's move against." `rank()` puts such
-  rows after every rated one and before rows with no data. On the phone the
-  tile keeps the smallest size, its plain move and the caption "normal day
-  under 0.25%" (no dashed border, no "—"); `TodayOrder` orders the tiles and
-  "Prices you care about" puts it after the rated rows. The Unusual today note
-  names the floor. Measured on production: SGOV 0.022%, SHY 0.207% (also under
-  the floor), smallest ordinary stock 1.48% (TLT), most other bond and cash
-  funds have no stored bars.
+- **Floor.** `today_service.MIN_RANGE_PCT = 0.001` (0.10%), set between two
+  production measurements on 2026-12-12: SGOV 0.022% (floored) and SHY 0.207%
+  (rated, and its rating reads sensibly); smallest ordinary stock 1.48% (TLT).
+  Under it: no ratio, `range_below_floor: true`, reason "Its normal day is
+  under 0.10% of its price, too small to measure today's move against."
+  `rank()` puts such rows after every rated one, before rows with no data. On
+  the phone: the smallest tile, its plain move, caption "normal day under
+  0.10%" (no dashed border, no "—"); `TodayOrder` orders the tiles; "Prices
+  you care about" puts it after the rated rows; the Unusual today note names
+  the floor. (First built at 0.25%; review moved it after the SHY reading.)
 - **Ex-dividend.** When the session's bar is stored with a dividend, the
-  payout is added back to the move (`ex_dividend` carries the amount; the
-  phone says "ex-dividend, $0.40 a share added back"). During the session
-  nothing stored or fetched names today's payout, so it is left as it is.
+  RATIO is measured with the payout added back; `move_pct` stays the price's
+  own move, as every other screen shows it (review reversed the first build,
+  which changed the move). `ex_dividend` carries the amount; the phone says
+  "ex-dividend, $0.40 a share; rated with it added back" (without the clause
+  on a floored row). During the session nothing names the payout; left as is.
+- Sector rows stack at accessibility sizes (the ticker broke as "KLA / C").
+- Sample account: `-demoTodayFloor` (an SGOV holding; the live answer with the
+  floor applied and MSFT, or a sector's first rated stock, ex-dividend).
+  Strips in `docs/ios-polish/today-floor/`.
 - `openapi.json` regenerated in the pinned environment (`uv run --offline
   --python 3.12 --with-requirements apps/api/requirements.txt`): 9 lines. With
   the machine's FastAPI 0.128 the same script splits the backtest schemas into
   -Input/-Output (269 lines), so it must run pinned.
-- Verified: backend 3,627 passed; iOS 511 passed.
+- Verified: backend 3,630 passed; iOS 511 passed.
 
 ## 2026-12-11 — H3b: two prices on shares already held (phone)
 

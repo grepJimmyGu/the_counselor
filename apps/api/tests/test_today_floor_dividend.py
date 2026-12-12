@@ -10,7 +10,9 @@ rated row.
 
 Second cause, from the code: the quote's previous close is raw while the
 normal day is adjusted, so an ex-dividend session read the payout as a fall.
-Fix: once that session's bar is stored with its dividend, it is added back.
+Fix: once that session's bar is stored with its dividend, the ratio is
+measured with it added back; move_pct stays the price's own move, as every
+other screen shows it.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -52,7 +54,7 @@ def test_REGRESSION_a_two_cent_normal_day_gets_no_ratio():
     assert out.range_below_floor is True
     assert out.move_pct is not None and abs(out.move_pct - 0.05 / 100.55) < 1e-12
     assert out.range_pct is not None and abs(out.range_pct - 0.00022) < 1e-9
-    assert out.reason == "Its normal day is under 0.25% of its price, too small to measure today's move against."
+    assert out.reason == "Its normal day is under 0.10% of its price, too small to measure today's move against."
 
 
 def test_an_ordinary_normal_day_is_still_rated():
@@ -61,8 +63,20 @@ def test_an_ordinary_normal_day_is_still_rated():
     assert abs(out.ratio - (0.7 / 70.0) / 0.008) < 1e-9
 
 
-def test_the_boundary_is_rated_and_just_under_is_not():
-    at = moves(A=(bars(100.0, svc.MIN_RANGE_PCT), quote(100.1, 0.1)))["A"]
+def test_a_short_treasury_fund_like_shy_is_still_rated():
+    # SHY's normal day on production, 2026-12-12: 0.207%.
+    out = moves(SHY=(bars(82.0, 0.00207), quote(82.11, 0.11)))["SHY"]
+    assert out.range_below_floor is False and out.ratio is not None
+    assert abs(out.ratio - (0.11 / 82.0) / 0.00207) < 1e-9
+
+
+def test_the_floor_is_a_tenth_of_a_percent():
+    assert svc.MIN_RANGE_PCT == 0.001
+
+
+def test_just_over_the_floor_is_rated_and_just_under_is_not():
+    # A hair either side: high − low over a close is not exact in floats.
+    at = moves(A=(bars(100.0, svc.MIN_RANGE_PCT * 1.001), quote(100.1, 0.1)))["A"]
     under = moves(B=(bars(100.0, svc.MIN_RANGE_PCT * 0.999), quote(100.1, 0.1)))["B"]
     assert at.ratio is not None and not at.range_below_floor
     assert under.ratio is None and under.range_below_floor
@@ -85,13 +99,22 @@ def test_rank_puts_a_floored_row_after_every_rated_one_and_before_missing_data()
     assert [m.symbol for m in svc.rank(rows)] == ["KO", "NVDA", "SGOV", "NEW"]
 
 
-def test_REGRESSION_a_stored_ex_dividend_session_adds_the_payout_back():
-    # SGOV-like: closed 100.10 the day before, paid $0.40, closed 99.72 raw.
-    raw = moves(X=(bars(99.72, 0.01, dividend=0.40), quote(99.72, -0.38)))["X"]
-    assert raw.ex_dividend == 0.40
-    assert raw.move_pct is not None and raw.move_pct > 0     # +0.02 / 100.10, not −0.38%
-    assert abs(raw.move_pct - ((99.72 + 0.40) / 100.10 - 1)) < 1e-12
-    assert abs(raw.ratio - raw.move_pct / raw.range_pct) < 1e-12
+def test_REGRESSION_an_ex_dividend_session_is_rated_with_the_payout_added_back():
+    # Closed 100.10 the day before, paid $0.40, closed 99.72 raw.
+    out = moves(X=(bars(99.72, 0.01, dividend=0.40), quote(99.72, -0.38)))["X"]
+    assert out.ex_dividend == 0.40
+    # move_pct is the price's own move, as the company page shows it.
+    assert abs(out.move_pct - (99.72 / 100.10 - 1)) < 1e-12 and out.move_pct < 0
+    # The rating is the move with the payout added back, which is not a fall.
+    corrected = (99.72 + 0.40) / 100.10 - 1
+    assert corrected > 0
+    assert abs(out.ratio - corrected / out.range_pct) < 1e-12
+
+
+def test_a_floored_row_on_its_ex_dividend_day_has_the_amount_and_no_ratio():
+    out = moves(SGOV=(bars(100.10, 0.00022, dividend=0.38), quote(99.75, -0.35)))["SGOV"]
+    assert out.ex_dividend == 0.38
+    assert out.range_below_floor is True and out.ratio is None
 
 
 def test_a_session_with_no_dividend_is_untouched():

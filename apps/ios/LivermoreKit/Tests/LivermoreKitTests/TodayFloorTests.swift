@@ -22,7 +22,7 @@ struct TodayFloorTests {
         let style = TileStyle(move: move("SGOV", movePct: 0.0005, behind: true, floor: true))
         #expect(style.isBelowFloor && !style.isStale)
         #expect(style.weight == TileStyle.minimumWeight && style.strength == 0)
-        #expect(TileStyle.caption(move("SGOV", floor: true)) == "normal day under 0.25%")
+        #expect(TileStyle.caption(move("SGOV", floor: true)) == "normal day under 0.10%")
         #expect(TileStyle.caption(move("KO", ratio: -0.55)) == "0.6× a normal day")
         #expect(TileStyle.caption(move("NEW")) == nil)
     }
@@ -48,16 +48,19 @@ struct TodayFloorTests {
         #expect(rows.plain.map(\.symbol) == ["KO", "AAPL", "SPY", "SGOV", "NEW"])
     }
 
-    @Test("the ex-dividend line names the amount; none without one")
+    @Test("the ex-dividend line: with the rating clause on a rated row, without it on a floored one")
     func exDividend() {
-        #expect(TileStyle.exDividendText(0.4) == "ex-dividend, $0.40 a share added back")
-        #expect(TileStyle.exDividendText(nil) == nil && TileStyle.exDividendText(0) == nil)
+        #expect(TileStyle.exDividendText(move("KO", ratio: 0.3, exDividend: 0.51))
+                == "ex-dividend, $0.51 a share; rated with it added back")
+        #expect(TileStyle.exDividendText(move("SGOV", floor: true, exDividend: 0.38)) == "ex-dividend, $0.38 a share")
+        #expect(TileStyle.exDividendText(move("KO", ratio: 0.3)) == nil)
+        #expect(TileStyle.exDividendText(nil) == nil)
     }
 
     @Test("the Unusual today note names the floor and the dividend")
     func methodNote() {
-        #expect(MethodNote.unusualToday.method.contains("under 0.25% of its price is not rated"))
-        #expect(MethodNote.unusualToday.method.contains("the dividend is added back"))
-        #expect(TodayFloor.fraction == 0.0025)
+        #expect(MethodNote.unusualToday.method.contains("under 0.10% of its price is not rated"))
+        #expect(MethodNote.unusualToday.method.contains("the rating is measured with the dividend added back; the move shown is still the price's own"))
+        #expect(TodayFloor.fraction == 0.001)
     }
 }

@@ -410,7 +410,7 @@ private struct Tile: View {
         if let pct = move.movePct { parts.append(PercentText.signedSpoken(pct, decimals: 1)) }
         if let text = TileStyle.ratioText(move.ratio) { parts.append(text) }
         if style.isStale { parts.append("normal day out of date") }
-        if let text = TileStyle.exDividendText(move.exDividend) { parts.append(text) }
+        if let text = TileStyle.exDividendText(move) { parts.append(text) }
         if let reason = move.reason { parts.append(reason) }
         return parts.joined(separator: ", ")
     }
@@ -446,7 +446,7 @@ private struct FollowedRow: View {
                     Text("—").font(.subheadline).foregroundStyle(.inkSecondary)
                 }
                 ChangePill(fraction: move?.movePct, compact: true)
-                if let text = TileStyle.exDividendText(move?.exDividend) {
+                if let text = TileStyle.exDividendText(move) {
                     Text(text).font(.caption2).foregroundStyle(.inkSecondary)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
@@ -690,17 +690,23 @@ struct SectorSheet: View {
 }
 
 private struct StockMoveRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let move: TodayMove
 
     var body: some View {
-        HStack {
-            Text(move.symbol).font(.headline.monospaced())
-            if move.style.isStale {
-                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.inkSecondary)
-                    .accessibilityLabel("normal day out of date")
+        // Side by side; one under the other at accessibility sizes, where the
+        // ticker broke across lines ("KLA / C") beside the values.
+        let stacked = typeSize.isAccessibilitySize
+        AdaptiveRow {
+            HStack {
+                Text(move.symbol).font(.headline.monospaced()).lineLimit(1).fixedSize()
+                if move.style.isStale {
+                    Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.inkSecondary)
+                        .accessibilityLabel("normal day out of date")
+                }
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 1) {
+            if !stacked { Spacer() }
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 1) {
                 Text(move.movePct.map { PercentText.signed($0, decimals: 1) } ?? "—")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle((move.movePct ?? 0).changeColor(shownTo: 1))
@@ -711,8 +717,12 @@ private struct StockMoveRow: View {
                             Rectangle().stroke(style: StrokeStyle(lineWidth: 1, dash: [2, 2])).frame(height: 1).offset(y: 2)
                         }
                     }
-                if let text = TileStyle.exDividendText(move.exDividend) {
+                if let text = TileStyle.exDividendText(move) {
                     Text(text).font(.caption2).foregroundStyle(.inkSecondary)
+                        .multilineTextAlignment(stacked ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // Clear of the dashed underline an out-of-date caption carries.
+                        .padding(.top, 4)
                 }
             }
         }
