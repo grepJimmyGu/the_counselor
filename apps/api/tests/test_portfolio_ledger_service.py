@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from app.services.mirror.portfolio_ledger_service import (
     SplitEvent, build_ledger, load_splits,
 )
@@ -329,3 +331,43 @@ def test_load_splits_takes_date_objects_not_iso_strings(db):
 def test_no_symbols_asks_the_database_nothing(db):
     assert load_splits(db, []) == {}
     assert load_splits(db, ["", None]) == {}
+
+
+# ── review of #440: shares that arrive without a BUY ───────────────────────
+
+
+def _split_rows(adjusted: bool):
+    """Bought 100 at $50, reinvested half a share, a 10:1 split on
+    2024-06-10, sold everything in 2026. `adjusted=False` is a broker that
+    restated its history (the sale is 100.5 shares); True is one that did not
+    (the sale is 1,005 shares)."""
+    sold = 1005.0 if adjusted else 100.5
+    price = 6.0 if adjusted else 60.0
+    return [
+        {"account_id": "a", "type": "BUY", "symbol": "NVDA", "units": 100, "price": 50.0, "trade_date": "2024-01-05"},
+        {"account_id": "a", "type": "REI", "symbol": "NVDA", "units": 0.5, "price": 55.0, "trade_date": "2024-03-01"},
+        {"account_id": "a", "type": "SELL", "symbol": "NVDA", "units": sold, "price": price, "trade_date": "2026-02-01"},
+    ]
+
+
+def _nvda_split():
+    return {"NVDA": [SplitEvent(symbol="NVDA", on_date=date(2024, 6, 10), coefficient=10.0)]}
+
+
+def test_REVIEW_a_restated_history_with_a_reinvested_dividend_is_left_alone():
+    """Ran on a90e2d6: `adjusted`, realised $5,527.50; the true figure is
+    $1,002.50. The half share read as an orphan and the split 'explained' it."""
+    from app.services.trading_behavior import summarize
+
+    ledger = build_ledger(_split_rows(adjusted=False), _nvda_split())
+    assert ledger.resolutions[0].reason == "broker_restated"
+    assert summarize(ledger.transactions).realised_pnl == pytest.approx(1002.50)
+
+
+def test_REVIEW_an_unadjusted_history_with_a_reinvested_dividend_is_still_adjusted():
+    from app.services.trading_behavior import summarize
+
+    ledger = build_ledger(_split_rows(adjusted=True), _nvda_split())
+    assert ledger.resolutions[0].reason == "adjusted"
+    # The same money as the restated case: 1,000 × ($6 − $5) + 5 × ($6 − $5.50).
+    assert summarize(ledger.transactions).realised_pnl == pytest.approx(1002.50)

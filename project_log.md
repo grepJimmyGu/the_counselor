@@ -8,6 +8,41 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice H1a: every trade counted (backend)
+
+Jimmy's first signed-in visit to "Your trading" found buys and sales missing
+from the analysis. H1a is the backend reading that fixes it
+(`docs/REVAMP_PLAN.md` §6 Slice H, R58–R60, R65).
+
+- **Whole history, read once an hour.** `trade_history_store` keeps one read
+  of every account's activities per user, in process, for an hour.
+  `/api/snaptrade/behavior` and `/api/mirror/timing` both read from it.
+  `start_date`/`end_date` no longer go to the broker; they choose what is
+  reported, and matching always runs over the whole history.
+- **Every trade row has one status:** counted, open, or left out with one
+  reason from a closed list. The statuses add up to the rows read, and a test
+  holds that on every fixture. The behaviour answer gains a `coverage` block
+  that also carries the first history date, the read time and the accounts
+  that could not be read.
+- **Options.** An option contract is its own instrument, priced ×100 (×10 for
+  a mini). Expiry closes at zero. Exercise and assignment close the option with
+  a reason and no round trip. Timing measures shares only and counts the
+  option rows it leaves out.
+- **Other trade types.** Long and short lots (SELL_SHORT / BUY_TO_COVER,
+  sell-to-open / buy-to-close). A dividend reinvestment is a purchase.
+  Transferred-in shares have no cost basis. Transferred-out shares get their
+  own reason.
+- **A shape-and-count log line on each fresh read:** counts by type, by which
+  of symbol/option_symbol is present, and by option marker, plus the first and
+  last dates. No symbols, amounts or account ids. It is how the option handling
+  gets checked against a real record.
+- **Timing phase timings** are logged too.
+- **Changes the website's numbers.** The website panel's twelve-month numbers
+  change: older purchases now match, and options are no longer mixed with
+  shares. No website file changed.
+
+---
+
 ## 2026-12-11 — Slice G3b: the broker's own figures on "Your trading"
 
 - **The broker's figures**, between the record and worth changing, from
