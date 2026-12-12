@@ -1026,9 +1026,32 @@ trade list, left out by reason, broker's figures from the new route with
 refusals in words, sample-account fixtures for all of it (R57).
 **H2b (one PR):** what to change, the collapsed details, the default range.
 
-The builder proposes the action for each habit from controls the app has
-today and sends the list before building H2b; a habit with no control gets no
-action.
+**What an action is, settled with the builder (2026-12-11).** Three items at
+most, one per price:
+
+| Item | Habits behind it | The step |
+|---|---|---|
+| Target | exit gap, `premature_exit`, `giveback` | Set a target before you buy, so the sale is decided in advance |
+| Give-up price | `panic_exit` | Set a give-up price before you buy, so a sale after a fall is one you planned |
+| Entry price | buy fills, `early_entry`, `chased` | Choose your entry price before you buy |
+
+- An item shows when at least one of its habits is material. Each material
+  habit is its own fact with its count, its dollars and its what-if label.
+  Dollars inside an item are never added: the habits measure overlapping
+  trades.
+- **Livermore never chooses the stock.** The action row opens, in this order:
+  a kept or watched trade of his that lacks that price ("3 of your 5 kept
+  trades have no target"); a holding of his with no kept trade, only if the
+  trade screen can show "already held" honestly; otherwise no row, and one
+  sentence naming the field. The builder's first proposal opened the trade
+  screen for the stock that rose most after he sold it; that is a suggestion
+  to trade that stock and was refused.
+- The symbols behind a habit appear as evidence and may open the company
+  page.
+- Nothing about reminders unless `/api/trades/reminders` says they are sent.
+- Holding losers longer, win rate and fees get no action.
+- An item on screen keeps its place when timing arrives and gains its lines
+  in place; a new item is added below.
 
 #### Left out on purpose
 
