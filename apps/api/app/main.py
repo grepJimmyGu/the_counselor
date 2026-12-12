@@ -10,8 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.app_logging import configure_app_logging
 
 logger = logging.getLogger(__name__)
-# Our own INFO lines ("livermore.*") reach the log; libraries stay at their
-# defaults. See app/core/app_logging.py for the incident.
+# Three named loggers' INFO lines reach the log (snaptrade, trade_history,
+# mirror); everything else is as before. See app/core/app_logging.py.
 configure_app_logging()
 
 from app.api.routes.backtest import router as backtest_router
