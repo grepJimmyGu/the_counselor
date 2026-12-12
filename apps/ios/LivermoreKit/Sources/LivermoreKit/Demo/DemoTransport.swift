@@ -148,7 +148,35 @@ public enum DemoData {
     // holding of a kind on neither list, so no count is shown.
     static let secondAccount = #"{"id":"acct-2","name":"Roth IRA","number":"30019944","institution_name":"Sample Brokerage"}"#
     static let msftSecondAccount = #"{"account_id":"acct-2","symbol":"MSFT","units":4,"average_purchase_price":505.10,"last_price":517.99,"open_pnl":51.56,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"}"#
+    // `-demoTodayFloor`: an SGOV holding, a Treasury-bill fund whose normal
+    // day is two cents, to see Today's floor on screen.
+    static let sgovHolding = #"{"account_id":"acct-1","symbol":"SGOV","units":50,"average_purchase_price":100.40,"last_price":100.60,"open_pnl":10.0,"cash_equivalent":false,"kind":"etf","as_of":"2026-12-11T20:55:00Z"}"#
     static let unknownKindHolding = #"{"account_id":"acct-1","symbol":"XYZW","units":100,"average_purchase_price":2.0,"last_price":2.5,"open_pnl":50,"cash_equivalent":false,"kind":"warrant","as_of":"2026-12-11T20:55:00Z"}"#
+
+    /// The backend's floor (`today_service.MIN_RANGE_PCT`) and ex-dividend
+    /// rule applied to live rows, for `-demoTodayFloor`. The dividend is
+    /// sample data: MSFT's, or the first rated row's when no symbol is named.
+    static func applyingTodayRules(_ rows: [[String: Any]], exDividendOn symbol: String?) -> [[String: Any]] {
+        var out = rows
+        var dividendGiven = false
+        for index in out.indices {
+            var row = out[index]
+            if let pct = row["range_pct"] as? Double, pct < TodayFloor.fraction {
+                row["ratio"] = NSNull()
+                row["range_below_floor"] = true
+                row["reason"] = "Its normal day is under \(TodayFloor.percentText) of its price, too small to measure today's move against."
+            } else if !dividendGiven, symbol == nil ? row["ratio"] is Double : (row["symbol"] as? String) == symbol,
+                      let price = row["price"] as? Double, let previous = row["previous_close"] as? Double, previous > 0,
+                      let pct = row["range_pct"] as? Double, pct > 0 {
+                let amount = symbol == "MSFT" ? 0.91 : 0.50
+                row["ex_dividend"] = amount
+                row["ratio"] = ((price + amount) / previous - 1) / pct
+                dividendGiven = true
+            }
+            out[index] = row
+        }
+        return out
+    }
 
     /// A JSON list with one more element appended.
     static func appending(_ element: String, to list: String) -> String {
@@ -472,6 +500,7 @@ struct DemoTransport: ClientTransport {
             var list = DemoData.brokerageHoldings
             if DemoTrades.arguments.contains("-demoHoldingTwoAccounts") { list = DemoData.appending(DemoData.msftSecondAccount, to: list) }
             if DemoTrades.arguments.contains("-demoHoldingUnknownKind") { list = DemoData.appending(DemoData.unknownKindHolding, to: list) }
+            if DemoTrades.arguments.contains("-demoTodayFloor") { list = DemoData.appending(DemoData.sgovHolding, to: list) }
             if list != DemoData.brokerageHoldings {
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(Data(list.utf8)))
             }
@@ -548,6 +577,20 @@ struct DemoTransport: ClientTransport {
             }
             rows[index]["as_of"] = DemoData.daysBefore(newest, 2)
             return Self.json(rows)
+        }
+        // `-demoTodayFloor`: the live answer with the server's floor and
+        // ex-dividend rules applied as they will be once deployed, and MSFT
+        // (or a sector's first rated stock) shown going ex-dividend.
+        if DemoTrades.arguments.contains("-demoTodayFloor"),
+           ["moves_api_today_moves_get", "sector_stocks_api_today_sectors__etf__stocks_get"].contains(operationID) {
+            let (response, answer) = try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)
+            guard let answer, let data = try? await Data(collecting: answer, upTo: 1 << 22),
+                  var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return (response, nil)
+            }
+            let key = operationID == "moves_api_today_moves_get" ? "moves" : "stocks"
+            root[key] = DemoData.applyingTodayRules(root[key] as? [[String: Any]] ?? [], exDividendOn: key == "moves" ? "MSFT" : nil)
+            return Self.json(root)
         }
         if DemoData.liveOperations.contains(operationID) {
             return try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)
