@@ -53,9 +53,12 @@ backend PRs are merged and deployed, named by Jimmy ("Merge both"): #445
 #446 (positions carry `kind` and `as_of`); main `1334a98`. The phone PR
 (H3b) is with the builder and waits for Jimmy's word when reviewed.
 The new column is confirmed in production: `GET /api/trades` answered 200
-on the new deployment at 2026-12-12 06:48 UTC. Still to read after Jimmy
-opens "Your trading" signed in: `snaptrade: activity_shape` and
-`mirror: timing phases`.
+on the new deployment at 2026-12-12 06:48 UTC. Jimmy opened "Your trading" signed in at 10:49pm PST: every request 200;
+first read of the record 5.3 s (whole history, once an hour), a range switch
+about 1 s, timing 8.8 s, both broker figures refused (403). **The shape line
+is not in the log:** production emits WARNING and above only, so the app's
+INFO lines have never appeared. The builder has been asked for a small PR to
+make them visible; it waits for Jimmy to name it.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
 

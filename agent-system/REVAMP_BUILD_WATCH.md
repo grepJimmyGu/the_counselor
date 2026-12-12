@@ -1412,3 +1412,32 @@ means the column is in the production database. `GET /api/snaptrade/positions`
 200 in 2.8 s three seconds later. No error line since the deploy. He did not
 open "Your trading" on this visit (no `/behavior` call), so there is still no
 `activity_shape` line.
+
+## Your trading on a real account, second visit (2026-12-11, 10:49pm PST)
+
+Jimmy opened "Your trading" signed in, on deployment 1334a98, with a phone
+build that has H2a and H2b (it asked for 1Y first and used `/broker-figures`).
+
+| Request | Status | Time |
+|---|---|---|
+| `/api/snaptrade/behavior`, 1Y, fresh whole-history read | 200 | 5.3 s |
+| `/api/snaptrade/behavior`, 1M then 6M, from the hour's store | 200 | 1.2 s, 0.9 s |
+| `/api/snaptrade/trades` | 200 | 1.0 s |
+| `/api/mirror/timing` | 200 | 8.8 s |
+| `/api/snaptrade/broker-figures` | 200 | 0.6 s; both figures refused, 403 |
+| `/api/trades`, `/api/trades/reminders` | 200 | 22 ms, 14 ms |
+
+Against the first visit (5:06pm): the first read of the record went from
+1.4–1.8 s to 5.3 s (it now reads the whole history, once an hour); a range
+switch went from 1.4–1.8 s to about 1 s with no broker call; timing 9.3 s to
+8.8 s.
+
+**The shape line is not in the log, and cannot be.** `app/main.py` configures
+no logging, so the app's own loggers emit WARNING and above only. None of
+`snaptrade: activity_shape`, `trade_history: read`, `mirror: timing phases`
+(H1a) or `snaptrade: balance_history … rows=N` (G3a) has ever reached
+production. The plan named a log line as the check on option handling
+without checking that INFO is emitted: a planning miss. The builder has been
+asked for a small PR that makes those lines visible. Until it is merged, the
+only evidence of how his real rows were read is what his own screen says
+(the count line, the reasons with their counts, the trade list).
