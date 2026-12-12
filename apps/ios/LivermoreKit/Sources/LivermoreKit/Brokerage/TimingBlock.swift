@@ -58,6 +58,21 @@ public enum TimingBlock {
         return "\(n) still held: an open position has no sale or ring yet, so \(n == 1 ? "it isn't" : "they aren't") drawn."
     }
 
+    /// The legend drawn above the lines, mark by mark, in the order a
+    /// position happens: buy, the run while held, the sale, 20 days on.
+    public enum LegendMark: String, CaseIterable, Sendable { case buy, held, sold, after }
+    public static func legendLabel(_ mark: LegendMark) -> String {
+        switch mark {
+        case .buy: "Your average buy"
+        case .held: "Deepest fall to best point while held"
+        case .sold: "Where you sold"
+        case .after: "20 trading days after the sale"
+        }
+    }
+    /// Kept from the paragraph the legend replaced (I4).
+    public static let positionsMeasured = "Every figure is measured from your buy price."
+
+    /// The paragraph the legend replaced, still read by VoiceOver for it.
     public static let positionsKey = "Each line starts at your average buy price (the tick). The bar runs from the deepest fall to the best point while you held; the dot is where you sold; the ring is where the stock was 20 trading days after the sale. Every figure is measured from your buy price."
 
     public static let sameDayWhy = "Opened and closed the same day: daily prices show the day's range, not where in it you were, so there is no fall or best point to draw."

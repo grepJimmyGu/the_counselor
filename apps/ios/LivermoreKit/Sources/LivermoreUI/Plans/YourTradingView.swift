@@ -908,13 +908,11 @@ struct TradeListView: View {
             Group {
                 if session.isDemo { SampleDataNotice() }
                 Section {
-                    if TradeFilter.picker.contains(filter) {
-                        Picker("Show", selection: $filter) {
-                            ForEach(TradeFilter.picker) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("trade-list-filter")
+                    Picker("Show", selection: $filter) {
+                        ForEach(TradeFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("trade-list-filter")
                     if let asked = store.asked[range] {
                         Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
                     }

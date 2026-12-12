@@ -191,12 +191,17 @@ private struct PartsBar: View {
 
 private struct PartRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The badge grows with the label beside it (I4: at the largest size a
+    /// set 18 pt badge sat beside text five times its height), capped so it
+    /// stays a marker.
+    @ScaledMetric(relativeTo: .caption) private var badge: CGFloat = 18
     let number: Int
     let part: CeilingBlock.Part
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.surface)
-                .frame(width: 18, height: 18)
+            Text("\(number)").font(.caption.weight(.bold)).foregroundStyle(Color.surface)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .frame(width: min(badge, 36), height: min(badge, 36))
                 .background(partColor(part.kind), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .padding(.top, 2)
             // Label and value side by side; one under the other at the

@@ -244,7 +244,8 @@ struct TradingRecordTests {
         sentences += [TimingText.dates(timing), TimingText.coverage(timing), TimingText.notAdditive]
         // I3: the timing block's own words.
         sentences += Array(TimingBlock.outcomeTitles.values) + Array(TimingBlock.setupTests.values) + TimingBlock.setupColumns
-        sentences += [TimingBlock.positionsKey, TimingBlock.sameDayWhy, TimingBlock.noPattern,
+        sentences += [TimingBlock.positionsKey, TimingBlock.positionsMeasured] + TimingBlock.LegendMark.allCases.map(TimingBlock.legendLabel)
+        sentences += [ TimingBlock.sameDayWhy, TimingBlock.noPattern,
                       TimingBlock.outcomesNote, TimingBlock.setupsNote, CeilingBlock.byStockNote]
         sentences += ["premature_exit", "giveback", "chased", "other"].map(TimingBlock.whatIf)
         sentences += [TimingBlock.afterBuy(timing)?.spoken, TimingBlock.afterSell(timing)?.spoken,

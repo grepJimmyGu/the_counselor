@@ -58,11 +58,15 @@ struct TimingBlockSection: View {
     /// height a row can draw at the largest text size and came out blank.
     @ViewBuilder private func loaded(_ timing: TradingTimingView) -> some View {
         Group {
-            Text(TimingText.dates(timing)).font(.footnote).foregroundStyle(.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("timing-dates")
-            Text(TimingText.notAdditive).font(.footnote).foregroundStyle(.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            // The two notes together, one row: apart they read as two
+            // unrelated blocks (I4).
+            VStack(alignment: .leading, spacing: 6) {
+                Text(TimingText.dates(timing))
+                    .accessibilityIdentifier("timing-dates")
+                Text(TimingText.notAdditive)
+            }
+            .font(.footnote).foregroundStyle(.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
             if let positions = TimingBlock.positions(timing) {
                 PositionsCard(positions: positions, showAll: $allPositions, open: { openPosition = $0 })
             }
@@ -119,7 +123,8 @@ private struct PositionsCard: View {
 
     var body: some View {
         TimingCard(title: "Every closed position, from your buy", id: "timing-positions") {
-            note(TimingBlock.positionsKey)
+            Legend()
+            note(TimingBlock.positionsMeasured)
             let shown = showAll ? positions.lines : Array(positions.lines.prefix(TimingBlock.positionsShown))
             ScaleAxis(low: positions.low, high: positions.high)
             VStack(spacing: 0) {
@@ -210,6 +215,39 @@ private struct ScaleAxis: View {
         }
         .frame(height: min(height, 30))
         .accessibilityHidden(true)
+    }
+}
+
+/// The chart's four marks, each drawn as it is on the lines, with its words,
+/// one under another in the order a position happens.
+private struct Legend: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(TimingBlock.LegendMark.allCases, id: \.self) { item($0) }
+        }
+        .font(.caption).foregroundStyle(.inkSecondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(TimingBlock.positionsKey)
+        .accessibilityIdentifier("timing-legend")
+    }
+
+    private func item(_ mark: TimingBlock.LegendMark) -> some View {
+        HStack(spacing: 6) {
+            LegendMarkView(mark: mark).frame(width: 22, height: 16)
+            Text(TimingBlock.legendLabel(mark)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct LegendMarkView: View {
+    let mark: TimingBlock.LegendMark
+    var body: some View {
+        switch mark {
+        case .buy: Rectangle().fill(Color.primary).frame(width: 1.5, height: 16)
+        case .held: Capsule().fill(Color.brand.opacity(0.28)).frame(width: 22, height: 6)
+        case .sold: Circle().fill(Color.brand).frame(width: 9, height: 9)
+        case .after: Circle().strokeBorder(Color.primary, lineWidth: 1.5).frame(width: 10, height: 10)
+        }
     }
 }
 
