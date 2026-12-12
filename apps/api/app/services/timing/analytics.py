@@ -77,6 +77,12 @@ class EpisodeAnalytics:
     excursion_precision: Optional[str] = None
     timing_outcome: Optional[str] = None
     excluded_reason: Optional[str] = None
+    # Where the stock stood 20 trading days after the final exit, measured
+    # from the position's average entry in the same split frame as MAE and
+    # MFE (revamp I1): the ring on the phone's line per position. None when
+    # the position is open, the 20th bar is beyond the stored window, or
+    # there is no entry price.
+    after_exit_20d_from_entry: Optional[float] = None
 
     @property
     def opening_entry(self) -> Optional[FillAnalytics]:
@@ -118,6 +124,27 @@ def _rows(raw: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         out.append({"when": when, "price": price, "units": abs(units or 0.0)})
     out.sort(key=lambda r: r["when"])
     return out
+
+
+def _from_entry_after_exit(
+    series: BarSeries, episode: TradeEpisode, final: Optional["FillAnalytics"], horizon: int,
+) -> Optional[float]:
+    """(close `horizon` bars after the final exit) ÷ (average entry) − 1.
+
+    Both in the series' split frame: the entry is restated on the opening
+    bar, as `excursion` does, and the close is the series' own.
+    """
+    if final is None or not len(series):
+        return None
+    start = series.pos_on_or_after(episode.opened_on)
+    exit_i = series.pos_on_or_after(final.fill_date)
+    if start is None or exit_i is None or exit_i + horizon >= len(series):
+        return None
+    entry = series.restate(episode.avg_entry_price, series.dates[start])
+    close = series.close(exit_i + horizon)
+    if not entry or entry != entry or close != close:
+        return None
+    return (close - entry) / entry
 
 
 def analyse_episode(
@@ -170,6 +197,7 @@ def analyse_episode(
 
     opening = out.opening_entry
     final = out.final_exit
+    out.after_exit_20d_from_entry = _from_entry_after_exit(series, episode, final, 20)
     out.timing_outcome = timing_outcome(
         entry_markouts=opening.markouts if opening else None,
         exit_markouts=final.markouts if final else None,

@@ -3,7 +3,7 @@ import LivermoreAPI
 
 /// Two prices on shares already held (revamp H3b, R66–R73).
 ///
-/// "What to change" can say how many of the user's share holdings have no
+/// "Your trading" can say, under its answer, how many of the user's share holdings have no
 /// kept trade, and open a screen that keeps a give-up price and a target on
 /// one of them. The holdings come from the broker through the session's
 /// `BrokerageLink`, the kept trades from its `TradePlans`; nothing here reads
@@ -59,7 +59,7 @@ public struct HeldShares: Identifiable, Equatable, Sendable {
     public var asOf: String? { lots.compactMap(\.asOf).first }
 }
 
-/// What "What to change" can say about the holdings, once both lists are in.
+/// What "Your trading" can say about the holdings, once both lists are in.
 public enum HoldingCoverage: Equatable, Sendable {
     /// One of the two lists is not read, or a holding's kind is unknown: no
     /// count is shown.

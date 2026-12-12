@@ -51,7 +51,7 @@ public enum TradingTimingState: Equatable, Sendable {
         case .nothingMeasured(let timing):
             (timing.coverage?.episodesTotal ?? 0) == 0
                 ? "Your broker's record has no closed position, so there is no timing to measure."
-                : "None of your \(timing.coverage?.episodesTotal ?? 0) closed positions could be measured: Livermore holds no price history for their stocks."
+                : "None of your \(timing.coverage?.episodesTotal ?? 0) positions could be measured: Livermore holds no price history for their stocks."
         case .brokerUnreadable: "Your broker couldn't be read just now."
         case .tooManyReads: "Timing has been read too many times in the last hour. Try again later."
         case .failed(let message): message
@@ -78,6 +78,9 @@ public enum WorthChangingText {
     ]
 
     /// The headline and the sentence beside it, only for a ceiling above zero.
+    /// "A ceiling, not an expectation" sits directly under the headline
+    /// (`CeilingBlock.notAnExpectation`, I2), so the sentence does not say it
+    /// again.
     public struct Ceiling: Equatable, Sendable {
         public let headline: String
         public let sentence: String
@@ -94,15 +97,15 @@ public enum WorthChangingText {
         let why: String
         switch (roll.fees > 0, counterfactuals(roll)) {
         case (true, 1):
-            why = "fees are what you paid; the other part assumes a different decision went perfectly."
+            why = "Fees are what you paid; the other part assumes a different decision went perfectly."
         case (true, _):
-            why = "fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."
+            why = "Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."
         default:
-            why = "each part assumes a different decision went perfectly, and you could not have taken all of them at once."
+            why = "Each part assumes a different decision went perfectly, and you could not have taken all of them at once."
         }
         return Ceiling(
             headline: "up to \(MoneyText.plain(roll.dollars))",
-            sentence: "In this range\(across). That is a ceiling, not an expectation: \(why)"
+            sentence: "In this range\(across). \(why)"
         )
     }
 
@@ -227,96 +230,26 @@ public enum TimingText {
         return "Your whole record from your broker. It covers every trade the broker gave, not the range picked above."
     }
 
-    /// "Measured on N of M closed positions across K stocks", always (R52).
+    /// "Measured on N of your M positions across K stocks", with how many of
+    /// them are still held, always (R52). The counts include open positions,
+    /// so the line no longer calls them closed (I1 review).
     public static func coverage(_ timing: TradingTimingView) -> String {
         let analysed = timing.coverage?.episodesAnalysed ?? 0
         let total = timing.coverage?.episodesTotal ?? 0
         let stocks = timing.coverage?.symbolsMeasured ?? 0
-        var line = "Measured on \(analysed) of \(total) closed positions across \(stocks) \(stocks == 1 ? "stock" : "stocks")."
-        if analysed < total { line += " The rest are in stocks Livermore holds no price history for." }
+        let open = timing.episodesOpen ?? 0
+        var line = "Measured on \(analysed) of your \(total) positions across \(stocks) \(stocks == 1 ? "stock" : "stocks")."
+        if open > 0 { line += " \(open) of them \(open == 1 ? "is" : "are") still held." }
+        // Named, not "the rest": after the still-held sentence "the rest"
+        // read as the rest of those measured (I4 review).
+        let other = total - analysed
+        if other > 0 { line += other == 1 ? " The other one is in a stock Livermore holds no price history for."
+                                       : " The other \(other) are in stocks Livermore holds no price history for." }
         return line
     }
 
-    /// One costly habit, with the trades behind it.
-    public struct Habit: Equatable, Sendable {
-        public let key: String
-        public let title: String
-        public let dollars: String
-        /// "4 trades".
-        public let count: String
-        /// What the dollars are, and that they are a counterfactual (R51).
-        public let meaning: String
-        /// Column headers that name each number.
-        public let columns: [String]
-        public let rows: [Row]
-        /// "The 5 costliest of 9." when not every trade is shown.
-        public let shown: String?
-
-        public struct Row: Equatable, Sendable {
-            public let symbol: String
-            /// "40 shares", when the backend sent the units.
-            public let units: String?
-            /// "Feb 3, 2026": the day the position was opened.
-            public let opened: String
-            public let values: [String]
-        }
-    }
-
-    /// Each title says what `timing_outcome` tests (timing/classify.py),
-    /// not a reading of it.
-    static let titles: [String: String] = [
-        "giveback": "You get well ahead, then keep less than half of it",
-        "panic_exit": "You sell at a loss after a fall, and the stock rises in the days after",
-        "premature_exit": "You sell at a gain, and the stock keeps rising in the days after",
-        "early_entry": "You buy, the stock falls in the days after, and is higher 20 days on",
-        "chased": "You buy after a run, and the stock falls in the days after",
-    ]
-
     /// Under the timing block's dates: the two blocks overlap.
     public static let notAdditive = "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together."
-
-    static func meaning(_ key: String) -> String {
-        switch key {
-        case "premature_exit", "panic_exit":
-            "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held."
-        case "giveback":
-            "The gain from each trade's best point while you held down to where you sold. A counterfactual: no one sells at the top."
-        case "early_entry", "chased":
-            "How far each stock fell, on average over the 1, 3 and 5 trading days after your first buy of each position. A counterfactual: it assumes a later buy at the lower price."
-        default:
-            "A counterfactual figure from these trades: what a different decision would have been worth."
-        }
-    }
-
-    /// The two costliest habits with dollars above zero (R51, R52). A habit
-    /// whose trades the server did not send has no rows.
-    public static func habits(_ timing: TradingTimingView, locale: Locale = .current) -> [Habit] {
-        (timing.leaks ?? []).filter { $0.dollars > 0 }.prefix(2).map { leak in
-            let giveback = leak.key == "giveback"
-            let columns = giveback
-                ? ["Best while held", "When sold", "20 days after sale"]
-                : ["When sold", "5 days after sale", "20 days after sale"]
-            let trades = leak.trades ?? []
-            let rows = trades.prefix(5).map { t in
-                let values = giveback
-                    ? [pct(t.mfe), pct(t.realisedReturn), pct(t.afterExit20d)]
-                    : [pct(t.realisedReturn), pct(t.afterExit5d), pct(t.afterExit20d)]
-                let opened = TradingRecordText.day(t.openedOn, locale: locale) ?? t.openedOn
-                let units = t.units.map { "\(Int($0.rounded())) shares" }
-                return Habit.Row(symbol: t.symbol, units: units, opened: opened, values: values)
-            }
-            return Habit(
-                key: leak.key,
-                title: titles[leak.key] ?? leak.key.replacingOccurrences(of: "_", with: " "),
-                dollars: MoneyText.plain(leak.dollars),
-                count: "\(leak.n) \(leak.n == 1 ? "trade" : "trades")",
-                meaning: meaning(leak.key),
-                columns: columns,
-                rows: Array(rows),
-                shown: trades.count > rows.count ? "The \(rows.count) costliest of \(trades.count)." : nil
-            )
-        }
-    }
 
     /// How far trades went against the user while held, each with its count.
     public struct AgainstYou: Equatable, Sendable {

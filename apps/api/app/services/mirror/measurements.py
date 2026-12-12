@@ -106,6 +106,9 @@ class ExitGap:
     largest_dollars: Optional[float] = None
     as_of: Optional[date] = None
     remedy: Optional[str] = None
+    # (symbol, dollars, sales measured) per stock, largest |dollars| first.
+    # Sums to `dollars` (revamp I1): the phone's by-stock table.
+    by_symbol: List[Tuple[str, float, int]] = field(default_factory=list)
 
     @property
     def is_material(self) -> bool:
@@ -223,6 +226,7 @@ def exit_gap(
     out = ExitGap()
     skip = {s.upper() for s in (skip_symbols or set())}
     per_symbol: Dict[str, float] = defaultdict(float)
+    sales_per_symbol: Dict[str, int] = defaultdict(int)
     missing: Dict[str, str] = {}
     measured_symbols: Set[str] = set()
     as_of: List[date] = []
@@ -254,11 +258,16 @@ def exit_gap(
         as_of.append(when)
         units_f, price_f = abs(float(units)), float(price)
         per_symbol[sym] += units_f * (close - price_f)
+        sales_per_symbol[sym] += 1
         out.gross_sold += units_f * price_f
         out.sells_measured += 1
         measured_symbols.add(sym)
 
     out.dollars = sum(per_symbol.values())
+    out.by_symbol = sorted(
+        ((sym, amount, sales_per_symbol[sym]) for sym, amount in per_symbol.items()),
+        key=lambda row: (-abs(row[1]), row[0]),
+    )
     out.sold_early_dollars = sum(v for v in per_symbol.values() if v > 0)
     out.sold_well_dollars = sum(v for v in per_symbol.values() if v < 0)
     out.symbols_measured = len(measured_symbols)
