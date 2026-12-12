@@ -1039,13 +1039,20 @@ most, one per price:
   habit is its own fact with its count, its dollars and its what-if label.
   Dollars inside an item are never added: the habits measure overlapping
   trades.
-- **Livermore never chooses the stock.** The action row opens, in this order:
-  a kept or watched trade of his that lacks that price ("3 of your 5 kept
-  trades have no target"); a holding of his with no kept trade, only if the
-  trade screen can show "already held" honestly; otherwise no row, and one
-  sentence naming the field. The builder's first proposal opened the trade
-  screen for the stock that rose most after he sold it; that is a suggestion
-  to trade that stock and was refused.
+- **Livermore never chooses the stock.** The builder's first proposal opened
+  the trade screen for the stock that rose most after he sold it; that is a
+  suggestion to trade that stock and was refused.
+- **In H2b the step is one sentence and no tappable row**, e.g. "When you next
+  consider a trade, the Target field is where the sale gets decided." Two
+  facts found by the builder (2026-12-11) rule out a row today: a kept trade
+  cannot lack a target, give-up or entry price (`trade_plans` has all three
+  `nullable=False`), so "3 of your 5 kept trades have no target" would always
+  be zero; and the trade screen reads as a purchase, with nothing on it for a
+  stock already held. A row that opens Plans as a stand-in is not allowed.
+- **Proposed to Jimmy as H3, not agreed:** let the trade screen put a target
+  and a give-up price on a stock he already holds. Then the Target and
+  Give-up items get a real count ("5 of your 7 holdings have no kept trade")
+  and a row that opens it.
 - The symbols behind a habit appear as evidence and may open the company
   page.
 - Nothing about reminders unless `/api/trades/reminders` says they are sent.
