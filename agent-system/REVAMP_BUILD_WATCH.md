@@ -1441,3 +1441,23 @@ without checking that INFO is emitted: a planning miss. The builder has been
 asked for a small PR that makes those lines visible. Until it is merged, the
 only evidence of how his real rows were read is what his own screen says
 (the count line, the reasons with their counts, the trade list).
+
+### H3b, PR #447: reviewed at a24ca57, one line asked for
+
+Built to the plan. 505 package tests on the review checkout. Read
+`HoldingPrices.swift` and the view; arithmetic on the strip checked by hand
+(AAPL give-up: (325.08 − 338.65) × 25 = −$339.25; −$828.00 against a cost of
+$358.20). Driven on the review simulator: "2 of your 3 share holdings have no
+kept trade."; with an unknown kind, no count row. Asked for: the fallback
+sentence said a count is withheld for "a kind the app does not count", which
+is not the condition.
+
+### Logging, PR #448: sent back for scope at 9fec829
+
+The fix put one INFO handler on the whole `livermore` logger tree, which
+would switch on 54 lines, among them `chat_refusal` with the first 120
+characters of a user's chat message, and e-mail recipients and subjects.
+None of that was asked for. Narrowed to the loggers the three lines use
+(`livermore.snaptrade`, `livermore.trade_history`, `livermore.mirror`).
+Whether production should record chat text is Jimmy's decision and is left
+off.
