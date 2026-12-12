@@ -1029,6 +1029,42 @@ def _iso(value: Any) -> Optional[str]:
     return iso() if callable(iso) else str(value)
 
 
+def _account_return_rates(api: Any, st_user: str, secret: str, account_id: str) -> List[Dict[str, Any]]:
+    """One account's return figures. Raises on a failed or refused read."""
+    resp = api.account_information.get_user_account_return_rates(
+        user_id=st_user, user_secret=secret, account_id=account_id,
+    )
+    body = _body(resp) or {}
+    rows = body.get("data") if hasattr(body, "get") else body
+    _log_shape("return_rates", account_id, body, "data", len(rows or []))
+    return [{
+        "account_id": account_id,
+        # Plain str: the SDK hands back a str subclass.
+        "timeframe": str(r["timeframe"]) if r.get("timeframe") is not None else None,
+        "return_percent": _finite_float(r.get("return_percent")),
+        "created_date": _iso(r.get("created_date")),
+    } for r in rows or []]
+
+
+def _account_balance_history(api: Any, st_user: str, secret: str, account_id: str) -> List[Dict[str, Any]]:
+    """One account's value history. Raises on a failed or refused read."""
+    resp = api.account_information.get_account_balance_history(
+        user_id=st_user, user_secret=secret, account_id=account_id,
+    )
+    body = _body(resp) or {}
+    history = body.get("history") if hasattr(body, "get") else None
+    currency = body.get("currency") if hasattr(body, "get") else None
+    _log_shape("balance_history", account_id, body, "history", len(history or []))
+    return [{
+        "account_id": account_id,
+        "date": _iso(item.get("date")),
+        # The SDK types this as a string. Unreadable → None, never
+        # 0: a zero would read as an empty account.
+        "total_value": _finite_float(item.get("total_value")),
+        "currency": str(currency) if currency is not None else None,
+    } for item in history or []]
+
+
 def get_return_rates(
     db: Session, user_id: str, *, client: Any = None,
 ) -> List[Dict[str, Any]]:
@@ -1039,24 +1075,14 @@ def get_return_rates(
     number we computed from an incomplete picture would be worse than one we
     simply passed through. `return_percent` is passed through in the SDK's
     own units: 5.97 means 5.97%.
+
+    A failed account is logged and left out — the website's contract. The
+    phone reads `get_broker_figures`, which names the refusal instead.
     """
     out: List[Dict[str, Any]] = []
     for api, st_user, secret, account_id in _each_account(db, user_id, client):
         try:
-            resp = api.account_information.get_user_account_return_rates(
-                user_id=st_user, user_secret=secret, account_id=account_id,
-            )
-            body = _body(resp) or {}
-            rows = body.get("data") if hasattr(body, "get") else body
-            _log_shape("return_rates", account_id, body, "data", len(rows or []))
-            for r in rows or []:
-                out.append({
-                    "account_id": account_id,
-                    # Plain str: the SDK hands back a str subclass.
-                    "timeframe": str(r["timeframe"]) if r.get("timeframe") is not None else None,
-                    "return_percent": _finite_float(r.get("return_percent")),
-                    "created_date": _iso(r.get("created_date")),
-                })
+            out.extend(_account_return_rates(api, st_user, secret, account_id))
         except Exception:  # noqa: BLE001
             _log.exception("snaptrade: return rates failed for %s", account_id)
     return out
@@ -1069,24 +1095,81 @@ def get_balance_history(
     out: List[Dict[str, Any]] = []
     for api, st_user, secret, account_id in _each_account(db, user_id, client):
         try:
-            resp = api.account_information.get_account_balance_history(
-                user_id=st_user, user_secret=secret, account_id=account_id,
-            )
-            body = _body(resp) or {}
-            history = body.get("history") if hasattr(body, "get") else None
-            currency = body.get("currency") if hasattr(body, "get") else None
-            _log_shape("balance_history", account_id, body, "history", len(history or []))
-            for item in history or []:
-                out.append({
-                    "account_id": account_id,
-                    "date": _iso(item.get("date")),
-                    # The SDK types this as a string. Unreadable → None, never
-                    # 0: a zero would read as an empty account.
-                    "total_value": _finite_float(item.get("total_value")),
-                    "currency": str(currency) if currency is not None else None,
-                })
+            out.extend(_account_balance_history(api, st_user, secret, account_id))
         except Exception:  # noqa: BLE001
             _log.exception("snaptrade: balance history failed for %s", account_id)
+    return out
+
+
+@dataclass
+class FigureRefusal:
+    """One figure the broker would not give for one account (Slice H, R63)."""
+    account_id: str
+    name: Optional[str]
+    institution_name: Optional[str]
+    figure: str                 # "returns" | "values"
+    status: Optional[int]       # the HTTP status the broker gave, when it gave one
+    kind: str                   # "refused" (401/403) | "failed" (anything else)
+
+
+@dataclass
+class BrokerFigures:
+    returns: List[Dict[str, Any]]
+    values: List[Dict[str, Any]]
+    refused: List[FigureRefusal]
+    accounts: int
+
+
+def _status_of(exc: BaseException) -> Optional[int]:
+    status = getattr(exc, "status", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def get_broker_figures(
+    db: Session, user_id: str, *, client: Any = None,
+) -> BrokerFigures:
+    """The broker's return figures and account values, with every refusal named.
+
+    The same two reads as `get_return_rates` / `get_balance_history`, but a
+    figure the broker refused is reported per account and per figure with
+    the status it gave, instead of reading as "none" (Slice H, R63). On
+    2026-12-11 both answered 403 on Jimmy's account and the phone saw an
+    empty list.
+    """
+    reg = get_registration(db, user_id)
+    if reg is None:
+        return BrokerFigures(returns=[], values=[], refused=[], accounts=0)
+    api = client or _client()
+    secret = decrypt_secret(reg.user_secret_encrypted)
+    out = BrokerFigures(returns=[], values=[], refused=[], accounts=0)
+    readers = (
+        ("returns", _account_return_rates, out.returns),
+        ("values", _account_balance_history, out.values),
+    )
+    for account in list_accounts(db, user_id, client=api):
+        account_id = str(account.get("id") or "")
+        if not account_id:
+            continue
+        out.accounts += 1
+        for figure, read, into in readers:
+            try:
+                into.extend(read(api, reg.user_id, secret, account_id))
+            except Exception as exc:  # noqa: BLE001
+                status = _status_of(exc)
+                _log.warning(
+                    "snaptrade: %s refused account=%s status=%s", figure, account_id, status,
+                )
+                out.refused.append(FigureRefusal(
+                    account_id=account_id,
+                    name=account.get("name"),
+                    institution_name=account.get("institution_name"),
+                    figure=figure,
+                    status=status,
+                    kind="refused" if status in (401, 403) else "failed",
+                ))
     return out
 
 

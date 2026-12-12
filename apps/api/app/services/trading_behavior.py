@@ -313,7 +313,11 @@ class TradeRow:
 
     @property
     def side(self) -> str:
-        """bought | sold | expired | exercised | assigned | transferred_in | transferred_out"""
+        """bought | sold | expired | exercised | assigned | transferred_in |
+        transferred_out | transfer (a transfer with no units: no direction)"""
+        if self.kind in (_TRANSFER_IN, _TRANSFER_OUT) and self.units <= _EPS:
+            # Direction comes from the sign of `units`, and there is none.
+            return "transfer"
         if self.kind in (_OPEN_LONG, _CLOSE_SHORT, _BUY_AUTO):
             return "bought"
         if self.kind in (_CLOSE_LONG, _OPEN_SHORT, _SELL_AUTO):
@@ -750,6 +754,9 @@ class SymbolSummary:
     realised_pnl: float = 0.0
     wins: int = 0
     holding_days: List[int] = field(default_factory=list)
+    # The contract's parts when `symbol` is an option contract (H1b), so a
+    # surface can write "AAPL $150 call, Jan 16, 2026" instead of the ticker.
+    option: Optional[Dict[str, Any]] = None
 
     @property
     def avg_holding_days(self) -> Optional[float]:
@@ -833,6 +840,16 @@ class TradingBehavior:
         return l > w
 
 
+def _option_parts(r: "TradeRow") -> Dict[str, Any]:
+    """A contract's parts from one of its rows, for a summary to carry."""
+    raw = r.row
+    return {
+        "ticker": r.instrument, "kind": raw.get("option_kind"),
+        "strike": _num(raw.get("strike")), "expiry": raw.get("expiry"),
+        "underlying": raw.get("underlying"), "is_mini": bool(raw.get("is_mini_option")),
+    }
+
+
 def _median(values: List[int]) -> Optional[float]:
     if not values:
         return None
@@ -881,6 +898,8 @@ def summarize_record(
         if side not in ("bought", "sold") or not r.instrument:
             continue
         s = by_symbol.setdefault(r.instrument, SymbolSummary(symbol=r.instrument))
+        if r.is_option and s.option is None:
+            s.option = _option_parts(r)
         if side == "bought":
             s.buys += 1
             s.units_bought += r.units
@@ -905,8 +924,13 @@ def summarize_record(
     out.unmatched_sell_symbols = unmatched
 
     trips = [rt for rt in record.round_trips if _in_range(rt.closed, start, end)]
+    contract_rows = {r.instrument: r for r in record.rows if r.is_option}
     for rt in trips:
         s = by_symbol.setdefault(rt.symbol, SymbolSummary(symbol=rt.symbol))
+        # A contract whose only row in the range is its expiry gets its summary
+        # here, not in the loop above: its parts must still ride with it.
+        if rt.is_option and s.option is None and rt.symbol in contract_rows:
+            s.option = _option_parts(contract_rows[rt.symbol])
         s.trades += 1
         s.realised_pnl += rt.pnl
         if rt.is_win:
