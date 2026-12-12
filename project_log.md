@@ -8,6 +8,31 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice H2a: "Your trading" leads with the answer and counts every trade (phone)
+
+- **The answer block (R61).** The dates, realised profit and loss, closed
+  trades, and the win rate with the average win and loss. Then the count line
+  from `coverage` ("90 buys and sales read from your broker, 9 left out."),
+  which opens the trade list on the ones left out. Under it come any account
+  that could not be read, named (R63), and the read line: the read time, where
+  the broker's history starts, and that the broker refreshes once a day (R64).
+- **The trade list.** `TradeListView` reads `/api/snaptrade/trades` only when
+  opened, with the record's own dates. It has All and Left out tabs. Each row
+  gives what was done, the stock or the contract in words, units and price,
+  and its status in words.
+- **The broker's figures.** These now come from one `/broker-figures` read.
+  A refused figure is said as a refusal per account, never "none reported".
+- **What was left out** lists each reason with its count first.
+- **Wording changed openly.** "Bought before your broker's history starts"
+  replaces "opened before this range" in two state lines and one left-out line,
+  because matching now covers the whole history. Tests were changed with
+  comments.
+- **Sample account.** Every answer carries coverage counted from the trade
+  rows it lists, and a test holds that they agree.
+- **Tests.** 481 iOS tests pass. Screens in `docs/ios-polish/h2a/`.
+
+---
+
 ## 2026-12-11 — Slice H1b: the trade list and the broker's figures with refusals
 
 Two new routes for the phone. Both are additive; the website's routes keep

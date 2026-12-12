@@ -471,11 +471,20 @@ struct DemoTransport: ClientTransport {
             return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
                     HTTPBody(Data(reply.body.utf8)))
         }
-        // The broker's own figures (revamp G3b).
-        if operationID == "snaptrade_performance_api_snaptrade_performance_get"
-            || operationID == "snaptrade_balance_history_api_snaptrade_balance_history_get" {
+        // The broker's own figures, refusals named (revamp G3b, H2a).
+        if operationID == "snaptrade_broker_figures_api_snaptrade_broker_figures_get" {
             if DemoBrokerFigures.arguments.contains("-demoBrokerSlow") { try await Task.sleep(for: .seconds(3)) }
-            let reply = operationID.contains("performance") ? DemoBrokerFigures.returnsReply() : DemoBrokerFigures.valuesReply()
+            let reply = DemoBrokerFigures.figuresReply()
+            return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
+                    HTTPBody(Data(reply.body.utf8)))
+        }
+        // Every trade with its status (revamp H2a), per range.
+        if operationID == "snaptrade_trades_api_snaptrade_trades_get" {
+            if DemoTrading.arguments.contains("-demoTradingSlow") { try await Task.sleep(for: .seconds(3)) }
+            let query = (request.path ?? "").split(separator: "?").dropFirst().first.map(String.init) ?? ""
+            let start = query.split(separator: "&").first { $0.hasPrefix("start_date=") }?
+                .dropFirst("start_date=".count).removingPercentEncoding
+            let reply = DemoTrading.tradesReply(startDate: start)
             return (HTTPResponse(status: .init(code: reply.status), headerFields: [.contentType: "application/json"]),
                     HTTPBody(Data(reply.body.utf8)))
         }

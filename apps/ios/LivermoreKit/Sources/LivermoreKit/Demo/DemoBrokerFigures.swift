@@ -2,9 +2,9 @@
 import Foundation
 
 /// The sample account's broker figures (revamp G3b, R57), shaped like the
-/// real `GET /api/snaptrade/performance` and `/balance-history` answers (the
-/// SDK's RateOfReturnObject and AccountValueHistoryItem, as G3a declares them)
-/// and decoded through the generated client in `BrokerFiguresTests`.
+/// real `GET /api/snaptrade/broker-figures` answer (H2a; its lists are the
+/// SDK's RateOfReturnObject and AccountValueHistoryItem, as G3a declares
+/// them) and decoded through the generated client in `BrokerFiguresTests`.
 /// Made-up figures; no real account.
 ///
 /// The default is the sample account (`acct-1`, which `/accounts` names):
@@ -13,8 +13,9 @@ import Foundation
 /// account that `/accounts` does not list, valued in CAD, whose figures were
 /// computed on two different days and include a timeframe the app does not
 /// know. The states: `-demoBrokerNone` (both answer empty),
-/// `-demoBrokerDown` (both 502), `-demoReturnsDown` (only returns fail),
-/// `-demoBrokerTooMany` (both 429), `-demoBrokerSlow` (both wait 3 s).
+/// `-demoBrokerDown` (502), `-demoReturnsDown` (the return figures fail for
+/// the account), `-demoBrokerRefused` (both refused, 403),
+/// `-demoBrokerTooMany` (429), `-demoBrokerSlow` (waits 3 s).
 public enum DemoBrokerFigures {
     static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
@@ -62,23 +63,35 @@ public enum DemoBrokerFigures {
         return "[" + trim(a) + "," + trim(b) + "]"
     }
 
-    static func failure(returns: Bool) -> (status: Int, body: String)? {
-        if arguments.contains("-demoBrokerDown") || (returns && arguments.contains("-demoReturnsDown")) {
-            return (502, returns ? #"{"detail":"Couldn't read your performance."}"# : #"{"detail":"Couldn't read your balance history."}"#)
-        }
+    /// The one answer of `GET /api/snaptrade/broker-figures` (H2a): both
+    /// lists and the refusals. `-demoBrokerRefused` is what Jimmy's account
+    /// answered on 2026-12-11: both figures refused (403). `-demoReturnsDown`
+    /// fails only the return figures, as a failure without a status.
+    static func figuresReply() -> (status: Int, body: String) {
+        if arguments.contains("-demoBrokerDown") { return (502, #"{"detail":"Couldn't read your broker's figures."}"#) }
         if arguments.contains("-demoBrokerTooMany") { return (429, #"{"detail":"Too many requests."}"#) }
-        if arguments.contains("-demoBrokerNone") { return (200, "[]") }
-        return nil
+        if arguments.contains("-demoBrokerNone") { return (200, figures(returns: "[]", values: "[]")) }
+        let mixed = arguments.contains("-demoBrokerMixed")
+        var returnsJSON = mixed ? joined(returns, secondReturns) : returns
+        var valuesJSON = mixed ? joined(values, secondValues) : values
+        var refused: [String] = []
+        if arguments.contains("-demoBrokerRefused") {
+            returnsJSON = "[]"
+            valuesJSON = "[]"
+            refused = [refusal("returns", status: "403", kind: "refused"), refusal("values", status: "403", kind: "refused")]
+        } else if arguments.contains("-demoReturnsDown") {
+            returnsJSON = "[]"
+            refused = [refusal("returns", status: "null", kind: "failed")]
+        }
+        return (200, figures(returns: returnsJSON, values: valuesJSON, refused: refused, accounts: mixed ? 2 : 1))
     }
 
-    static func returnsReply() -> (status: Int, body: String) {
-        if let failure = failure(returns: true) { return failure }
-        return (200, arguments.contains("-demoBrokerMixed") ? joined(returns, secondReturns) : returns)
+    static func refusal(_ figure: String, status: String, kind: String) -> String {
+        #"{"account_id":"acct-1","name":"Individual","institution_name":"Sample Brokerage","figure":"\#(figure)","status":\#(status),"kind":"\#(kind)"}"#
     }
 
-    static func valuesReply() -> (status: Int, body: String) {
-        if let failure = failure(returns: false) { return failure }
-        return (200, arguments.contains("-demoBrokerMixed") ? joined(values, secondValues) : values)
+    static func figures(returns: String, values: String, refused: [String] = [], accounts: Int = 1) -> String {
+        #"{"returns":\#(returns),"values":\#(values),"refused":[\#(refused.joined(separator: ","))],"accounts":\#(accounts)}"#
     }
 }
 #endif

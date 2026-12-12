@@ -150,7 +150,9 @@ public enum TradingRecordText {
     public static func reason(_ code: String) -> String {
         switch code {
         case "split_unreconciled":
-            "it split during this range and the buy and sell records don't line up, either as the broker reported them or adjusted for the split"
+            // One wording with the coverage reason (H2a review): the split can
+            // be anywhere in the history since #440, not only in the range.
+            "it had a stock split where the buy and sell records don't line up, with or without adjusting for the split"
         default: code
         }
     }
@@ -169,12 +171,24 @@ public enum TradingRecordText {
     public struct LeftOutLine: Equatable, Sendable {
         public let text: String
         public let dropsAStock: Bool
+        /// Not a reason anything was left out: what the figures rest on.
+        public var isContext: Bool = false
+    }
+
+    /// The lines of "what was left out" that are not reasons: what the
+    /// figures are measured on, lots still open, splits accounted for, fees.
+    /// Shown under the coverage reasons, which name the stocks (H2a review).
+    public static func leftOutContext(_ record: TradingBehavior) -> [String] {
+        leftOut(record).filter(\.isContext).map(\.text)
     }
 
     /// Every line, in order, whether or not it is zero.
     public static func leftOut(_ record: TradingBehavior) -> [LeftOutLine] {
         var lines: [LeftOutLine] = []
-        func add(_ text: String, dropsAStock: Bool = false) { lines.append(LeftOutLine(text: text, dropsAStock: dropsAStock)) }
+        func add(_ text: String, dropsAStock: Bool = false, context: Bool = false) {
+            lines.append(LeftOutLine(text: text, dropsAStock: dropsAStock, isContext: context))
+        }
+        func addContext(_ text: String) { add(text, context: true) }
 
         let excluded = (record.excluded ?? []).compactMap { pair -> (String, String)? in
             guard let symbol = pair.first else { return nil }
@@ -190,30 +204,32 @@ public enum TradingRecordText {
 
         let total = record.symbolsTotal ?? 0
         let included = record.symbolsIncluded ?? 0
-        add("Measured on \(included) of \(total) \(total == 1 ? "stock" : "stocks") you traded, matching each sale to the oldest shares bought in the same account.")
+        add("Measured on \(included) of \(total) \(total == 1 ? "stock" : "stocks") you traded, matching each sale to the oldest shares bought in the same account.", context: true)
 
         let unmatched = record.unmatchedSells ?? 0
         if record.totalSells == 0 {
             add("No sales in this range.")
         } else if unmatched == 0 {
-            add("Every sale had its purchase in this range.")
+            // Slice H: each sale is matched against the broker's whole
+            // history, not only this range (R59).
+            add("Every sale was matched to its purchase in your broker's history.")
         } else {
             let symbols = (record.unmatchedSellSymbols ?? []).joined(separator: ", ")
             let what = unmatched == 1 ? "1 sale" : "\(unmatched) sales"
-            add("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") closed a position opened before this range. There is no cost basis for \(unmatched == 1 ? "it" : "them") here, so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
+            add("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") sold shares bought before your broker's history starts. There is no cost basis for \(unmatched == 1 ? "it" : "them"), so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
         }
 
         let open = record.openLots ?? 0
-        add(open == 0
+        addContext(open == 0
             ? "No lots are still open."
             : "\(open == 1 ? "1 lot is" : "\(open) lots are") still open; gains and losses not yet taken aren't counted.")
 
         let splits = record.splitsAdjusted ?? 0
-        add(splits == 0
+        addContext(splits == 0
             ? "No stock splits needed accounting for."
             : "\(splits == 1 ? "1 stock split was" : "\(splits) stock splits were") accounted for so share counts line up. This changes no dollars.")
 
-        add("Fees are taken off: \(MoneyText.plain(record.feesPaid)) paid in this range.")
+        add("Fees are taken off: \(MoneyText.plain(record.feesPaid)) paid in this range.", context: true)
         return lines
     }
 }
