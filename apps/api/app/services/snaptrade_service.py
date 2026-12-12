@@ -95,6 +95,17 @@ class BrokerPosition:
     # filtered: the holdings table SHOULD show a sweep balance, while every
     # behavioural analytic must exclude it (PRD-43a §3.8.4).
     cash_equivalent: bool = False
+    # What the broker says the instrument is: `instrument.kind` on the live
+    # shape, passed through as sent (lower-cased). SnapTrade SDK 13.0.3 types
+    # it as stock | option | crypto | future | etf | mutualfund | cef | adr |
+    # cfd | other; the capture of 2026-08-27 in the tests carried "equity" for
+    # a stock, so no mapping is applied here. None on the older flat
+    # shape (revamp H3: counting share holdings).
+    kind: Optional[str] = None
+    # When the broker's positions were fetched from the brokerage:
+    # `data_freshness.as_of` on the envelope, repeated on each row of that
+    # account. None when absent (the bare-list shape).
+    as_of: Optional[str] = None
 
 
 def is_configured() -> bool:
@@ -434,6 +445,8 @@ def list_positions(
             # every position read failed silently — `list_activities` has
             # had this guard since day one and this path never got it.
             rows = body.get("results") if isinstance(body, dict) else body
+            freshness = body.get("data_freshness") if isinstance(body, dict) else None
+            as_of = _iso(freshness.get("as_of")) if isinstance(freshness, dict) else None
             for pos in rows or []:
                 symbol = _symbol_of(pos)
                 if not symbol or not isinstance(pos, dict):
@@ -455,6 +468,8 @@ def list_positions(
                     # zero, which would render as "flat" on a real gain.
                     open_pnl=_maybe_float(pos.get("open_pnl")),
                     cash_equivalent=bool(pos.get("cash_equivalent") or False),
+                    kind=_instrument_kind(pos),
+                    as_of=as_of,
                 ))
         except Exception:  # noqa: BLE001
             failed += 1
@@ -1345,6 +1360,14 @@ def _body(resp: Any) -> Any:
     dicts and lists. Accept both rather than forcing fixtures to imitate the
     SDK's wrapper."""
     return getattr(resp, "body", resp)
+
+
+def _instrument_kind(pos: Any) -> Optional[str]:
+    """`instrument.kind` as the broker sent it, lower-cased; None when the
+    row has no instrument block (the older flat shape)."""
+    inst = pos.get("instrument") if isinstance(pos, dict) else None
+    kind = inst.get("kind") if isinstance(inst, dict) else None
+    return str(kind).strip().lower() or None if kind is not None else None
 
 
 def _symbol_of(pos: Any) -> Optional[str]:
