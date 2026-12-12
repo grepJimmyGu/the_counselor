@@ -1172,6 +1172,25 @@ trade reads exactly as before.
   must treat a holding as one: the price labelled as the price when set, the
   broker's cost shown, no Entry field.
 
+**Settled with the builder before H3b (2026-12-11):**
+
+- **A second small backend PR is needed.** The positions route keeps only the
+  symbol, units, cost and price; it drops the broker's `instrument.kind` and
+  the account's `data_freshness.as_of`. Without them the phone cannot tell an
+  option or crypto position from shares (R71) and has no broker time for the
+  shares and cost (R68). Two additive optional fields on `BrokerPositionView`,
+  its own PR, not part of #445.
+- **A share holding** is kind stock, ETF, ADR or closed-end fund, more than
+  zero units, not cash. If any non-cash holding has no kind, no count is
+  shown. The same stock in two accounts counts once.
+- **No blended cost.** With one account the broker's cost is kept; with two
+  or more it is left empty and the screen lists each account's own. A
+  fractional total is kept with no share count, never rounded.
+- **Horizon** is a visible two-way choice on the holding screen, pre-set to
+  the choice on the Price tab, with a line naming the signals it selects.
+- No new request: holdings and kept trades come from the stores the session
+  already fills.
+
 **H3b, phone (one PR).**
 
 - On the Target and Give-up items of "What to change", after the facts and
