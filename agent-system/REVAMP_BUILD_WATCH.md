@@ -1713,3 +1713,12 @@ package tests pass on main on the review checkout; production `/health` 200.
 | #453 | I2 the ceiling drawn + I3 Timing drawn, "What to change" removed + I4 polish | Merged `2164f65` |
 | #451, #452 | I2, I3 | Closed, landed through #453 |
 | #449 | Today floor | Open; passed review; needs main merged in; Jimmy names it |
+
+### Today floor, PR #449: refreshed against main at 316e682 (2026-12-12)
+
+main (`2164f65`) merged in, no conflicts; openapi.json unchanged by the
+pinned script (+9 lines against main, #449's own fields). The source change
+against main is line for line the one reviewed at 6158af6. On the review
+checkout: backend 3,644 passed, phone 520 passed. Title now says 0.10% and
+"ex-dividend corrects the rating, not the move". GitHub: mergeable; its iOS
+and Postgres checks re-running. Merges only when Jimmy names it.
