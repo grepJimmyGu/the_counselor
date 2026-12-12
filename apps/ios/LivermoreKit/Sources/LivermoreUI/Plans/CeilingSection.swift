@@ -18,14 +18,27 @@ struct CeilingSection: View {
         let stocks = CeilingBlock.byStock(record)
         if ceiling != nil || none != nil || exits != nil || fills != nil || !stocks.isEmpty {
             Section {
-                VStack(alignment: .leading, spacing: 14) {
+                // Each part its own List row: as one row the block outgrew
+                // the height a row can draw at the largest text size.
+                Group {
                     // The record's own dates: this block is the same answer (R50).
                     Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let ceiling {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(ceiling.headline).heroFont()
-                                .accessibilityIdentifier("ceiling-headline")
+                            // One line at its full size when it fits; else
+                            // "up to" over the amount, never shrunk below the
+                            // caption under it.
+                            ViewThatFits(in: .horizontal) {
+                                Text(ceiling.headline).heroFont().fixedSize()
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("up to").heroFont()
+                                    Text(CeilingBlock.headlineAmount(ceiling.headline)).heroFont()
+                                }
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(ceiling.headline)
+                            .accessibilityIdentifier("ceiling-headline")
                             Text(CeilingBlock.notAnExpectation).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.inkSecondary)
                         }
@@ -99,7 +112,8 @@ struct CeilingSection: View {
                         .accessibilityIdentifier("ceiling-by-stock")
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
+                .listRowSeparator(.hidden)
             } header: { Text("The most it could come to").sectionByline() }
             .id("worth")
         }
@@ -213,12 +227,14 @@ private struct SalesSidesBar: View {
                 let scale = total > 0 ? half / max(sides.early, sides.well) : 0
                 ZStack(alignment: .leading) {
                     // Well timed: from the centre, leftwards.
-                    Rectangle().fill(Color.gain.opacity(0.75))
+                    Rectangle().fill(wellTone)
                         .frame(width: sides.well * scale, height: 16)
                         .offset(x: half - sides.well * scale)
                     // Early: from the centre, rightwards, hatched.
-                    Rectangle().fill(Color.loss.opacity(0.75))
-                        .overlay(Hatch().stroke(Color.surface.opacity(0.6), lineWidth: 1))
+                    // Early is a what-if, not money lost: a neutral tone,
+                    // hatched, never the loss red.
+                    Rectangle().fill(earlyTone)
+                        .overlay(Hatch().stroke(Color.surface.opacity(0.7), lineWidth: 1))
                         .clipped()
                         .frame(width: sides.early * scale, height: 16)
                         .offset(x: half)
@@ -231,13 +247,13 @@ private struct SalesSidesBar: View {
             // accessibility sizes, where a figure broke mid-number.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
-                    side("Look well timed", sides.wellValue, alignment: .leading)
+                    side(CeilingBlock.Side.well.label, sides.wellValue, alignment: .leading)
                     Spacer(minLength: 8)
-                    side("Look early", sides.earlyValue, alignment: .trailing)
+                    side(CeilingBlock.Side.early.label, sides.earlyValue, alignment: .trailing)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    side("Look well timed (left of the line)", sides.wellValue, alignment: .leading)
-                    side("Look early (right of the line)", sides.earlyValue, alignment: .leading)
+                    side("\(CeilingBlock.Side.well.label) (left of the line)", sides.wellValue, alignment: .leading)
+                    side("\(CeilingBlock.Side.early.label) (right of the line)", sides.earlyValue, alignment: .leading)
                 }
             }
             Text(sides.pricedAt).font(.caption).foregroundStyle(.inkSecondary)
@@ -249,6 +265,24 @@ private func side(_ title: String, _ value: String, alignment: HorizontalAlignme
     VStack(alignment: alignment, spacing: 0) {
         Text(title).font(.caption).foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
         Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).lineLimit(1).fixedSize()
+    }
+}
+
+/// The two sides, one tone each, shared by the bar and the table.
+private let earlyTone = Color.inkSecondary.opacity(0.75)
+private let wellTone = Color.gain.opacity(0.75)
+
+/// A side's mark: hatched for early, plain for well timed.
+private struct SideSwatch: View {
+    let side: CeilingBlock.Side
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(side == .early ? earlyTone : wellTone)
+            .overlay {
+                if side == .early { Hatch().stroke(Color.surface.opacity(0.7), lineWidth: 1).clipShape(RoundedRectangle(cornerRadius: 2)) }
+            }
+            .frame(width: 12, height: 12)
+            .accessibilityHidden(true)
     }
 }
 
@@ -335,18 +369,18 @@ private struct StockLine: View {
     let row: CeilingBlock.StockRow
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(row.symbol).font(.subheadline.weight(.semibold).monospaced()).fixedSize()
                 Text(row.sales).font(.caption).foregroundStyle(.inkSecondary).fixedSize()
                 Spacer(minLength: 8)
-                value
+                side
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(row.symbol).font(.subheadline.weight(.semibold).monospaced()).fixedSize()
                     Text(row.sales).font(.caption).foregroundStyle(.inkSecondary)
                 }
-                value
+                side
             }
         }
         .padding(.vertical, 6)
@@ -355,9 +389,12 @@ private struct StockLine: View {
         .accessibilityElement(children: .combine)
     }
 
-    // The sign carries the meaning; the colour only repeats it.
-    private var value: some View {
-        Text(row.value).font(.subheadline.monospacedDigit()).lineLimit(1).fixedSize()
-            .foregroundStyle(row.dollars > 0 ? Color.loss : row.dollars < 0 ? Color.gain : .primary)
+    /// The side in the bar's words and mark, then the figure, unsigned.
+    private var side: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            SideSwatch(side: row.side).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+            Text(row.side.label).font(.caption).foregroundStyle(.inkSecondary).fixedSize()
+            Text(row.value).font(.subheadline.monospacedDigit()).lineLimit(1).fixedSize()
+        }
     }
 }
