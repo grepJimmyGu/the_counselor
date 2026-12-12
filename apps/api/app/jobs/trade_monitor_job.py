@@ -369,6 +369,7 @@ def _notify(
         symbol=trade.symbol, key=key, level=level, reached_at_et=reached_at_et,
         entry=trade.entry, give_up=trade.give_up, target=trade.target, quantity=trade.quantity,
         instrument=trade.instrument, option_label=option_label, entered=trade.state == "in_trade",
+        holding=trade.origin == "holding", entered_price=trade.entered_price,
     )
     if turn is not None:
         reminder.horizon = trade.horizon

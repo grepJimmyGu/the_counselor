@@ -17,6 +17,9 @@ Instrument = Literal["shares", "call", "put"]
 Horizon = Literal["short", "long"]
 TradeState = Literal["watching", "in_trade", "closed"]
 CloseReason = Literal["target", "give_up", "other"]
+# considered: from the trade screen. holding: two prices set on shares the
+# user already holds at the broker (H3).
+Origin = Literal["considered", "holding"]
 
 _PRICE = dict(gt=0, le=1_000_000)
 
@@ -56,6 +59,11 @@ class TradePlanCreate(BaseModel):
     # "Watch" saves it watching; "Trade now → I placed it" saves it in_trade.
     state: Literal["watching", "in_trade"] = "watching"
     entered_price: Optional[float] = Field(default=None, **_PRICE)
+    # H3: "holding" for shares already held. Then `entry` and
+    # `price_at_save` are both the price now, `entered_price` is the
+    # broker's average cost or null, and the order rule is judged against
+    # the price now, so a give-up above the cost is allowed (R67).
+    origin: Origin = "considered"
 
     @field_validator("symbol")
     @classmethod
@@ -77,6 +85,14 @@ class TradePlanCreate(BaseModel):
                 raise ValueError("A call or put needs its option contract.")
             if self.option.kind != self.instrument:
                 raise ValueError("The option contract's kind must match the instrument.")
+        if self.origin == "holding":
+            if self.instrument != "shares":
+                raise ValueError("A holding is kept for shares only.")
+            if self.state != "in_trade":
+                raise ValueError("A holding is kept as a trade in progress.")
+            if abs(self.entry - self.price_at_save) > 0.005:
+                raise ValueError("For a holding, the price the prices are set against is the price now.")
+            return self
         if self.state == "in_trade" and self.entered_price is None:
             raise ValueError("A trade recorded as placed needs the price it was entered at.")
         if self.state == "watching" and self.entered_price is not None:
@@ -90,6 +106,10 @@ class TradePlanUpdate(BaseModel):
     entry: Optional[float] = Field(default=None, **_PRICE)
     give_up: Optional[float] = Field(default=None, **_PRICE)
     target: Optional[float] = Field(default=None, **_PRICE)
+    # H3, a holding only: the price now, which the moved prices are judged
+    # against (R67) and which becomes its `entry`. Refused for a considered
+    # trade.
+    price_now: Optional[float] = Field(default=None, **_PRICE)
 
     @model_validator(mode="after")
     def _something(self) -> "TradePlanUpdate":
@@ -157,8 +177,13 @@ class TradePlanView(BaseModel):
     option: Optional[TradeOption] = None
     price_at_save: float
     state: TradeState
+    # For a holding (H3): the broker's average cost, or null.
     entered_price: Optional[float] = None
     entered_at: Optional[datetime] = None
+    # considered | holding. Rows from before H3 read as considered. For a
+    # holding, `entry` is the price when the two prices were last set, not an
+    # entry (R66).
+    origin: Origin = "considered"
     closed_at: Optional[datetime] = None
     closed_reason: Optional[CloseReason] = None
     closed_price: Optional[float] = None

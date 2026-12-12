@@ -208,6 +208,17 @@ def _run_stage1_isolated_ddl(engine: Engine, is_sqlite: bool) -> None:
         except Exception:
             pass  # column already exists, or the table does not yet (create_all adds it)
 
+    # Where a kept trade came from (revamp H3, 2026-12-11): considered | holding.
+    # Additive and nullable; existing rows read as considered. Trap #3/#6.
+    try:
+        with engine.begin() as c:
+            if is_sqlite:
+                c.execute(text("ALTER TABLE trade_plans ADD COLUMN origin VARCHAR(16)"))
+            else:
+                c.execute(text("ALTER TABLE trade_plans ADD COLUMN IF NOT EXISTS origin VARCHAR(16)"))
+    except Exception:
+        pass  # column already exists, or the table does not yet (create_all adds it)
+
     # ── 4. Indexes that depend on columns added above ─────────────────────────
     # These live here (not in main conn) because IF NOT EXISTS still aborts a Postgres
     # transaction if the referenced COLUMN is missing — even though the INDEX might not exist.
