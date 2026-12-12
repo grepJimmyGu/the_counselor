@@ -99,7 +99,12 @@ def body(r: TradeReminder) -> str:
     if r.holding:
         # R66: a holding's `entry` is the price when the prices were set, not
         # an entry; its cost is the broker's, and is said only when known.
-        held = f"the {r.quantity:,} share{'s' if r.quantity != 1 else ''} you hold" if r.quantity else "the shares you hold"
+        # "recorded as held": by the time a reminder goes out some may have
+        # been sold; Livermore knows what was recorded, not what is held now.
+        held = (
+            f"the {r.quantity:,} share{'s' if r.quantity != 1 else ''} you recorded as held" if r.quantity
+            else "the shares you recorded as held"
+        )
         cost = (
             f" (average cost ${r.entered_price:,.2f} at your broker)" if r.entered_price is not None else ""
         )

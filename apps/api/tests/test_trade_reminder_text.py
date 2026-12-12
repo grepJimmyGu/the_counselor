@@ -24,13 +24,13 @@ def _reminder(**overrides) -> TradeReminder:
 
 def test_a_holding_says_what_is_held_and_its_cost_never_an_entry() -> None:
     text = body(_reminder(holding=True, entered_price=100.0))
-    assert "Your plan for the 120 shares you hold (average cost $100.00 at your broker): giving up at $140.00, with a target of $180.00." in text
+    assert "Your plan for the 120 shares you recorded as held (average cost $100.00 at your broker): giving up at $140.00, with a target of $180.00." in text
     assert "entered at" not in text and "entering at" not in text and "$150.00" not in text
 
 
 def test_a_holding_with_no_cost_from_the_broker_says_none() -> None:
     text = body(_reminder(holding=True, entered_price=None))
-    assert "Your plan for the 120 shares you hold: giving up at $140.00" in text
+    assert "Your plan for the 120 shares you recorded as held: giving up at $140.00" in text
     assert "average cost" not in text
 
 

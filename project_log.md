@@ -20,7 +20,7 @@ Natural-language investment strategy research tool. Users describe trading strat
 - **Moving a holding's prices.** PATCH needs `price_now`, which becomes the
   entry. A holding has no entry of its own to move.
 - **Reminder e-mail.** For a holding it says "Your plan for the 120 shares
-  you hold (average cost $100.00 at your broker): …" and never "entered
+  you recorded as held (average cost $100.00 at your broker): …" and never "entered
   at" (R66).
 - **Bug fixed alongside.** For a considered trade recorded as placed, the
   e-mail printed the planned entry instead of the price the user entered at.
