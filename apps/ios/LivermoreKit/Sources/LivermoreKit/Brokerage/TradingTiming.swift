@@ -240,7 +240,11 @@ public enum TimingText {
         let open = timing.episodesOpen ?? 0
         var line = "Measured on \(analysed) of your \(total) positions across \(stocks) \(stocks == 1 ? "stock" : "stocks")."
         if open > 0 { line += " \(open) of them \(open == 1 ? "is" : "are") still held." }
-        if analysed < total { line += " The rest are in stocks Livermore holds no price history for." }
+        // Named, not "the rest": after the still-held sentence "the rest"
+        // read as the rest of those measured (I4 review).
+        let other = total - analysed
+        if other > 0 { line += other == 1 ? " The other one is in a stock Livermore holds no price history for."
+                                       : " The other \(other) are in stocks Livermore holds no price history for." }
         return line
     }
 

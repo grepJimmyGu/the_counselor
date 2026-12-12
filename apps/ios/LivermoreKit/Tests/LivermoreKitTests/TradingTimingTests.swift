@@ -211,7 +211,11 @@ struct TradingTimingTests {
         // Changed openly in the I1 review: the counts include positions still
         // held, so the line no longer calls them "closed" and says how many
         // are open.
-        #expect(TimingText.coverage(timing) == "Measured on 33 of your 40 positions across 10 stocks. 2 of them are still held. The rest are in stocks Livermore holds no price history for.")
+        // Changed openly in the I4 review: "the rest" named, so it cannot be
+        // read as the rest of the 33.
+        #expect(TimingText.coverage(timing) == "Measured on 33 of your 40 positions across 10 stocks. 2 of them are still held. The other 7 are in stocks Livermore holds no price history for.")
+        let one = try await decodeTiming(#"{"leaks":[],"setups":[],"outcomes":{},"excursions":{"winner_n":0,"loser_n":0},"coverage":{"episodes_total":5,"episodes_analysed":4,"symbols_measured":1,"excluded":[]}}"#)
+        #expect(TimingText.coverage(one) == "Measured on 4 of your 5 positions across 1 stock. The other one is in a stock Livermore holds no price history for.")
     }
 
     @Test("how far trades went against you carries both counts and the same-day note")
