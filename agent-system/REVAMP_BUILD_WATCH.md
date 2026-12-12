@@ -1676,3 +1676,25 @@ by mistake (04f0352); dc465c8 restores it. Net change is one button style.
   commits. They merge in order (#450, #451, #452, #453) as each one's checks
   go green, without merging main in between, after checking that main's tree
   equals the previous head. All four wait on the macOS runners.
+
+### Slice I1, PR #450: merged at 32af23e (2026-12-12, 10:03am PST)
+
+Its first simulator-build run failed on the runner (fsync "Input/output
+error" cloning Swift packages, before any code compiled); re-run passed.
+main's tree equals 3f5e02a's. Railway deployed 32af23e; `/health` 200;
+production's `/openapi.json` carries `episodes`, `episodes_open`,
+`exit_gap.by_symbol` and `SetupView.closed`.
+
+### Slice I, the stack would not merge one at a time (10:15am PST)
+
+The planner's mistake: it told the builder not to merge main into the stacked
+PRs. After #450 merged GitHub reports all three as conflicting. #451's head
+(484f795) never took the I1 review commit 3f5e02a, so it really conflicts
+(the I1 test file and openapi.json). #452 and #453 merge cleanly on the
+planner's machine, tree equal to each head, but GitHub refuses them
+(`project_log.md` is the only auto-merged file).
+
+Changed plan, to spare two trips through the macOS queue: #453's head
+b69f430 contains 484f795 (#451) and 55977f7 (#452), all three passed review
+at those commits. The builder merges main into #453 only; #453 merges once
+as I2 + I3 + I4; #451 and #452 are then closed as landed through #453.
