@@ -1500,3 +1500,42 @@ passed; every check that ran on 5b6c1f4 was green. H3 is complete: #445
 **Open:** no `snaptrade: activity_shape` line yet. Jimmy has not opened "Your
 trading" since the logging deploy (07:25 UTC). Until he does, option handling
 and the `kind` words are unchecked against his real rows.
+
+### Today: SGOV takes the largest tile (2026-12-12, 8:10am PST)
+
+Jimmy: "on homepage, SGOV always shows as the biggest improvement, I think
+it's inaccurate as SGOV is a interest-based ETF, and it's return is not higher
+than others."
+
+The price data is right; the measure is wrong for a fund that barely moves.
+The tiles and the plain rows of "Prices you care about" order by
+`move_pct ÷ range_pct` (`today_service.build_moves`). Production,
+`GET /api/today/moves`, session Dec 11:
+
+| | Move | Normal day (`range_pct`) | Ratio |
+|---|---|---|---|
+| SGOV | +0.050% (5 cents) | 0.022% (2.2 cents) | 2.24 |
+| AAPL | −0.814% | 2.079% | −0.39 |
+| KO | −1.051% | 1.913% | −0.55 |
+| NVDA | +1.561% | 8.827% | 0.18 |
+| SPY | +0.254% | 1.882% | 0.14 |
+
+Over 2 is the largest tile and first place. One cent of SGOV is 0.45 of its
+normal day. One day checked, not "always". Ruled out: overstated ranges on
+ordinary stocks (S&P 500 mean absolute daily change 1.06% over the last 14
+sessions, consistent with SPY's 1.88%).
+
+From the code, not seen on production: on an ex-dividend session the move is
+raw (`price ÷ (price − change) − 1`) while the normal day is
+dividend-adjusted, so the payout reads as a fall.
+
+Sent to the builder with Jimmy's go ("Yes, send both"):
+1. No ratio when `range_pct` is under a floor (0.25% of price, the planner's
+   estimate; the builder is to check it against stored bars). Smallest tile,
+   plain move, sorted after rated ones, worded so it does not read as missing
+   data; the "Unusual today" note updated.
+2. After an ex-dividend session is stored, the move with the payout added
+   back (`price_bars.dividend_amount`). In-session only if something already
+   stored or fetched gives the payout; no new provider call, nothing guessed.
+
+No merge authority: the PR merges when Jimmy names it.

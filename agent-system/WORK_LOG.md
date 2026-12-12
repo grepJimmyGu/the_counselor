@@ -63,6 +63,11 @@ phases` in Railway's log. Counts the matcher does not handle become a fix.
 message) and e-mail recipients.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
+**In flight (2026-12-12):** Today ranks a cash-like fund first (SGOV: a
+5-cent day is 2.2× its 2.2-cent normal day). Two fixes sent to the builder
+with Jimmy's go: a floor on the normal day (0.25% of price, to be checked),
+and the ex-dividend day measured with the payout added back. No PR yet; it
+merges only when Jimmy names it. Detail in REVAMP_BUILD_WATCH.md.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the
