@@ -7,7 +7,12 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.app_logging import configure_app_logging
+
 logger = logging.getLogger(__name__)
+# Three named loggers' INFO lines reach the log (snaptrade, trade_history,
+# mirror); everything else is as before. See app/core/app_logging.py.
+configure_app_logging()
 
 from app.api.routes.backtest import router as backtest_router
 from app.api.routes.cn_company import router as cn_company_router
