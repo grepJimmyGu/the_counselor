@@ -1641,3 +1641,21 @@ The builder built I3 before the I1 and I2 reviews reached it. Sent back:
 
 Also on #451: a commit cherry-picked from I3 removed `WhatToChange.swift`
 by mistake (04f0352); dc465c8 restores it. Net change is one button style.
+
+### Slice I, second round (2026-12-12, 9:15am PST)
+
+- **#450 (I1) at 3f5e02a: passes.** `SetupRow.closed`, win rate over it;
+  `TimingView.episodes_open` over every measured position. 3,633 backend
+  tests pass on the review checkout. Merges when its iOS checks are green.
+- **#451 (I2) at 484f795: passes.** Rows read "Looks early" / "Well timed"
+  with no sign; looks-early is grey hatch; fees "what you paid; not a
+  what-if"; the headline wraps at the largest text. Merges after #450.
+- **#452 (I3) at da328c8: one correction.** The outcomes card now subtracts
+  still-held positions from the total, but a still-held position can be
+  filed under a buy test (hand-built: bought at 100, 95 the next week, 110
+  twenty days on, never sold → `early_entry`, counted in `outcomes` and
+  `leaks`). So "None of the tests" came out too small. Sent back: count every
+  measured position, say how many are still held, and do not title the card
+  as positions that "ended". The first I3 review's points 5 to 7 are still
+  in the builder's queue.
+- **#449:** every check green; waits for Jimmy to name it.
