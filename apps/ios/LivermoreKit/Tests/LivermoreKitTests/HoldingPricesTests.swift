@@ -122,6 +122,14 @@ struct HoldingPricesTests {
         #expect(HoldingCoverage.from(holdings: [], trades: []).line == nil)
     }
 
+    @Test("with no count, the words name the real condition, not kinds the app skips")
+    func noCountWords() throws {
+        #expect(HoldingText.noCount == "No count is shown: your broker's holdings could not all be read, or your broker did not say what kind one of them is.")
+        // A kind the app does not count is skipped; the count still shows.
+        let rows = try holdings(holding("NVDA", units: 40), holding("BTC", units: 1, kind: "crypto"))
+        #expect(HoldingCoverage.from(holdings: rows, trades: []).line != nil)
+    }
+
     @Test("either list not read means no count")
     func unread() throws {
         #expect(HoldingCoverage.from(holdings: nil, trades: []) == .unknown)

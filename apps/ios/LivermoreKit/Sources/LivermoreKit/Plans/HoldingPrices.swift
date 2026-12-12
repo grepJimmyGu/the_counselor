@@ -171,9 +171,10 @@ public enum HoldingText {
         "Kept with the trade as the signals it is read against: \(horizonSignals[horizon] ?? "")."
     }
 
-    /// When no exact count can be given: a read that failed, or a holding the
-    /// broker did not say the kind of.
-    public static let noCount = "No count is shown: your broker's holdings could not all be read, or one of them is of a kind the app does not count."
+    /// When no exact count can be given: a read that failed, or a holding
+    /// whose kind is missing or a word the app does not know. Kinds the app
+    /// does not count (options, crypto, funds) are skipped and do not withhold it.
+    public static let noCount = "No count is shown: your broker's holdings could not all be read, or your broker did not say what kind one of them is."
 
     /// "Price when set", for a holding where a trade shows its entry (R66).
     public static let priceWhenSet = "Price when set"
