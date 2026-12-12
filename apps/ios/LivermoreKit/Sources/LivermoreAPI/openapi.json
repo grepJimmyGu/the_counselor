@@ -2842,6 +2842,80 @@
     "title": "Entitlements",
     "type": "object"
    },
+   "EpisodeView": {
+    "description": "One measured position (revamp I1): the phone's line per trade.\n\n`mae` and `mfe` are measured from the position's average entry price:\nthe lowest low and the highest high of the daily bars from the opening\nsession to the closing one, each \u00f7 average entry \u2212 1, in the split frame\n(`excursion.py`). Same-day positions have neither.",
+    "properties": {
+     "after_exit_20d": {
+      "title": "After Exit 20D",
+      "type": "number"
+     },
+     "after_exit_20d_from_entry": {
+      "title": "After Exit 20D From Entry",
+      "type": "number"
+     },
+     "after_exit_5d": {
+      "title": "After Exit 5D",
+      "type": "number"
+     },
+     "closed_on": {
+      "title": "Closed On",
+      "type": "string"
+     },
+     "entry_price": {
+      "default": 0.0,
+      "title": "Entry Price",
+      "type": "number"
+     },
+     "exit_price": {
+      "title": "Exit Price",
+      "type": "number"
+     },
+     "mae": {
+      "title": "Mae",
+      "type": "number"
+     },
+     "mfe": {
+      "title": "Mfe",
+      "type": "number"
+     },
+     "opened_on": {
+      "title": "Opened On",
+      "type": "string"
+     },
+     "outcome": {
+      "title": "Outcome",
+      "type": "string"
+     },
+     "realised_return": {
+      "title": "Realised Return",
+      "type": "number"
+     },
+     "same_day": {
+      "default": false,
+      "title": "Same Day",
+      "type": "boolean"
+     },
+     "setup": {
+      "title": "Setup",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "units": {
+      "default": 0.0,
+      "title": "Units",
+      "type": "number"
+     }
+    },
+    "required": [
+     "symbol",
+     "opened_on"
+    ],
+    "title": "EpisodeView",
+    "type": "object"
+   },
    "EvidenceLedgerRow": {
     "properties": {
      "as_of_date": {
@@ -2975,12 +3049,44 @@
     "title": "ExecutionQualityView",
     "type": "object"
    },
+   "ExitGapSymbolView": {
+    "description": "One stock's share of the exit figure (revamp I1).",
+    "properties": {
+     "dollars": {
+      "title": "Dollars",
+      "type": "number"
+     },
+     "sells_measured": {
+      "title": "Sells Measured",
+      "type": "integer"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "dollars",
+     "sells_measured"
+    ],
+    "title": "ExitGapSymbolView",
+    "type": "object"
+   },
    "ExitGapView": {
     "description": "M1. Positive = holding would have been worth more. Negative = the\nexits added value, which is reported just as plainly.",
     "properties": {
      "as_of": {
       "title": "As Of",
       "type": "string"
+     },
+     "by_symbol": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExitGapSymbolView"
+      },
+      "title": "By Symbol",
+      "type": "array"
      },
      "dollars": {
       "title": "Dollars",
@@ -9704,6 +9810,11 @@
    },
    "SetupView": {
     "properties": {
+     "closed": {
+      "default": 0,
+      "title": "Closed",
+      "type": "integer"
+     },
      "median_capture": {
       "title": "Median Capture",
       "type": "number"
@@ -11751,6 +11862,24 @@
        "symbols_measured": 0,
        "unclassified_entries": 0
       }
+     },
+     "episodes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/EpisodeView"
+      },
+      "title": "Episodes",
+      "type": "array"
+     },
+     "episodes_count": {
+      "default": 0,
+      "title": "Episodes Count",
+      "type": "integer"
+     },
+     "episodes_open": {
+      "default": 0,
+      "title": "Episodes Open",
+      "type": "integer"
      },
      "excursions": {
       "$ref": "#/components/schemas/ExcursionView",

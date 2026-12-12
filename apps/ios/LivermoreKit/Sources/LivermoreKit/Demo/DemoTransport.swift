@@ -524,7 +524,7 @@ struct DemoTransport: ClientTransport {
         if operationID == "mirror_timing_api_mirror_timing_get" {
             if DemoTrading.arguments.contains("-demoTimingSlow") { try await Task.sleep(for: .seconds(3)) }
             // `-demoTimingWait <seconds>` (H2b): hold timing back long enough
-            // to look at "What to change" while it is still loading.
+            // to look at Timing while it is still loading.
             let args = DemoTrading.arguments
             if let index = args.firstIndex(of: "-demoTimingWait"), args.indices.contains(index + 1),
                let seconds = Double(args[index + 1]) {

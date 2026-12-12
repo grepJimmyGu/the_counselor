@@ -62,7 +62,7 @@ struct TradingTimingTests {
     @Test("timing failures and an empty measurement each have their own line", arguments: [
         (MockTransport.Reply.json(status: 502, "{}"), "Your broker couldn't be read just now."),
         (.json(status: 503, "{}"), "Your broker couldn't be read just now."),
-        (.json(status: 200, DemoTrading.timingNone), "None of your 6 closed positions could be measured: Livermore holds no price history for their stocks."),
+        (.json(status: 200, DemoTrading.timingNone), "None of your 6 positions could be measured: Livermore holds no price history for their stocks."),
         (.json(status: 200, #"{"leaks":[],"coverage":{"episodes_total":0,"episodes_analysed":0}}"#), "Your broker's record has no closed position, so there is no timing to measure."),
     ])
     func timingLines(reply: MockTransport.Reply, line: String) async throws {
@@ -86,7 +86,7 @@ struct TradingTimingTests {
         let year = try await record(DemoTrading.year)
         let ceiling = try #require(WorthChangingText.ceiling(year))
         #expect(ceiling.headline == "up to $2,382.85")
-        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once.")
+        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once.")
         #expect(WorthChangingText.noCeilingLine(year) == nil)
 
         // Fees alone are money already paid, not a decision: no headline.
@@ -106,11 +106,11 @@ struct TradingTimingTests {
     @Test("fees are never called a decision: fees only, fees and one part, fees and two", arguments: [
         (#"{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#, nil as String?),
         (#"{"dollars":46.0,"exit_gap":40.0,"fees":6.0,"execution":0.0,"components":["exit_gap","fees"]}"#,
-         "In this range, across 2 parts: when you sold, fees. That is a ceiling, not an expectation: fees are what you paid; the other part assumes a different decision went perfectly."),
+         "In this range, across 2 parts: when you sold, fees. Fees are what you paid; the other part assumes a different decision went perfectly."),
         (#"{"dollars":56.0,"exit_gap":40.0,"fees":6.0,"execution":10.0,"components":["exit_gap","fees","execution"]}"#,
-         "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+         "In this range, across 3 parts: when you sold, fees, the prices you filled at. Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."),
         (#"{"dollars":50.0,"exit_gap":40.0,"fees":0.0,"execution":10.0,"components":["exit_gap","execution"]}"#,
-         "In this range, across 2 parts: when you sold, the prices you filled at. That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+         "In this range, across 2 parts: when you sold, the prices you filled at. Each part assumes a different decision went perfectly, and you could not have taken all of them at once."),
     ])
     func feesAreNotADecision(roll: String, sentence: String?) async throws {
         let json = DemoTrading.recent.replacingOccurrences(
@@ -208,39 +208,14 @@ struct TradingTimingTests {
         // Changed openly in the #443 review: the detail is renamed so it is not
         // read as the same thing as "What to change".
         #expect(TimingText.notAdditive == "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together.")
-        #expect(TimingText.coverage(timing) == "Measured on 31 of 38 closed positions across 10 stocks. The rest are in stocks Livermore holds no price history for.")
-    }
-
-    @Test("the two costliest habits, up to five trades each, with headers that name the number")
-    func habits() async throws {
-        let timing = try await decodeTiming(DemoTrading.timing)
-        let habits = TimingText.habits(timing, locale: en)
-        #expect(habits.map(\.key) == ["giveback", "panic_exit"])
-        let giveback = habits[0]
-        #expect(giveback.dollars == "$1,840.50" && giveback.count == "4 trades")
-        #expect(giveback.columns == ["Best while held", "When sold", "20 days after sale"])
-        #expect(giveback.title == "You get well ahead, then keep less than half of it")
-        #expect(giveback.rows.first == .init(symbol: "NVDA", units: "40 shares", opened: "Feb 3, 2026", values: ["+18.4%", "+1.2%", "+6.4%"]))
-        #expect(giveback.meaning.contains("A counterfactual"))
-        #expect(giveback.shown == nil)
-        let panic = habits[1]
-        #expect(panic.title == "You sell at a loss after a fall, and the stock rises in the days after")
-        #expect(panic.meaning == "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held.")
-        #expect(panic.columns == ["When sold", "5 days after sale", "20 days after sale"])
-        #expect(panic.rows.count == 5 && panic.count == "7 trades")
-        #expect(panic.shown == "The 5 costliest of 7.")
-    }
-
-    @Test("a habit with no trades draws no table, and one at zero dollars is not shown")
-    func habitWithoutTrades() async throws {
-        let json = #"{"leaks":[{"key":"chased","n":3,"dollars":310.0},{"key":"giveback","n":2,"dollars":0.0,"trades":[]}],"coverage":{"episodes_total":5,"episodes_analysed":5,"symbols_measured":2}}"#
-        let habits = TimingText.habits(try await decodeTiming(json))
-        #expect(habits.count == 1)
-        #expect(habits[0].rows.isEmpty && habits[0].shown == nil)
-        #expect(habits[0].title == "You buy after a run, and the stock falls in the days after")
-        #expect(habits[0].meaning.contains("after your first buy of each position"))
-        #expect(TimingText.titles["early_entry"] == "You buy, the stock falls in the days after, and is higher 20 days on")
-        #expect(TimingText.titles["premature_exit"] == "You sell at a gain, and the stock keeps rising in the days after")
+        // Changed openly in the I1 review: the counts include positions still
+        // held, so the line no longer calls them "closed" and says how many
+        // are open.
+        // Changed openly in the I4 review: "the rest" named, so it cannot be
+        // read as the rest of the 33.
+        #expect(TimingText.coverage(timing) == "Measured on 33 of your 40 positions across 10 stocks. 2 of them are still held. The other 7 are in stocks Livermore holds no price history for.")
+        let one = try await decodeTiming(#"{"leaks":[],"setups":[],"outcomes":{},"excursions":{"winner_n":0,"loser_n":0},"coverage":{"episodes_total":5,"episodes_analysed":4,"symbols_measured":1,"excluded":[]}}"#)
+        #expect(TimingText.coverage(one) == "Measured on 4 of your 5 positions across 1 stock. The other one is in a stock Livermore holds no price history for.")
     }
 
     @Test("how far trades went against you carries both counts and the same-day note")

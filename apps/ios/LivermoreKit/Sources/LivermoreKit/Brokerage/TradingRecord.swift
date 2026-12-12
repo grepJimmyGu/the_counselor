@@ -177,9 +177,6 @@ public final class TradingRecordStore {
     public private(set) var refusals: [BrokerFigureRefusal] = []
     /// The trade list per range (H2a): read only when the list is opened.
     public private(set) var trades: [TradingRange: TradeListState] = [:]
-    /// "What to change" order per range (H2b): an item on screen keeps its
-    /// place when timing arrives later; a new one is added below.
-    public private(set) var changeOrder: [TradingRange: [ChangePrice]] = [:]
     /// Account names as Brokerage shows them, keyed by account id.
     public private(set) var accountNames: [String: String] = [:]
     /// Bumped at sign-out, so an answer still on its way is dropped.
@@ -217,7 +214,6 @@ public final class TradingRecordStore {
             asked[range] = ask
             states[range] = TradingRecordState(record: record)
             if case .loaded = states[range] { lastRead = range }
-            refreshChangeOrder()
         } catch {
             guard started == generation else { return }
             if error == .notSignedIn { onSessionExpired?() }
@@ -233,21 +229,6 @@ public final class TradingRecordStore {
         }
     }
 
-    /// "What to change" for a range, in the order it was first shown (H2b).
-    public func whatToChange(_ range: TradingRange, locale: Locale = .current) -> [ChangeItem] {
-        guard let record = states[range]?.record, let ask = asked[range] else { return [] }
-        let items = WhatToChangeText.items(record: record, timing: timingView, asked: ask, locale: locale)
-        return WhatToChangeText.arranged(items, by: changeOrder[range] ?? [])
-    }
-
-    private func refreshChangeOrder() {
-        for (range, state) in states {
-            guard let record = state.record, let ask = asked[range] else { continue }
-            let items = WhatToChangeText.items(record: record, timing: timingView, asked: ask)
-            changeOrder[range] = WhatToChangeText.order(items, keeping: changeOrder[range] ?? [])
-        }
-    }
-
     /// Reads timing once per visit; `force` reads it again (Try again).
     public func loadTiming(force: Bool = false) async {
         // A failed read is not retried on its own: each retry costs one of
@@ -259,7 +240,6 @@ public final class TradingRecordStore {
             let view = try await service.timing()
             guard started == generation else { return }
             timing = TradingTimingState(timing: view)
-            refreshChangeOrder()
         } catch {
             guard started == generation else { return }
             if error == .notSignedIn { onSessionExpired?() }
@@ -335,7 +315,6 @@ public final class TradingRecordStore {
         values = nil
         refusals = []
         trades = [:]
-        changeOrder = [:]
         accountNames = [:]
         states = [:]
         asked = [:]
