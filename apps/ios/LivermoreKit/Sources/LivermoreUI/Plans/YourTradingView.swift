@@ -160,18 +160,24 @@ struct YourTradingView: View {
                         RecordDetailsSection(record: record, expanded: binding("record"))
                         WorthChangingSection(record: record, asked: ask, expanded: binding("worth"))
                     }
-                    // Its own read, period and failure (G2, R50, R54).
-                    TimingSection(state: store.timing ?? .loading, expanded: binding("timing")) {
-                        Task { await store.loadTiming(force: true) }
+                    // H4: the two details below wait for the record's answer,
+                    // so their headers do not appear and then jump down when
+                    // the sections above it arrive. Their reads still start
+                    // with the screen.
+                    if store.state(range).map({ $0 != .loading }) ?? false {
+                        // Its own read, period and failure (G2, R50, R54).
+                        TimingSection(state: store.timing ?? .loading, expanded: binding("timing")) {
+                            Task { await store.loadTiming(force: true) }
+                        }
+                        // The broker's own figures: their own read, apart from
+                        // the range (G3b, R53, R54).
+                        BrokerFiguresSection(
+                            returns: store.returns ?? .loading, values: store.values ?? .loading,
+                            refusals: store.refusals, names: store.accountNames,
+                            expanded: binding("broker"),
+                            retry: { Task { await store.loadFigures(force: true) } }
+                        )
                     }
-                    // The broker's own figures: their own read, apart from
-                    // the range (G3b, R53, R54).
-                    BrokerFiguresSection(
-                        returns: store.returns ?? .loading, values: store.values ?? .loading,
-                        refusals: store.refusals, names: store.accountNames,
-                        expanded: binding("broker"),
-                        retry: { Task { await store.loadFigures(force: true) } }
-                    )
                     if let record = store.state(range)?.record {
                         LeftOutSection(record: record, range: range, expanded: binding("leftout"))
                     }
@@ -330,10 +336,12 @@ private struct RecordSections: View {
 private struct DetailHeader: View {
     let title: String
     @Binding var expanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            withAnimation(.snappy) { expanded.toggle() }
+            // H4: at once when Reduce Motion is on.
+            withMotion(reduceMotion, .snappy) { expanded.toggle() }
         } label: {
             HStack {
                 Text(title).sectionByline()
@@ -341,6 +349,9 @@ private struct DetailHeader: View {
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     .font(.footnote.weight(.semibold)).foregroundStyle(.inkSecondary)
             }
+            // H4: the byline alone was about 16 points tall; the whole row is
+            // the target, at least the app's 44.
+            .frame(minHeight: Metrics.minTouch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -973,6 +984,13 @@ private struct WhatToChangeSection: View {
         } else {
             ForEach(Array(items.enumerated()), id: \.element.price) { index, item in
                 Section {
+                    // H4: the item's title is the card's first line, so it
+                    // stays with its card when the card is scrolled to (as a
+                    // section header it slid under the navigation bar), and
+                    // reads in primary ink rather than the List header's grey.
+                    Text(item.title).font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 2)
                     ForEach(item.facts, id: \.key) { fact in
                         ChangeFactView(fact: fact)
                         evidence(fact)
@@ -992,10 +1010,7 @@ private struct WhatToChangeSection: View {
                             .accessibilityIdentifier("change-timing-loading")
                     }
                 } header: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if index == 0 { Text("What to change").sectionByline() }
-                        Text(item.title).font(.headline).textCase(nil).foregroundStyle(.primary)
-                    }
+                    if index == 0 { Text("What to change").sectionByline() }
                 }
                 .id(index == 0 ? "change" : "change-\(item.price.rawValue)")
                 .accessibilityIdentifier("change-\(item.price.rawValue)")
@@ -1038,10 +1053,13 @@ private struct ChangeFactView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(fact.title).font(.body.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
+            // H4: the dollars carry the weight of the record's other figures
+            // (the win rate's title3), so the fact and its dollars are where
+            // the eye lands; the count stays quiet beside them.
             AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
                 Text(fact.count).font(.subheadline).foregroundStyle(.inkSecondary)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                Text(fact.dollars).font(.body.weight(.semibold).monospacedDigit())
+                Text(fact.dollars).font(.title3.weight(.semibold).monospacedDigit())
             }
             Text(fact.whatIf).font(.footnote).foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1050,7 +1068,7 @@ private struct ChangeFactView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("change-fact-\(fact.key)")
     }
@@ -1059,15 +1077,23 @@ private struct ChangeFactView: View {
 /// A timing habit's trades, each stock opening its company page: what was
 /// done, not a trade proposed.
 private struct HabitTradesView: View {
+    @Environment(AppSession.self) private var session
     let habit: TimingHabit
     let title: String
 
     var body: some View {
         List {
+            Group {
+            // H4: the same notice as the trade list, on the sample account.
+            if session.isDemo { SampleDataNotice() }
             Section {
                 Text(title).font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                Text(TimingText.meaningOf(habit.key)).font(.footnote).foregroundStyle(.inkSecondary)
+                    .accessibilityAddTraits(.isHeader)
+                // H4: the item's own what-if, so this view reads the same as
+                // the item that opens it (the timing block's wording said "a
+                // counterfactual" and, for some habits, "would have").
+                Text(WhatToChangeText.timingWhatIf(habit.key)).font(.footnote).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section {
@@ -1082,6 +1108,7 @@ private struct HabitTradesView: View {
                 }
             } footer: {
                 Text("\(habit.n) \(habit.n == 1 ? "trade" : "trades") in all.").font(.footnote)
+            }
             }
             .listRowBackground(Color.surface)
         }
