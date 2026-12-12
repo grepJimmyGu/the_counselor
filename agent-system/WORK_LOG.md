@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #446 (`1334a98`). The iOS revamp is built, Slice E included.**
+**`main` is at #447 (`a38b5f2`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -46,19 +46,21 @@ The planning session's merge authority for Slice H has ended.
 **Not verified by anyone:** a real linked account. After Jimmy next opens the
 screen signed in, read Railway's log for `snaptrade: activity_shape` (rows per
 type, how many carry an option symbol, REI count) and `mirror: timing phases`.
-**H3 is being built (agreed 2026-12-11, "yes, build H3"):** a target and a
-give-up price on a stock already held (plan §6, H3, R66 to R73). The two
-backend PRs are merged and deployed, named by Jimmy ("Merge both"): #445
-(`trade_plans.origin`; a holding's prices judged against the price now) and
-#446 (positions carry `kind` and `as_of`); main `1334a98`. The phone PR
-(H3b) is with the builder and waits for Jimmy's word when reviewed.
-The new column is confirmed in production: `GET /api/trades` answered 200
-on the new deployment at 2026-12-12 06:48 UTC. Jimmy opened "Your trading" signed in at 10:49pm PST: every request 200;
-first read of the record 5.3 s (whole history, once an hour), a range switch
-about 1 s, timing 8.8 s, both broker figures refused (403). **The shape line
-is not in the log:** production emits WARNING and above only, so the app's
-INFO lines have never appeared. The builder has been asked for a small PR to
-make them visible; it waits for Jimmy to name it.
+**H3 is built and merged (2026-12-11):** a target and a give-up price on a
+stock already held. #445 (`trade_plans.origin`; a holding's prices judged
+against the price now) and #446 (positions carry `kind` and `as_of`) are
+deployed; #447 is the phone: "N of your M share holdings have no kept trade"
+on the Target and Give-up items, the holdings list, and the screen that keeps
+the two prices. #448 made three INFO lines reach the production log
+(`livermore.snaptrade`, `livermore.trade_history`, `livermore.mirror` only).
+main `a38b5f2`. Every PR of H is merged; the planning session's authority to
+merge ended with them.
+**Still to do:** when Jimmy next opens "Your trading" signed in, read
+`snaptrade: activity_shape`, `trade_history: read` and `mirror: timing
+phases` in Railway's log. Counts the matcher does not handle become a fix.
+**Left off on purpose, Jimmy's to decide:** INFO for the rest of the
+`livermore` loggers, which include `chat_refusal` (the start of a user's chat
+message) and e-mail recipients.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
 

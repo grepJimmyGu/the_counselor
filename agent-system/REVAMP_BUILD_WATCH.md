@@ -1482,3 +1482,21 @@ a user's chat message) and e-mail recipients.
 check green; the simulator-build job queued for a macOS runner since 07:05
 UTC. To be merged when it is green (Jimmy: "keep working and finishing up
 H").
+
+### H3b, PR #447: merged at a38b5f2 (2026-12-11, 11:53pm PST)
+
+The simulator-build job waited about 45 minutes for a macOS runner and
+passed; every check that ran on 5b6c1f4 was green. H3 is complete: #445
+(backend), #446 (positions carry kind and time), #447 (phone).
+
+### H, where it stands (2026-12-11, 11:53pm PST)
+
+| PR | What | State |
+|---|---|---|
+| #440–#444 | Slice H as planned, and the polish pass | Merged |
+| #445, #446, #447 | H3: a target and a give-up price on a stock already held | Merged; backend deployed |
+| #448 | The three INFO lines reach the production log | Merged, deployed |
+
+**Open:** no `snaptrade: activity_shape` line yet. Jimmy has not opened "Your
+trading" since the logging deploy (07:25 UTC). Until he does, option handling
+and the `kind` words are unchecked against his real rows.
