@@ -8,6 +8,25 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-12 — Slice I1: every measured position, and the exit figure per stock (backend)
+
+Revamp Slice I ("Your trading", third pass), the backend part. Additive; no
+new broker or provider call; no migration.
+
+- `TimingView.episodes`: every measured position, newest first by the day it
+  closed (or opened, while open), ties by symbol A→Z, the 200 newest, with
+  `episodes_count`. Fields: symbol, opened_on, closed_on, units, entry_price,
+  exit_price, realised_return, mae, mfe, after_exit_5d, after_exit_20d (the
+  stock's own move from the sale price), after_exit_20d_from_entry (the close
+  20 trading days after the final exit ÷ the average entry − 1, in the split
+  frame, computed in `analytics.py`), outcome, setup, same_day.
+- `exit_gap.by_symbol`: per stock, signed dollars and sales measured, largest
+  |dollars| first; sums to `exit_gap.dollars` (a test says so).
+- The final-exit profile stays negated on the wire; the phone turns it back
+  in I3 (median → −median, q1 → −q3, q3 → −q1).
+- openapi.json regenerated in the pinned environment (119 added lines).
+- Verified: backend 3,630 passed (11 new); iOS builds.
+
 ## 2026-12-11 — H3b: two prices on shares already held (phone)
 
 Revamp H3's phone half, on #445 (H3a) and #446 (positions carry `kind` and
