@@ -1227,3 +1227,31 @@ the corrected ones.
 
 **To read after Jimmy's next visit:** `snaptrade: activity_shape` (one line
 per account) and `mirror: timing phases`.
+
+### H1b, PR #441: merged at 8188dcd (2026-12-11, 6:40pm PST), deployed
+
+`GET /api/snaptrade/trades` (every buy, sale and option event in the range
+with its status, reason, units matched, realised result, and `split_factor`
+when the row is shown restated) and `GET /api/snaptrade/broker-figures`
+(returns and values in one answer, with each refusal named per account and
+per figure, `kind` refused for 401/403 and failed otherwise). `/performance`
+and `/balance-history` are unchanged for the website.
+
+Sent back once at 9399a9e for two gaps, both fixed in 0cc730c with tests:
+a contract whose only row in the range is its expiry had no option parts
+(1M view of an option bought in September that expired Nov 20 listed as
+`AAPL261120C00150000`); `/trades` showed split-restated units and price with
+no sign of it. Suite 3,594 passed; four required checks green on 0cc730c;
+Railway SUCCESS on 8188dcd, `/health` 200, both paths in production
+`openapi.json`.
+
+No `activity_shape` line in the production log yet: nobody has opened the
+screen signed in since H1a deployed.
+
+### H2b, what an action is (settled 2026-12-11)
+
+The builder found two facts that rule out a tappable action today: a kept
+trade cannot lack a price (`trade_plans.entry`, `give_up`, `target` are
+`nullable=False`), and the trade screen reads only as a purchase. H2b ships
+the step as one sentence. H3 (a target and give-up price on a stock already
+held) was put to Jimmy and is not agreed.
