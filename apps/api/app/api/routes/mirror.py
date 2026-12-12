@@ -167,6 +167,39 @@ class LeakView(BaseModel):
     trades: List[LeakTradeView] = []
 
 
+class EpisodeView(BaseModel):
+    """One measured position (revamp I1): the phone's line per trade.
+
+    `mae` and `mfe` are measured from the position's average entry price:
+    the lowest low and the highest high of the daily bars from the opening
+    session to the closing one, each ÷ average entry − 1, in the split frame
+    (`excursion.py`). Same-day positions have neither.
+    """
+
+    symbol: str
+    opened_on: str
+    closed_on: Optional[str] = None
+    units: float = 0.0
+    entry_price: float = 0.0
+    exit_price: Optional[float] = None
+    realised_return: Optional[float] = None
+    mae: Optional[float] = None
+    mfe: Optional[float] = None
+    # The stock's own move after the final exit (negation undone), from the
+    # exit price, as on LeakTradeView.
+    after_exit_5d: Optional[float] = None
+    after_exit_20d: Optional[float] = None
+    # Where the stock stood 20 trading days after the final exit, measured
+    # from the average entry: the ring on the same scale as mae and mfe.
+    after_exit_20d_from_entry: Optional[float] = None
+    # `timing_outcome`'s label, or None when no test applied.
+    outcome: Optional[str] = None
+    # `setup_type` at the opening buy, or None when unclassified.
+    setup: Optional[str] = None
+    # Opened and closed the same session: no excursion is knowable.
+    same_day: bool = False
+
+
 class TimingCoverageView(BaseModel):
     episodes_total: int = 0
     episodes_analysed: int = 0
@@ -192,6 +225,49 @@ class TimingView(BaseModel):
     outcomes: Dict[str, int] = {}
     leaks: List[LeakView] = []
     coverage: TimingCoverageView = TimingCoverageView()
+    # Every measured position, newest first, the EPISODES_CAP newest; the
+    # total measured beside it (revamp I1).
+    episodes: List[EpisodeView] = []
+    episodes_count: int = 0
+
+
+EPISODES_CAP = 200
+
+
+def _episode_view(a) -> EpisodeView:
+    from app.services.timing.report import _after_exit
+
+    ep = a.episode
+    opening = a.opening_entry
+    return EpisodeView(
+        symbol=ep.symbol,
+        opened_on=str(ep.opened_on),
+        closed_on=str(ep.closed_on) if ep.closed_on else None,
+        units=ep.units_total,
+        entry_price=ep.avg_entry_price,
+        exit_price=ep.avg_exit_price,
+        realised_return=ep.realised_return,
+        mae=a.mae, mfe=a.mfe,
+        after_exit_5d=_after_exit(a, 5), after_exit_20d=_after_exit(a, 20),
+        after_exit_20d_from_entry=a.after_exit_20d_from_entry,
+        outcome=a.timing_outcome,
+        setup=opening.setup_type if opening else None,
+        same_day=ep.closed_on is not None and ep.closed_on == ep.opened_on,
+    )
+
+
+def episodes_newest_first(analysed) -> List[EpisodeView]:
+    """Newest first by the day the position closed (or opened, while open),
+    then by symbol; the EPISODES_CAP newest."""
+    ordered = sorted(
+        analysed,
+        key=lambda a: (
+            -(a.episode.closed_on or a.episode.opened_on).toordinal(),
+            -a.episode.opened_on.toordinal(),
+            a.episode.symbol,
+        ),
+    )
+    return [_episode_view(a) for a in ordered[:EPISODES_CAP]]
 
 
 def _profile_view(p) -> ProfileView:
@@ -357,6 +433,8 @@ def mirror_timing(
             window_end=str(analysis.window_end) if analysis.window_end else None,
             options_left_out=options_left_out,
         ),
+        episodes=episodes_newest_first(analysis.episodes),
+        episodes_count=len(analysis.episodes),
     )
     _cache_put(f"timing:{user_id}", view)
     return view

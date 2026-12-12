@@ -444,6 +444,14 @@ class SymbolSummaryView(BaseModel):
     option: Optional[TradedOptionView] = None
 
 
+class ExitGapSymbolView(BaseModel):
+    """One stock's share of the exit figure (revamp I1)."""
+    symbol: str
+    # Signed: positive = holding would have been worth more.
+    dollars: float
+    sells_measured: int
+
+
 class ExitGapView(BaseModel):
     """M1. Positive = holding would have been worth more. Negative = the
     exits added value, which is reported just as plainly."""
@@ -465,6 +473,9 @@ class ExitGapView(BaseModel):
     # "worth $N today" over a stale bar is a different claim, so the date is
     # rendered (the date-stamp product invariant).
     as_of: Optional[str] = None
+    # Per stock, largest |dollars| first; sums to `dollars` (each rounded to
+    # the cent, so the sum may differ from `dollars` by under a cent a row).
+    by_symbol: List[ExitGapSymbolView] = []
     excluded: List[List[str]] = []
 
 
@@ -820,6 +831,10 @@ def snaptrade_behavior(
                 if gap.largest_dollars is not None else None
             ),
             as_of=gap.as_of.isoformat() if gap.as_of else None,
+            by_symbol=[
+                ExitGapSymbolView(symbol=sym, dollars=round(amount, 2), sells_measured=n)
+                for sym, amount, n in gap.by_symbol
+            ],
             excluded=[[sym, reason] for sym, reason in gap.excluded],
         ),
         execution=ExecutionQualityView(
