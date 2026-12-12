@@ -8,6 +8,26 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice H2b: "What to change" and the details collapsed (phone)
+
+- **What to change (R62).** Up to three items, one per price: Target,
+  Give-up price, Entry price. Each holds the material habits behind it as
+  separate facts, with count, dollars and a what-if label, never added
+  together. Their trades are shown as evidence, and one sentence names the
+  trade screen field where that price gets decided.
+- **No tappable action.** A kept trade always has all three prices, and the
+  trade screen reads only as a purchase, so the app has no control that
+  answers the gap. Settled with the planner; a control for "already held" is
+  proposed to Jimmy as H3.
+- **Timing arriving late.** When timing arrives after the record, items
+  already on screen keep their place and new ones are added below.
+- **Details collapsed.** The record in full, worth changing, timing, the
+  broker's figures and what was left out are each collapsed. The answer names
+  the largest left-out reason.
+- **Tests.** 488 iOS tests pass. Screens in `docs/ios-polish/h2b/`.
+
+---
+
 ## 2026-12-11 — Slice H2a: "Your trading" leads with the answer and counts every trade (phone)
 
 - **The answer block (R61).** The dates, realised profit and loss, closed

@@ -383,6 +383,28 @@ the top of Plans; the screen is pushed on Plans' stack.
   where the broker's history starts, and that the broker refreshes once a day
   (R64). "How long you held" follows in its own section. The words are in
   `TradeCoverageText`.
+- **What to change (H2b, R62),** under the answer: at most three items, one
+  per price a trade is decided by (Target, Give-up price, Entry price). An
+  item shows only when one of its habits is material: the exit gap
+  (`exit_gap.is_material`), buy fills (`remedies` has `entry_timing`), and
+  timing habits with dollars (`premature_exit`, `giveback` → Target;
+  `panic_exit` → Give-up; `early_entry`, `chased` → Entry). Each habit is its
+  own fact with its count, its dollars and its what-if label, never added
+  together, and its trades as evidence (the range's sales or buys, or the
+  timing habit's trades, each stock opening its company page). The step is
+  one sentence naming the trade screen's field ("When you next consider a
+  trade, the Target field is where the sale gets decided."), last in the
+  item. No tappable action and no stock chosen by Livermore: a kept trade
+  always has all three prices and the trade screen reads only as a
+  purchase, so there is no control that answers the gap. Items are ordered
+  by the largest habit in each; when timing arrives after the record, items
+  on screen keep their place and new ones go below (`changeOrder`), with
+  one line while timing loads. Nothing material: one line saying what was
+  measured. `WhatToChangeText`.
+- **Details, collapsed (H2b):** the record in full (how long you held, traded
+  most, made and lost the most), worth changing, timing, the broker's
+  figures, and what was left out, each opened by its header. The answer
+  keeps the left-out count and its largest reason in view.
 - **Every trade (H2a):** a row under the answer opens `TradeListView`, read
   only then: `GET /api/snaptrade/trades?start_date=` with the record's own
   dates, once per range per visit. All or Left out; each row is what was done
@@ -463,10 +485,11 @@ the top of Plans; the screen is pushed on Plans' stack.
   `-demoTradingOpen`, `-demoTradingSalesOnly`, `-demoTradingMixed`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
-  screenshots.
-- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12), `BrokerFiguresTests` (14) and `TradeCoverageTests` (12) with the generated client; the
+  screenshots; `-demoTradingOpenDetails` opens every collapsed detail;
+  `-demoTradingAt change|change-entry|change-giveUp|trades` scrolls to them; `-demoTimingWait <seconds>` holds the timing answer back.
+- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12), `BrokerFiguresTests` (14), `TradeCoverageTests` (12) and `WhatToChangeTests` (7) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
-  (`docs/ios-polish/g1/`, `g2/`, `g3/`, `h2a/`). Not checked against a real linked account.
+  (`docs/ios-polish/g1/`, `g2/`, `g3/`, `h2a/`, `h2b/`). Not checked against a real linked account.
 
 ## Plans: trades kept from the trade screen (revamp B4)
 

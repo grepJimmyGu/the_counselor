@@ -73,6 +73,8 @@ struct YourTradingRow: View {
 struct YourTradingView: View {
     @Environment(AppSession.self) private var session
     @State private var range: TradingRange = .year
+    /// The details opened this visit (H2b): all collapsed at first.
+    @State private var open: Set<String> = Self.openAtLaunch
 
     private var store: TradingRecordStore { session.tradingRecord }
     private var link: BrokerageLink { session.brokerageLink }
@@ -144,23 +146,34 @@ struct YourTradingView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                     }
+                    // H2b, top to bottom: the answer, what to change, every
+                    // trade, then the details, collapsed (R61, R62).
                     content(store.state(range) ?? .loading)
-                    // The broker's own figures: their own reads, apart from
+                    if case .loaded = store.state(range) {
+                        WhatToChangeSection(
+                            items: store.whatToChange(range), timing: store.timing ?? .loading,
+                            range: range, timingView: store.timingView
+                        )
+                    }
+                    if let record = store.state(range)?.record {
+                        EveryTradeSection(range: range)
+                        RecordDetailsSection(record: record, expanded: binding("record"))
+                        WorthChangingSection(record: record, asked: ask, expanded: binding("worth"))
+                    }
+                    // Its own read, period and failure (G2, R50, R54).
+                    TimingSection(state: store.timing ?? .loading, expanded: binding("timing")) {
+                        Task { await store.loadTiming(force: true) }
+                    }
+                    // The broker's own figures: their own read, apart from
                     // the range (G3b, R53, R54).
                     BrokerFiguresSection(
                         returns: store.returns ?? .loading, values: store.values ?? .loading,
                         refusals: store.refusals, names: store.accountNames,
+                        expanded: binding("broker"),
                         retry: { Task { await store.loadFigures(force: true) } }
                     )
                     if let record = store.state(range)?.record {
-                        WorthChangingSection(record: record, asked: ask)
-                    }
-                    // Its own read, period and failure (G2, R50, R54).
-                    TimingSection(state: store.timing ?? .loading) {
-                        Task { await store.loadTiming(force: true) }
-                    }
-                    if let record = store.state(range)?.record {
-                        LeftOutSection(record: record, range: range)
+                        LeftOutSection(record: record, range: range, expanded: binding("leftout"))
                     }
                 }
             }
@@ -194,6 +207,20 @@ struct YourTradingView: View {
 
     private var isOpen: Bool { if case .open = gate { true } else { false } }
 
+    private func binding(_ id: String) -> Binding<Bool> {
+        Binding(get: { open.contains(id) }, set: { if $0 { open.insert(id) } else { open.remove(id) } })
+    }
+
+    /// `-demoTradingOpenDetails` (DEBUG) opens every detail, for screenshots.
+    private static var openAtLaunch: Set<String> {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoTradingOpenDetails") {
+            return ["record", "worth", "timing", "broker", "leftout"]
+        }
+        #endif
+        return []
+    }
+
     private struct TaskKey: Equatable { let range: TradingRange; let open: Bool }
 
     private func line(_ text: String, id: String) -> some View {
@@ -216,7 +243,6 @@ struct YourTradingView: View {
                 CoverageLines(coverage: record.coverage, range: range, names: store.accountNames)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-nothing-closed")
-            EveryTradeSection(range: range)
         case .noTrades:
             Section {
                 Text(TradingRecordText.asked(ask)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -296,26 +322,62 @@ private struct RecordSections: View {
             .padding(.vertical, 6)
         } header: { Text("The record").sectionByline() }
         .accessibilityIdentifier("your-trading-answer")
+    }
+}
 
-        EveryTradeSection(range: range)
+/// A detail's header: its byline and a show/hide control (H2b). Details
+/// start collapsed; the answer and what to change stay open.
+private struct DetailHeader: View {
+    let title: String
+    @Binding var expanded: Bool
 
-        if let held = TradingRecordText.held(record) {
-            Section {
-                HeldView(held: held)
-            } header: { Text("How long you held").sectionByline() }
+    var body: some View {
+        Button {
+            withAnimation(.snappy) { expanded.toggle() }
+        } label: {
+            HStack {
+                Text(title).sectionByline()
+                Spacer(minLength: 8)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.inkSecondary)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(expanded ? "Shown" : "Hidden")
+        .accessibilityHint(expanded ? "Hides this detail" : "Shows this detail")
+    }
+}
 
-        if let most = record.topSymbolsByTrades, !most.isEmpty {
-            Section {
-                ForEach(most, id: \.symbol) { SymbolRow(symbol: $0) }
-            } header: { Text("Traded most").sectionByline() }
-        }
-        let byResult = TradingRecordText.byResult(record)
-        if !byResult.isEmpty {
-            Section {
-                ForEach(byResult, id: \.symbol) { SymbolRow(symbol: $0) }
-            } header: { Text("Made and lost the most").sectionByline() }
-        }
+/// The record in full, collapsed: how long you held, traded most, made and
+/// lost the most.
+private struct RecordDetailsSection: View {
+    let record: TradingBehavior
+    @Binding var expanded: Bool
+
+    var body: some View {
+        Section {
+            if expanded {
+                if let held = TradingRecordText.held(record) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("How long you held").font(.subheadline.weight(.semibold))
+                        HeldView(held: held)
+                    }
+                }
+                if let most = record.topSymbolsByTrades, !most.isEmpty {
+                    Text("Traded most").font(.subheadline.weight(.semibold))
+                    ForEach(most, id: \.symbol) { SymbolRow(symbol: $0) }
+                }
+                let byResult = TradingRecordText.byResult(record)
+                if !byResult.isEmpty {
+                    Text("Made and lost the most").font(.subheadline.weight(.semibold))
+                    ForEach(byResult, id: \.symbol) { SymbolRow(symbol: $0) }
+                }
+            }
+        } header: { DetailHeader(title: "The record in full", expanded: $expanded) }
+        .id("record")
+        .accessibilityIdentifier("your-trading-record-details")
     }
 }
 
@@ -428,6 +490,7 @@ private struct SymbolRow: View {
 private struct WorthChangingSection: View {
     let record: TradingBehavior
     let asked: TradingAsk
+    @Binding var expanded: Bool
 
     var body: some View {
         let ceiling = WorthChangingText.ceiling(record)
@@ -436,6 +499,7 @@ private struct WorthChangingSection: View {
         let fills = WorthChangingText.fills(record)
         if ceiling != nil || none != nil || exits != nil || fills != nil {
             Section {
+                if expanded {
                 VStack(alignment: .leading, spacing: 12) {
                     // The record's own dates: this block is the same answer (R50).
                     Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -466,7 +530,8 @@ private struct WorthChangingSection: View {
                     if let fills { part("The prices you filled at", fills, id: "worth-changing-fills") }
                 }
                 .padding(.vertical, 6)
-            } header: { Text("Worth changing").sectionByline() }
+                }
+            } header: { DetailHeader(title: "Worth changing", expanded: $expanded) }
             .id("worth")
         }
     }
@@ -499,10 +564,12 @@ private struct BrokerFiguresSection: View {
     let values: BrokerValuesState
     let refusals: [BrokerFigureRefusal]
     let names: [String: String]
+    @Binding var expanded: Bool
     let retry: () -> Void
 
     var body: some View {
         Section {
+            if expanded {
             Text(BrokerFiguresText.whose).font(.footnote).foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("broker-whose")
@@ -514,7 +581,8 @@ private struct BrokerFiguresSection: View {
                 Button("Try again", action: retry).buttonStyle(.borderless)
                     .accessibilityIdentifier("broker-refused-retry")
             }
-        } header: { Text("Your broker's figures").sectionByline() }
+            }
+        } header: { DetailHeader(title: "Your broker's figures", expanded: $expanded) }
         .id("broker")
     }
 
@@ -703,10 +771,12 @@ private struct ValueSeriesView: View {
 /// user, and the measured share, always.
 private struct TimingSection: View {
     let state: TradingTimingState
+    @Binding var expanded: Bool
     let retry: () -> Void
 
     var body: some View {
         Section {
+            if expanded {
             switch state {
             case .loading:
                 VStack(alignment: .leading, spacing: 10) {
@@ -734,7 +804,8 @@ private struct TimingSection: View {
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
                 Button("Try again", action: retry)
             }
-        } header: { Text("Timing, whole record").sectionByline() }
+            }
+        } header: { DetailHeader(title: "Timing, whole record", expanded: $expanded) }
         .id("timing")
         .accessibilityIdentifier("timing")
     }
@@ -832,9 +903,11 @@ private struct AgainstYouView: View {
 private struct LeftOutSection: View {
     let record: TradingBehavior
     let range: TradingRange
+    @Binding var expanded: Bool
 
     var body: some View {
         Section {
+            if expanded {
             // Every trade left out, by reason, with its count and the stocks
             // named in it (H2a, R58); then the lines that are not reasons.
             let byReason = TradeCoverageText.leftOut(record.coverage, record: record)
@@ -861,9 +934,161 @@ private struct LeftOutSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } header: { Text("What was left out").sectionByline() }
+            }
+        } header: { DetailHeader(title: "What was left out", expanded: $expanded) }
         .id("leftout")
         .accessibilityIdentifier("your-trading-left-out")
+    }
+}
+
+// MARK: - What to change (H2b, R62)
+
+/// Up to three items, one per price a trade is decided by, each with the
+/// measured habits behind it, their trades as evidence, and one sentence for
+/// the step. Never a stock to trade: the symbols are what was done.
+private struct WhatToChangeSection: View {
+    let items: [ChangeItem]
+    let timing: TradingTimingState
+    let range: TradingRange
+    let timingView: TradingTimingView?
+
+    private var timingPending: Bool { if case .loading = timing { true } else { false } }
+    private var timingFailed: Bool {
+        switch timing {
+        case .brokerUnreadable, .tooManyReads, .failed: true
+        default: false
+        }
+    }
+
+    var body: some View {
+        if items.isEmpty {
+            Section {
+                Text(timingPending ? WhatToChangeText.timingLoading
+                     : timingFailed ? WhatToChangeText.nothingMaterialNoTiming : WhatToChangeText.nothingMaterial)
+                    .font(.subheadline).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(timingPending ? "change-timing-loading" : "change-nothing")
+            } header: { Text("What to change").sectionByline() }
+            .id("change")
+        } else {
+            ForEach(Array(items.enumerated()), id: \.element.price) { index, item in
+                Section {
+                    ForEach(item.facts, id: \.key) { fact in
+                        ChangeFactView(fact: fact)
+                        evidence(fact)
+                    }
+                    // The step, last: where that price gets decided. No control.
+                    Label {
+                        Text(item.step).font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "arrow.turn.down.right").foregroundStyle(Color.brand)
+                    }
+                    .accessibilityIdentifier("change-step-\(item.price.rawValue)")
+                    if index == items.count - 1, timingPending {
+                        Text(WhatToChangeText.timingLoading).font(.footnote).foregroundStyle(.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("change-timing-loading")
+                    }
+                } header: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if index == 0 { Text("What to change").sectionByline() }
+                        Text(item.title).font(.headline).textCase(nil).foregroundStyle(.primary)
+                    }
+                }
+                .id(index == 0 ? "change" : "change-\(item.price.rawValue)")
+                .accessibilityIdentifier("change-\(item.price.rawValue)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func evidence(_ fact: ChangeFact) -> some View {
+        switch fact.evidence {
+        case .sales:
+            NavigationLink { TradeListView(range: range, filter: .sales) } label: {
+                Text("The sales behind it").font(.subheadline)
+            }
+        case .buys:
+            NavigationLink { TradeListView(range: range, filter: .buys) } label: {
+                Text("The buys behind it").font(.subheadline)
+            }
+        case .timing(let key, let symbols):
+            if let habit = timingView?.leaks?.first(where: { $0.key == key }) {
+                NavigationLink { HabitTradesView(habit: habit, title: fact.title) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("The trades behind it").font(.subheadline)
+                        if !symbols.isEmpty {
+                            Text("In \(WhatToChangeText.symbols(symbols))").font(.footnote).foregroundStyle(.inkSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One measured habit: its fact, count, dollars and what they are.
+private struct ChangeFactView: View {
+    let fact: ChangeFact
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(fact.title).font(.body.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
+                Text(fact.count).font(.subheadline).foregroundStyle(.inkSecondary)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                Text(fact.dollars).font(.body.weight(.semibold).monospacedDigit())
+            }
+            Text(fact.whatIf).font(.footnote).foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let dates = fact.dates {
+                Text(dates).font(.caption).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("change-fact-\(fact.key)")
+    }
+}
+
+/// A timing habit's trades, each stock opening its company page: what was
+/// done, not a trade proposed.
+private struct HabitTradesView: View {
+    let habit: TimingHabit
+    let title: String
+
+    var body: some View {
+        List {
+            Section {
+                Text(title).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(TimingText.meaningOf(habit.key)).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
+                ForEach(Array((habit.trades ?? []).enumerated()), id: \.offset) { _, trade in
+                    NavigationLink { CompanyView(symbol: trade.symbol) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(trade.symbol).font(.subheadline.weight(.semibold))
+                            Text(HabitTradeText.line(trade)).font(.footnote).foregroundStyle(.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            } footer: {
+                Text("\(habit.n) \(habit.n == 1 ? "trade" : "trades") in all.").font(.footnote)
+            }
+            .listRowBackground(Color.surface)
+        }
+        .screenBackground()
+        .navigationTitle("The trades behind it")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 }
 
@@ -936,11 +1161,13 @@ struct TradeListView: View {
             Group {
                 if session.isDemo { SampleDataNotice() }
                 Section {
-                    Picker("Show", selection: $filter) {
-                        ForEach(TradeFilter.allCases) { Text($0.rawValue).tag($0) }
+                    if TradeFilter.picker.contains(filter) {
+                        Picker("Show", selection: $filter) {
+                            ForEach(TradeFilter.picker) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("trade-list-filter")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("trade-list-filter")
                     if let asked = store.asked[range] {
                         Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
                     }
@@ -965,7 +1192,7 @@ struct TradeListView: View {
                     }
                     Section {
                         if rows.isEmpty {
-                            Text(filter == .leftOut ? "No trade was left out in this range." : "No buys or sales in this range.")
+                            Text(filter == .leftOut ? "No trade was left out in this range." : "No trades of this kind in this range.")
                                 .foregroundStyle(.inkSecondary)
                         }
                         ForEach(rows, id: \.row) { row in
@@ -990,7 +1217,7 @@ struct TradeListView: View {
             .listRowBackground(Color.surface)
         }
         .screenBackground()
-        .navigationTitle(filter == .leftOut ? "Trades left out" : "Every trade")
+        .navigationTitle(filter.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
