@@ -1133,3 +1133,55 @@ The planning session's merge authority for Slice G ended with #439.
 ## Stops
 
 None.
+
+## Your trading, first real use and the missing trades (2026-12-11, 5:06pm PST)
+
+Jimmy opened "Your trading" signed in and reported two things: the analysis
+should be clearer, better organised and lead to an action; and some buys and
+sales are not in it. Nothing is changed yet. Proposed to him as Slice H, not
+answered.
+
+**Production log for that visit (paths, status and duration only):**
+
+| Route | Status | Time |
+|---|---|---|
+| `/api/snaptrade/behavior?start_date=2026-11-11` (1M, asked first) | 200 | 1.4 to 1.8 s |
+| `/api/snaptrade/behavior?start_date=2026-06-11` and `2025-12-11` | 200 | 1.4 to 1.8 s |
+| `/api/mirror/timing` | 200 | 9.3 s |
+| `/api/snaptrade/performance` | 200, but the broker call inside it failed with 403 | 0.5 s |
+| `/api/snaptrade/balance-history` | 200, same 403 inside | 0.4 s |
+
+The 403 is swallowed in `get_return_rates` / `get_balance_history`: the route
+answers 200 with an empty list, so the phone cannot tell "refused" from "none".
+Why the broker refused is not known.
+
+**Where a buy or a sale falls out of the analysis (read in the code on main `dc43486`; sizes on his account not known, I cannot read it):**
+
+1. **The range cuts the purchases off.** `snaptrade_behavior` passes
+   `start_date` to the broker, so purchases before the range are never fetched.
+   A sale inside the range of shares bought before it has nothing to match and
+   is left out of profit, win rate and holding time (`trading_behavior.py:330`).
+   On 1M that is every sale of anything held longer than a month.
+2. **Option trades are not modelled.** `BrokerActivity` keeps `symbol` only and
+   drops the SDK's `option_symbol` and `option_type`. An option row with no
+   stock symbol is skipped with no count (`trading_behavior.py:273`); one that
+   carries the underlying's symbol is matched against the shares as if it were
+   shares, with no contract multiplier. `OPTIONEXPIRATION`, `OPTIONASSIGNMENT`
+   and `OPTIONEXERCISE` are ignored, so an option that expired worthless never
+   counts as a loss. Which of the two shapes his broker sends is not known.
+3. **Shares that arrived without a buy.** `_side()` knows BUY and SELL only.
+   `REI` (dividend reinvestment), transfers in and assigned stock are not
+   purchases to it, so the later sale has no purchase.
+4. **Short sales.** `SELL_SHORT` is read as a sale with no purchase (left out)
+   and `BUY_TO_COVER` as a new purchase that stays open for ever.
+5. **The broker's feed is a day behind and Livermore stores nothing.** The SDK
+   documents activities as "cached and refreshed once a day". No table holds
+   trades (`snaptrade_users` and `trade_plans` are the only related tables).
+6. **One account failing is silent.** `list_activities` raises only when every
+   account fails; one failed account is logged and its trades are absent.
+7. Rows with no price or no units are counted as a buy or a sale and never
+   matched. A stock with a split that does not reconcile is left out whole
+   (this one is already on screen).
+
+The screen's "What was left out" names only items 1 (as "opened before this
+range") and 7's split case. Items 2 to 6 are invisible to the user.
