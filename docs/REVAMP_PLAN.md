@@ -1066,6 +1066,41 @@ most, one per price:
 - The collapsed detail that holds the ceiling is headed "The most it could
   come to", so it does not read as a second "What to change".
 
+#### H4 — polish pass on "Your trading" (asked 2026-12-11)
+
+Jimmy, 2026-12-11, while H2b was in review: "you should also apply
+ui-ux-promax skill on this page once finished to polish it".
+
+One pass over "Your trading" after H2b merges, with the repo's
+`ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max`, SwiftUI set) as the
+checklist, **under Slice F's rules R39 to R44** (polish, not redesign; no
+number, date or label changes meaning; no backend change and no new request;
+the skill is input, not authority; before and after screenshots in light,
+dark and the largest text size; up and down keep one colour pair).
+
+- **Screens:** the "Your trading" row on Plans; the screen itself (answer,
+  "What to change", "Every trade in this range", the five collapsed details
+  and each one opened); the trade list (All, Left out, the views behind a
+  habit); the states (loading, no broker linked, nothing closed, sales only,
+  broker unreadable, refused figures, an unread account, nothing material,
+  timing still loading).
+- **Kind 1, fixed without asking:** contrast under 4.5:1; touch targets under
+  44 points; truncation or overlap at the largest text size; controls and
+  charts with no VoiceOver label; content that jumps when timing or the
+  figures arrive; motion that ignores Reduce Motion; anything unreadable in
+  dark mode; spacing, radius or type size that differs from the same kind of
+  element elsewhere; colours or sizes written inline instead of taken from
+  `LivermoreUI/Design`.
+- **Kind 2, taste:** none to choose. The "Ledger" look was picked in Slice F;
+  this page is brought in line with it and no new direction is proposed.
+- **Also in scope, because it is how the page reads:** the hierarchy inside
+  an item of "What to change" (fact, count and dollars, what-if, dates,
+  evidence row, step) so the fact and its dollars are what the eye lands on.
+  Order and words stay as merged; wording changes only for truncation or an
+  unclear control label, each listed in the PR.
+- **One PR**, base main, with the audit as a table in the PR body: finding,
+  the skill rule it comes from, fixed or left with the reason.
+
 #### Left out on purpose
 
 - **Storing trades in Livermore's database.** It would keep history older
@@ -1092,7 +1127,7 @@ most, one per price:
 Jimmy, 2026-12-11: "Yes, build Slice H", answering "same arrangement as G
 (IOS: Livermore builds, I approve and merge)". The planning session reviews
 and merges the PRs of Slice H only, and that authority ends with the last of
-them.
+them. H4 was added by Jimmy to this slice on the same day and is its last PR.
 
 ---
 
