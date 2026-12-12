@@ -1185,3 +1185,25 @@ Why the broker refused is not known.
 
 The screen's "What was left out" names only items 1 (as "opened before this
 range") and 7's split case. Items 2 to 6 are invisible to the user.
+
+## Slice H (agreed 2026-12-11, "Yes, build Slice H")
+
+Plan: `docs/REVAMP_PLAN.md` §6, Slice H. Builder "IOS: Livermore"; the planning
+session reviews and merges Slice H's PRs only.
+
+### H1a, PR #440: review at a90e2d6 (sent back)
+
+Suite on the review checkout: 3,575 passed, 21 skipped (Python 3.9). The
+structure is accepted. Three defects reproduced on the branch:
+
+| # | Input | Result on the branch | Should be |
+|---|---|---|---|
+| 1 | Shares of AAPL, plus an option buy and sale carrying the open/close marker and no contract ticker | The option sale is matched against the shares: one round trip, 150 → 4, −$146.00 | `unknown_instrument` |
+| 2 | Two MSFT buys, then `TRANSFER_OUT` with no units | Both buys used up, 100 units `transferred_out` | `no_units`, nothing touched |
+| 3 | NVDA 100 @ 50, a reinvested 0.5 @ 55, sale of 100.5 @ 60, a 10:1 split between; history already restated by the broker | Reconciler applies the split; realised $5,527.50 | $1,002.50; history left alone |
+
+Also asked for: the three calls that were queued behind the builder's turn
+(`no_date`, `expired_no_record`, `side_inferred`), and three more counts on the
+shape log line. Noted, not blocking: raw contract tickers in the top-symbol
+lists until H2a; each reinvested lot is its own round trip (decide after his
+REI count is known).
