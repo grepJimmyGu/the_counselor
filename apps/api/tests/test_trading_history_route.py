@@ -372,3 +372,33 @@ def test_a_transfer_with_no_share_count_lists_with_no_direction(make_user, db: S
         out = snaptrade_trades(current_user=user, db=db)
     row = [r for r in out.rows if r.activity_id == "2"][0]
     assert (row.side, row.status, row.reason) == ("transfer", "left_out", "no_units")
+
+
+def test_a_trade_restated_for_a_split_says_so_on_the_list(make_user, db: Session, configured):
+    """Planner, review of #441: the list shows the matching basis (100 @ $50
+    before a 10-for-1 split lists as 1,000 @ $5), so the row carries the
+    factor and the phone can say it was restated."""
+    from datetime import date as _date, datetime as _dt
+
+    from app.api.routes.snaptrade import snaptrade_trades
+    from app.models.price_bar import PriceBar
+
+    user = make_user(email="h1b-split@test.com")
+    db.add(PriceBar(
+        symbol="NVDA", trading_date=_date(2026, 3, 2),
+        open=100.0, high=101.0, low=99.0, close=100.0, adjusted_close=100.0,
+        volume=1_000_000, dividend_amount=0.0, split_coefficient=10.0,
+        source="alpha_vantage", fetched_at=_dt.utcnow(),
+    ))
+    db.commit()
+    api = _api([
+        _stock("1", "BUY", "NVDA", 100, 50.0, "2026-01-05"),
+        _stock("2", "SELL", "NVDA", 1000, 6.0, "2026-06-05"),
+    ])
+    st.register_user(db, user.id, client=api)
+    with patch.object(st, "_client", return_value=api):
+        out = snaptrade_trades(current_user=user, db=db)
+    by_id = {r.activity_id: r for r in out.rows}
+    assert (by_id["1"].units, by_id["1"].price, by_id["1"].split_factor) == (1000.0, 5.0, 10.0)
+    assert by_id["2"].split_factor is None
+    assert by_id["2"].status == "counted"

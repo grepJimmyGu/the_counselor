@@ -12562,6 +12562,10 @@
       "title": "Side",
       "type": "string"
      },
+     "split_factor": {
+      "title": "Split Factor",
+      "type": "number"
+     },
      "status": {
       "title": "Status",
       "type": "string"

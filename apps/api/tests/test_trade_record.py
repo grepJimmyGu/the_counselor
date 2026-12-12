@@ -405,6 +405,27 @@ def test_an_inferred_option_side_is_counted():
     assert out.coverage.side_inferred == 2
 
 
+def test_REVIEW_a_contract_whose_only_row_in_range_is_its_expiry_keeps_its_parts():
+    """Planner, review of #441: bought in September, expired in November; on
+    1M the summary was built from the round trip alone and carried no parts,
+    so the phone would print the raw ticker."""
+    ticker = "AAPL  261120C00150000"
+    rows = [
+        {**_opt("BUY", 2, 3.00, "2026-09-01", ticker=ticker, action="BUY_TO_OPEN"),
+         "expiry": "2026-11-20", "strike": 150.0},
+        {**_opt("OPTIONEXPIRATION", 2, None, "2026-11-20", ticker=ticker),
+         "expiry": "2026-11-20", "strike": 150.0},
+    ]
+    out = summarize(rows, start=date(2026, 11, 11), end=date(2026, 12, 11))
+    assert out.round_trips == 1 and out.realised_pnl == pytest.approx(-600.0)
+    worst = out.worst_symbols_by_pnl[0]
+    assert worst.symbol == "AAPL261120C00150000"
+    assert worst.option == {
+        "ticker": "AAPL261120C00150000", "kind": "CALL", "strike": 150.0,
+        "expiry": "2026-11-20", "underlying": "AAPL", "is_mini": False,
+    }
+
+
 # ── R58: the statuses add up to the rows read, on every fixture ────────────
 
 

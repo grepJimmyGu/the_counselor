@@ -860,6 +860,10 @@ class TradeRowView(BaseModel):
     units_matched: float = 0.0
     # The realised result in dollars, on a counted closing row.
     realised: Optional[float] = None
+    # Set when units and price are shown restated for a split after the
+    # trade (e.g. 10.0: 100 @ $50 lists as 1,000 @ $5). The basis for
+    # matching, not what was typed in; absent when no split applied.
+    split_factor: Optional[float] = None
 
 
 class TradesView(BaseModel):
@@ -889,7 +893,17 @@ def _trade_row_view(r) -> TradeRowView:
         status=r.status, reason=r.reason,
         units_matched=round(r.units_matched, 6),
         realised=round(r.realised, 2) if r.realised is not None else None,
+        split_factor=_split_factor(raw),
     )
+
+
+def _split_factor(raw) -> Optional[float]:
+    factor = raw.get("_split_factor")
+    try:
+        value = float(factor) if factor is not None else None
+    except (TypeError, ValueError):
+        return None
+    return value if value is not None and abs(value - 1.0) > 1e-9 else None
 
 
 @router.get("/trades", response_model=TradesView)
