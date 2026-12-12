@@ -52,9 +52,10 @@ backend PRs are merged and deployed, named by Jimmy ("Merge both"): #445
 (`trade_plans.origin`; a holding's prices judged against the price now) and
 #446 (positions carry `kind` and `as_of`); main `1334a98`. The phone PR
 (H3b) is with the builder and waits for Jimmy's word when reviewed.
-**To check:** the status of the first `GET /api/trades` after 2026-12-12
-06:44 UTC in Railway's HTTP log. A 200 confirms the new column is in the
-production database; the startup step that adds it fails silently.
+The new column is confirmed in production: `GET /api/trades` answered 200
+on the new deployment at 2026-12-12 06:48 UTC. Still to read after Jimmy
+opens "Your trading" signed in: `snaptrade: activity_shape` and
+`mirror: timing phases`.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
 

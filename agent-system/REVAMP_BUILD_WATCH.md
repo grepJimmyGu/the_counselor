@@ -1403,3 +1403,12 @@ smoke test ran the same statement on real Postgres for #445. A direct
 read-only look at the database from the planning session was refused by the
 permission guard and was not retried. **To settle it:** read the HTTP log
 for the status of the first `GET /api/trades` after 2026-12-12 06:44 UTC.
+
+**Column check settled (2026-12-11, 10:48pm PST).** Jimmy opened the app.
+Railway's HTTP log: `GET /api/trades` 200 in 168 ms at 2026-12-12 06:48:26
+UTC, served by the deployment of 1334a98 (created 06:44:10, container started
+06:44:26; the earlier ones are REMOVED). The model selects `origin`, so a 200
+means the column is in the production database. `GET /api/snaptrade/positions`
+200 in 2.8 s three seconds later. No error line since the deploy. He did not
+open "Your trading" on this visit (no `/behavior` call), so there is still no
+`activity_shape` line.
