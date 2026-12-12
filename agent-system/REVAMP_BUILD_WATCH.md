@@ -1461,3 +1461,24 @@ None of that was asked for. Narrowed to the loggers the three lines use
 (`livermore.snaptrade`, `livermore.trade_history`, `livermore.mirror`).
 Whether production should record chat text is Jimmy's decision and is left
 off.
+
+### Logging, PR #448: merged at 71ff116 (2026-12-11, 11:25pm PST), deployed
+
+Narrowed in e784b06 to three loggers: `livermore.snaptrade`,
+`livermore.trade_history`, `livermore.mirror`. Run directly on the review
+checkout: the three INFO lines and a WARNING each print once; INFO from
+`livermore.chat`, `livermore.email` and httpx prints nothing. Suite 3,619
+passed. Railway SUCCESS on 71ff116, `/health` 200. The deploy emptied the
+hour's history store, so Jimmy's next visit to "Your trading" is a fresh read
+and will write `snaptrade: activity_shape`.
+
+**Left off on purpose, Jimmy's to decide:** the rest of the `livermore`
+tree's INFO lines, which include `chat_refusal` (the first 120 characters of
+a user's chat message) and e-mail recipients.
+
+### H3b, PR #447: wording fixed at 5b6c1f4, waiting on one check
+
+506 package tests on the review checkout. Package tests and the Postgres
+check green; the simulator-build job queued for a macOS runner since 07:05
+UTC. To be merged when it is green (Jimmy: "keep working and finishing up
+H").
