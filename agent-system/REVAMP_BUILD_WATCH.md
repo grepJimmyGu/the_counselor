@@ -1659,3 +1659,20 @@ by mistake (04f0352); dc465c8 restores it. Net change is one button style.
   as positions that "ended". The first I3 review's points 5 to 7 are still
   in the builder's queue.
 - **#449:** every check green; waits for Jimmy to name it.
+
+### Slice I, all four PRs pass review (2026-12-12, 9:32am PST)
+
+- **#452 (I3) at 55977f7: passes.** Outcomes card counts every measured
+  position ("None of the tests" 11 = 33 − 22), says how many are still held,
+  titled "Which test each position met"; a regression test for a still-held
+  position under a buy test. Profile numbers are a headed table; scale labels
+  grow. 515 package tests on the review checkout.
+- **#453 (I4) at 6b3dcea: passes with one wording change.** Legend drawn
+  with the marks, the two Timing notes in one row, part badges scale, the
+  unused `.sales` / `.buys` trade filters removed. Driven on the planner's
+  simulator (`dd-i4`). Asked: the coverage line says "The other 7" instead
+  of "The rest".
+- **Merging.** The four are stacked; each head holds the earlier PRs' exact
+  commits. They merge in order (#450, #451, #452, #453) as each one's checks
+  go green, without merging main in between, after checking that main's tree
+  equals the previous head. All four wait on the macOS runners.
