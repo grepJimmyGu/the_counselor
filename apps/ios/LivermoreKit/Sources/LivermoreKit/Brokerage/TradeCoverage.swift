@@ -85,11 +85,32 @@ public enum TradeListState: Equatable, Sendable {
 /// Which rows the list shows.
 public enum TradeFilter: String, CaseIterable, Identifiable, Sendable {
     case all = "All", leftOut = "Left out"
+    /// The range's share sales and purchases: the trades behind the exit gap
+    /// and the fills on "What to change" (H2b). Not offered in the picker.
+    case sales = "Sales", buys = "Buys"
     public var id: String { rawValue }
+
+    /// The two the list's picker offers.
+    public static let picker: [TradeFilter] = [.all, .leftOut]
 
     public func rows(_ list: TradeList) -> [BrokerTradeRow] {
         let rows = list.rows ?? []
-        return self == .all ? rows : rows.filter { $0.status == "left_out" }
+        switch self {
+        case .all: return rows
+        case .leftOut: return rows.filter { $0.status == "left_out" }
+        case .sales: return rows.filter { $0.side == "sold" && $0.option == nil }
+        case .buys: return rows.filter { $0.side == "bought" && $0.option == nil }
+        }
+    }
+
+    /// The list's title for this filter.
+    public var title: String {
+        switch self {
+        case .all: "Every trade"
+        case .leftOut: "Trades left out"
+        case .sales: "Your sales of shares"
+        case .buys: "Your buys of shares"
+        }
     }
 }
 
