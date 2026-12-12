@@ -7,7 +7,12 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.app_logging import configure_app_logging
+
 logger = logging.getLogger(__name__)
+# Our own INFO lines ("livermore.*") reach the log; libraries stay at their
+# defaults. See app/core/app_logging.py for the incident.
+configure_app_logging()
 
 from app.api.routes.backtest import router as backtest_router
 from app.api.routes.cn_company import router as cn_company_router
