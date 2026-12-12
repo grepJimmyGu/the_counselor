@@ -1539,3 +1539,27 @@ Sent to the builder with Jimmy's go ("Yes, send both"):
    stored or fetched gives the payout; no new provider call, nothing guessed.
 
 No merge authority: the PR merges when Jimmy names it.
+
+### Today floor, PR #449: reviewed at 6d9b236, sent back (2026-12-12)
+
+One PR for both fixes. 8 backend tests and 511 package tests pass on the
+review checkout; hand-built rows behave (0.022% floored, exactly 0.25% rated,
+ex-dividend session corrected, floored after rated in `rank`). CI was still
+pending when reviewed.
+
+The builder's measurement (production, 30 symbols): SGOV 0.022%, **SHY
+0.207%**, then TLT 1.48% and up. A 0.25% floor would stop rating SHY, whose
+rating is not misleading. In-session nothing stored or fetched names a
+payout, so the ex-dividend correction applies only once the session's bar is
+stored.
+
+Sent back:
+1. Floor 0.10% (`MIN_RANGE_PCT = 0.001`), between the two measured figures.
+2. The planner's brief was wrong on the ex-dividend day: adding the payout to
+   `move_pct` makes Today show a different day's change from every other
+   screen. `move_pct` stays raw; only `ratio` uses the corrected move; the
+   row says "rated with it added back".
+3. A demo argument and a strip: nothing in the PR has been seen on a screen.
+
+Not verified by anyone: whether production's bars carry `dividend_amount` on
+the ex-dividend day.
