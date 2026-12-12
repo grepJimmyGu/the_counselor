@@ -34,14 +34,23 @@ struct PlansTab: View {
             .navigationTitle("Plans")
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
             .navigationDestination(for: YourTradingRoute.self) { _ in YourTradingView() }
+            .navigationDestination(for: UncoveredHoldingsRoute.self) { _ in UncoveredHoldingsView() }
+            .navigationDestination(for: HoldingRoute.self) { HoldingPricesView(symbol: $0.symbol) }
             .navigationDestination(for: String.self) { CompanyView(symbol: $0) }
             .toolbar { ToolbarItem(placement: .primaryAction) { AccountButton() } }
             .refreshable { await session.plans.refresh() }
             #if DEBUG
             // `-demoYourTrading`: open "Your trading" at launch, for screenshots.
             .onAppear {
-                if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-demoYourTrading") {
+                let args = ProcessInfo.processInfo.arguments
+                if path.isEmpty, args.contains("-demoYourTrading") {
                     path.append(YourTradingRoute())
+                    // `-demoHoldings` (H3b): on to the holdings with no kept
+                    // trade; `-demoHolding <SYMBOL>`: on to that holding.
+                    if args.contains("-demoHoldings") { path.append(UncoveredHoldingsRoute()) }
+                    if let index = args.firstIndex(of: "-demoHolding"), index + 1 < args.count {
+                        path.append(HoldingRoute(symbol: args[index + 1].uppercased()))
+                    }
                 }
             }
             #endif

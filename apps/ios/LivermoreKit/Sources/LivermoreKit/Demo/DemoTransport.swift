@@ -137,11 +137,24 @@ public enum DemoData {
     """
 
     public static let brokerageHoldings = """
-    [{"account_id":"acct-1","symbol":"NVDA","units":40,"average_purchase_price":142.50,"last_price":156.14,"open_pnl":545.60,"cash_equivalent":false},
-     {"account_id":"acct-1","symbol":"AAPL","units":25,"average_purchase_price":358.20,"last_price":352.78,"open_pnl":-135.50,"cash_equivalent":false},
-     {"account_id":"acct-1","symbol":"MSFT","units":6,"average_purchase_price":498.00,"last_price":517.99,"open_pnl":119.94,"cash_equivalent":false},
-     {"account_id":"acct-1","symbol":"SPAXX","units":1520.33,"average_purchase_price":1.0,"last_price":1.0,"open_pnl":0,"cash_equivalent":true}]
+    [{"account_id":"acct-1","symbol":"NVDA","units":40,"average_purchase_price":142.50,"last_price":156.14,"open_pnl":545.60,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"},
+     {"account_id":"acct-1","symbol":"AAPL","units":25,"average_purchase_price":358.20,"last_price":352.78,"open_pnl":-135.50,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"},
+     {"account_id":"acct-1","symbol":"MSFT","units":6,"average_purchase_price":498.00,"last_price":517.99,"open_pnl":119.94,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"},
+     {"account_id":"acct-1","symbol":"SPAXX","units":1520.33,"average_purchase_price":1.0,"last_price":1.0,"open_pnl":0,"cash_equivalent":true,"kind":"mutualfund","as_of":"2026-12-11T20:55:00Z"}]
     """
+
+    // H3b states. `-demoHoldingTwoAccounts`: MSFT also in a second account,
+    // at its own cost, so none is blended. `-demoHoldingUnknownKind`: a
+    // holding of a kind on neither list, so no count is shown.
+    static let secondAccount = #"{"id":"acct-2","name":"Roth IRA","number":"30019944","institution_name":"Sample Brokerage"}"#
+    static let msftSecondAccount = #"{"account_id":"acct-2","symbol":"MSFT","units":4,"average_purchase_price":505.10,"last_price":517.99,"open_pnl":51.56,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"}"#
+    static let unknownKindHolding = #"{"account_id":"acct-1","symbol":"XYZW","units":100,"average_purchase_price":2.0,"last_price":2.5,"open_pnl":50,"cash_equivalent":false,"kind":"warrant","as_of":"2026-12-11T20:55:00Z"}"#
+
+    /// A JSON list with one more element appended.
+    static func appending(_ element: String, to list: String) -> String {
+        let trimmed = list.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.dropLast()) + ",\n " + element + "]"
+    }
 
     // The agent's findings for the sample account, worked from its holdings
     // above with the backend's own arithmetic: AAPL is 25 x $352.78 = $8,819.50
@@ -454,6 +467,20 @@ struct DemoTransport: ClientTransport {
            DemoTrades.arguments.contains("-demoNoBroker") {
             return Self.json(["configured": true, "registered": false, "connected_accounts": 0, "trading_enabled": false])
         }
+        // H3b: the holdings' edge states.
+        if operationID == "snaptrade_positions_api_snaptrade_positions_get" {
+            var list = DemoData.brokerageHoldings
+            if DemoTrades.arguments.contains("-demoHoldingTwoAccounts") { list = DemoData.appending(DemoData.msftSecondAccount, to: list) }
+            if DemoTrades.arguments.contains("-demoHoldingUnknownKind") { list = DemoData.appending(DemoData.unknownKindHolding, to: list) }
+            if list != DemoData.brokerageHoldings {
+                return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(Data(list.utf8)))
+            }
+        }
+        if operationID == "snaptrade_accounts_api_snaptrade_accounts_get",
+           DemoTrades.arguments.contains("-demoHoldingTwoAccounts") {
+            let list = DemoData.appending(DemoData.secondAccount, to: DemoData.brokerageAccounts)
+            return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(Data(list.utf8)))
+        }
         // The trading record (revamp G1): per range, with the R55 states.
         if operationID == "snaptrade_behavior_api_snaptrade_behavior_get" {
             if DemoTrading.arguments.contains("-demoTradingSlow") { try await Task.sleep(for: .seconds(3)) }
@@ -602,6 +629,11 @@ struct DemoTransport: ClientTransport {
         case "update_trade_api_trades__trade_id__patch":
             let id = Self.segment(after: "trades", in: request) ?? ""
             guard let row = trades.change(id, { row in
+                // A holding's move carries the price now, which becomes its
+                // entry (H3a's contract).
+                if let now = sent["price_now"] as? Double, row["origin"] as? String == "holding" {
+                    row["entry"] = now
+                }
                 for key in ["entry", "give_up", "target"] {
                     if let value = sent[key] as? Double {
                         row[key] = value
