@@ -1059,6 +1059,12 @@ most, one per price:
 - Holding losers longer, win rate and fees get no action.
 - An item on screen keeps its place when timing arrives and gains its lines
   in place; a new item is added below.
+- **A timing habit is offered only with three or more trades** (default set
+  in review of #443, 2026-12-11). The backend drops a timing habit only under
+  $1 and has no materiality mark for it; one or two trades are not a habit.
+  Below three it stays in the Timing detail.
+- The collapsed detail that holds the ceiling is headed "The most it could
+  come to", so it does not read as a second "What to change".
 
 #### Left out on purpose
 
