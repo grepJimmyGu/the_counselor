@@ -68,10 +68,11 @@ closed trade.
 with Jimmy's go: a floor on the normal day (0.25% of price, to be checked),
 and the ex-dividend day measured with the payout added back. No PR yet; it
 merges only when Jimmy names it. Detail in REVAMP_BUILD_WATCH.md.
-**Proposed (2026-12-12), waiting for Jimmy's go:** Slice I, "Your trading,
-third pass": "What to change" removed; "The most it could come to" and
-Timing featured and drawn (R74–R87 in REVAMP_PLAN.md §6). Needs two additive
-backend fields. Not handed to the builder.
+**Being built (agreed 2026-12-12, "Yes, build Slice I, and finish"):** Slice
+I, "Your trading, third pass": "What to change" removed; "The most it could
+come to" and Timing featured and drawn (R74–R87 in REVAMP_PLAN.md §6). Four
+PRs, I1 backend to I4 polish. The planning session reviews and merges Slice
+I's PRs only; #449 and #399 still wait for Jimmy to name them.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the

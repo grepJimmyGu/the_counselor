@@ -1272,7 +1272,7 @@ is `agent-system/REVAMP_BUILD_WATCH.md`, "Slice H".
 
 ### Slice I — Your trading, third pass: the ceiling and timing, drawn (asked 2026-12-12)
 
-**Status: proposed. Not handed to the builder; waits for Jimmy's go.**
+**Status: agreed 2026-12-12 ("Yes, build Slice I, and finish"). With the builder.**
 
 Jimmy: "on you trading page, I think what to change can be removed, instead,
 we should feature: the most it could come to, timing with a more innovative
@@ -1328,8 +1328,22 @@ consistent pattern at all.
 positions before "Show all". The sale chart shows the stock's own move, so
 "rose after you sold" reads upward. The page still opens on 1Y.
 
-**Who merges.** Not settled. Each PR merges only when Jimmy names it unless
-he appoints the planner as he did for G and H.
+**Who merges.** Jimmy, 2026-12-12, to "Build Slice I as drawn?": "Yes, build
+Slice I, and finish". The planning session reads "and finish" as the
+arrangement of G and H: IOS: Livermore builds, the planning session reviews
+and merges the PRs of Slice I (I1 to I4) and nothing else, and that authority
+ends with the last of them. It does not cover PR #449 (the Today floor) or PR
+#399. Jimmy was told this reading the same day and can overrule it.
+
+**Settled with the builder before I1.**
+- Every figure drawn is the backend's. The ring on a position's line is the
+  stock 20 trading days after the sale *measured from entry*; the backend
+  sends that figure, the phone does not multiply returns.
+- `episodes` is capped at the 200 newest, with the total beside it.
+  `exit_gap.by_symbol` sums to `exit_gap.dollars` and a test says so.
+- The sale chart's sign is turned back on one side only (backend or phone,
+  the builder says which), with a test.
+- Whichever of #449 and I1 lands second regenerates `openapi.json`.
 
 ## 7. What the backend has today
 
