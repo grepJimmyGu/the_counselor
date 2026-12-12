@@ -531,7 +531,7 @@ private struct WorthChangingSection: View {
                 }
                 .padding(.vertical, 6)
                 }
-            } header: { DetailHeader(title: "Worth changing", expanded: $expanded) }
+            } header: { DetailHeader(title: "The most it could come to", expanded: $expanded) }
             .id("worth")
         }
     }
@@ -982,7 +982,8 @@ private struct WhatToChangeSection: View {
                         Text(item.step).font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        Image(systemName: "arrow.turn.down.right").foregroundStyle(Color.brand)
+                        // Secondary ink, not the accent: it is a sentence, not a control.
+                        Image(systemName: "arrow.turn.down.right").foregroundStyle(Color.inkSecondary)
                     }
                     .accessibilityIdentifier("change-step-\(item.price.rawValue)")
                     if index == items.count - 1, timingPending {

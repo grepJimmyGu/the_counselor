@@ -44,7 +44,8 @@ struct WhatToChangeTests {
         #expect(items.map(\.title) == ["Target", "Give-up price", "Entry price"])
         #expect(items[0].facts.map(\.key) == ["exit_gap", "giveback"])
         #expect(items[1].facts.map(\.key) == ["panic_exit"])
-        #expect(items[2].facts.map(\.key) == ["early_entry", "buy_fills"])
+        // early_entry has 2 trades: not a habit, so not here (n >= 3).
+        #expect(items[2].facts.map(\.key) == ["buy_fills"])
 
         let gap = items[0].facts[0]
         #expect(gap.title == "What you sold is worth more at the close of Dec 10, 2026 than you sold it for")
@@ -52,7 +53,7 @@ struct WhatToChangeTests {
         #expect(gap.dollars == "$2,140.55")
         #expect(gap.whatIf.hasPrefix("A what-if:"))
         #expect(gap.evidence == .sales)
-        #expect(items[2].facts[1].count == "80 of 87 fills" && items[2].facts[1].evidence == .buys)
+        #expect(items[2].facts[0].count == "80 of 87 fills" && items[2].facts[0].evidence == .buys)
         // A timing habit's evidence is its own trades, never a stock picked to act on.
         #expect(items[0].facts[1].evidence == .timing(key: "giveback", symbols: ["NVDA", "AMD", "TSLA", "AAPL"]))
     }
@@ -91,16 +92,28 @@ struct WhatToChangeTests {
         await late.load(.year)
         #expect(late.whatToChange(.year).map(\.price) == [.target, .entry])
         await late.loadTiming()
-        // Give-up ($960.20) is larger than entry's largest ($420.00), but entry
+        // Give-up ($960.20) is larger than entry's largest ($201.10), but entry
         // was already on screen: it keeps its place, give-up goes below.
         #expect(late.whatToChange(.year).map(\.price) == [.target, .entry, .giveUp])
-        #expect(late.whatToChange(.year)[1].facts.map(\.key) == ["early_entry", "buy_fills"])
+        #expect(late.whatToChange(.year)[1].facts.map(\.key) == ["buy_fills"])
 
         // Within the hour, with timing already read: by dollars from the first paint.
         let (early, _) = store(behavior: yearBody, timing: .json(status: 200, DemoTrading.timing))
         await early.loadTiming()
         await early.load(.year)
         #expect(early.whatToChange(.year).map(\.price) == [.target, .giveUp, .entry])
+    }
+
+    @Test("a timing habit needs three trades to be offered: two is not a habit")
+    func timingFloor() throws {
+        let record = try JSONDecoder().decode(TradingBehavior.self, from: Data(DemoTrading.none.utf8))
+        let ask = TradingRange.year.asked(on: today)
+        func timing(_ n: Int) throws -> TradingTimingView {
+            try JSONDecoder().decode(TradingTimingView.self, from: Data(#"{"leaks":[{"key":"panic_exit","n":\#(n),"dollars":12.0,"trades":[]}],"setups":[],"outcomes":{}}"#.utf8))
+        }
+        #expect(WhatToChangeText.items(record: record, timing: try timing(2), asked: ask).isEmpty)
+        let three = WhatToChangeText.items(record: record, timing: try timing(3), asked: ask)
+        #expect(three.map(\.price) == [.giveUp] && three[0].facts.map(\.count) == ["3 trades"])
     }
 
     @Test("with nothing material, no item: the screen says so and what was measured")

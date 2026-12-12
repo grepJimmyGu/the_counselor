@@ -89,11 +89,14 @@ public enum WhatToChangeText {
         case "giveback":
             "A what-if: the gain from each trade's best point while you held down to where you sold. No one sells at the top."
         case "early_entry", "chased":
-            "A what-if: how far each stock fell over the 1, 3 and 5 trading days after your first buy, as if you had bought later at that lower price."
+            "A what-if: how far each stock fell on average over the 1, 3 and 5 trading days after your first buy, as if you had bought later at that lower price."
         default:
             "A what-if: what a different decision on these trades comes to."
         }
     }
+
+    /// The fewest trades a timing habit needs to be offered here.
+    public static let minTimingTrades = 3
 
     /// When nothing is material: one line saying so and what was measured.
     public static let nothingMaterial = "Nothing measured here is large enough to act on. Measured: what your sales in this range are worth now against what you sold them for, where your buys filled in each day's range, and, over your whole record, the timing of your trades."
@@ -151,7 +154,12 @@ public enum WhatToChangeText {
 
         if let timing {
             let dates = TimingText.dates(timing, locale: locale)
-            for leak in timing.leaks ?? [] where leak.dollars > 0 {
+            // A timing habit is offered as something to change only with at
+            // least three trades behind it: one or two trades are not a habit
+            // (planner, review of #443). Below that it stays in the Timing
+            // detail. The exit gap and fills carry the backend's own
+            // materiality mark; timing has none past $1.
+            for leak in timing.leaks ?? [] where leak.dollars > 0 && leak.n >= minTimingTrades {
                 guard let price = timingPrice[leak.key] else { continue }
                 var symbols: [String] = []
                 for trade in leak.trades ?? [] where !symbols.contains(trade.symbol) { symbols.append(trade.symbol) }

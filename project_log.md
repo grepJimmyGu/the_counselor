@@ -21,7 +21,11 @@ Natural-language investment strategy research tool. Users describe trading strat
   proposed to Jimmy as H3.
 - **Timing arriving late.** When timing arrives after the record, items
   already on screen keep their place and new ones are added below.
-- **Details collapsed.** The record in full, worth changing, timing, the
+- **Timing habits need three trades.** A timing habit is offered only with
+  at least three trades behind it (planner's rule); one or two stay in the
+  Timing detail.
+- **Details collapsed.** The record in full, the most it could come to
+  (formerly "worth changing"), timing, the
   broker's figures and what was left out are each collapsed. The answer names
   the largest left-out reason.
 - **Tests.** 488 iOS tests pass. Screens in `docs/ios-polish/h2b/`.

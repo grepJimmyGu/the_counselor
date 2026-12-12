@@ -273,7 +273,7 @@ public enum TimingText {
     ]
 
     /// Under the timing block's dates: the two blocks overlap.
-    public static let notAdditive = "The figures here and \"Worth changing\" above price some of the same sales in different ways and over different periods, so they are not to be added together."
+    public static let notAdditive = "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together."
 
     static func meaning(_ key: String) -> String {
         switch key {

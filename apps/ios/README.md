@@ -387,7 +387,7 @@ the top of Plans; the screen is pushed on Plans' stack.
   per price a trade is decided by (Target, Give-up price, Entry price). An
   item shows only when one of its habits is material: the exit gap
   (`exit_gap.is_material`), buy fills (`remedies` has `entry_timing`), and
-  timing habits with dollars (`premature_exit`, `giveback` → Target;
+  timing habits with dollars and at least three trades (`premature_exit`, `giveback` → Target;
   `panic_exit` → Give-up; `early_entry`, `chased` → Entry). Each habit is its
   own fact with its count, its dollars and its what-if label, never added
   together, and its trades as evidence (the range's sales or buys, or the
@@ -402,7 +402,7 @@ the top of Plans; the screen is pushed on Plans' stack.
   one line while timing loads. Nothing material: one line saying what was
   measured. `WhatToChangeText`.
 - **Details, collapsed (H2b):** the record in full (how long you held, traded
-  most, made and lost the most), worth changing, timing, the broker's
+  most, made and lost the most), the most it could come to (G2's "worth changing", renamed so it is not read as "What to change"), timing, the broker's
   figures, and what was left out, each opened by its header. The answer
   keeps the left-out count and its largest reason in view.
 - **Every trade (H2a):** a row under the answer opens `TradeListView`, read
