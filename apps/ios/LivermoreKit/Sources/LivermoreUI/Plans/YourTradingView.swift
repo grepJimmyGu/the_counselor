@@ -1033,6 +1033,11 @@ private struct WhatToChangeSection: View {
                         ChangeFactView(fact: fact)
                         evidence(fact)
                     }
+                    // H3b: on the two exit prices, how many share holdings
+                    // have no kept trade, before the step (R71).
+                    if item.price == .target || item.price == .giveUp {
+                        HoldingCoverageRow()
+                    }
                     // The step, last: where that price gets decided. No control.
                     Label {
                         Text(item.step).font(.subheadline)

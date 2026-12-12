@@ -135,7 +135,10 @@ struct TradeRow: View {
             let how = trade.endingTitle ?? "Closed"
             return trade.closedPrice.map { "\(how) · \(Fmt.price($0))" } ?? how
         }
-        return "Entry \(Fmt.price(trade.entry)) · give up \(Fmt.price(trade.giveUp)) · target \(Fmt.price(trade.target))"
+        // A holding was never entered here: its first price is the price
+        // when its two prices were set (H3b, R66).
+        let first = trade.isHolding ? HoldingText.priceWhenSet : "Entry"
+        return "\(first) \(Fmt.price(trade.entry)) · give up \(Fmt.price(trade.giveUp)) · target \(Fmt.price(trade.target))"
     }
 
     private var icon: String {
@@ -217,18 +220,29 @@ struct TradeDetailView: View {
                     .padding(.horizontal, 4)
 
                 Card("Your plan") {
-                    DetailRow("Buying", trade.whatIsBought)
-                    if let size = trade.sizeText { DetailRow("Size", size) }
-                    DetailRow("Entry", Fmt.price(trade.entry))
+                    if trade.isHolding {
+                        // Shares already held: kept as held, never entered here (H3b).
+                        DetailRow("Held", "Shares, already at your broker")
+                        if let size = trade.sizeText { DetailRow("Size", size) }
+                        DetailRow(HoldingText.priceWhenSet, Fmt.price(trade.entry))
+                    } else {
+                        DetailRow("Buying", trade.whatIsBought)
+                        if let size = trade.sizeText { DetailRow("Size", size) }
+                        DetailRow("Entry", Fmt.price(trade.entry))
+                    }
                     DetailRow("Give-up price", Fmt.price(trade.giveUp), tint: .loss)
                     DetailRow("Target", Fmt.price(trade.target), tint: .gain)
-                    DetailRow("Price when saved", Fmt.price(trade.priceAtSave))
+                    if !trade.isHolding || abs(trade.priceAtSave - trade.entry) >= 0.005 {
+                        DetailRow("Price when saved", Fmt.price(trade.priceAtSave))
+                    }
                     DetailRow("Horizon", trade.horizon == .long ? "Long-term" : "Short-term")
                 }
 
                 if trade.state != .watching {
                     Card(trade.state == .closed ? "How it went" : "In the trade") {
-                        if let price = trade.enteredPrice { DetailRow("Entered at", Fmt.price(price)) }
+                        if let price = trade.enteredPrice {
+                            DetailRow(trade.isHolding ? "Your broker's cost" : "Entered at", Fmt.price(price))
+                        }
                         if let at = trade.enteredAt { DetailRow("Recorded", at.formatted(date: .abbreviated, time: .shortened)) }
                         if let ending = trade.endingTitle { DetailRow("Ended", ending) }
                         if let price = trade.closedPrice { DetailRow("Closed at", Fmt.price(price)) }
@@ -442,11 +456,18 @@ struct PlacedItForm: View {
     }
 }
 
-/// Move the give-up price or the target, and the entry while watching.
+/// Move the give-up price or the target, and the entry while watching. On a
+/// holding there is no entry: the two prices are judged against the price
+/// now, which goes with them (H3b, R67).
 struct MovePricesForm: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     let trade: TradePlan
+
+    private var priceNow: HoldingPriceNow? {
+        HoldingPriceNow.of(symbol: trade.symbol, quote: session.quotes.quotes[trade.symbol.uppercased()],
+                           holdings: session.brokerageLink.holdings)
+    }
 
     @State private var entry = ""
     @State private var giveUp = ""
@@ -461,11 +482,17 @@ struct MovePricesForm: View {
                     if trade.state == .watching {
                         field("Entry", $entry)
                     }
+                    if trade.isHolding {
+                        LabeledContent("Price now", value: priceNow?.line() ?? "Not read yet")
+                            .accessibilityIdentifier("move-price-now")
+                    }
                     field("Give-up price", $giveUp)
                     field("Target", $target)
                 } footer: {
                     Group {
-                        Text(trade.state == .watching
+                        Text(trade.isHolding
+                             ? "Each price is judged against the price now, which is kept with them."
+                             : trade.state == .watching
                              ? "A moved price can remind you again, at its new level."
                              : "The entry is where you went in; it can't move now. A moved price can remind you again, at its new level.")
                     }
@@ -478,12 +505,13 @@ struct MovePricesForm: View {
                     Button { save() } label: {
                         HStack { Spacer(); if saving { ProgressView() } else { Text("Save").bold() }; Spacer() }
                     }
-                    .disabled(saving)
+                    .disabled(saving || (trade.isHolding && priceNow == nil))
                 }
             }
             // Every card on the app's own surface (F4; finishes K12).
             .listRowBackground(Color.surface)
         }
+        .liveQuotes(trade.isHolding ? [trade.symbol.uppercased()] : [])
         .screenBackground()
         .navigationTitle("Move a price")
         #if os(iOS)
@@ -518,7 +546,12 @@ struct MovePricesForm: View {
         Task {
             defer { saving = false }
             do throws(APIFailure) {
-                try await session.plans.move(trade, entry: newEntry, giveUp: newGiveUp, target: newTarget)
+                if trade.isHolding {
+                    guard let now = priceNow else { return }
+                    try await session.plans.moveHolding(trade, giveUp: newGiveUp, target: newTarget, priceNow: now.price)
+                } else {
+                    try await session.plans.move(trade, entry: newEntry, giveUp: newGiveUp, target: newTarget)
+                }
                 dismiss()
             } catch {
                 problem = error.message

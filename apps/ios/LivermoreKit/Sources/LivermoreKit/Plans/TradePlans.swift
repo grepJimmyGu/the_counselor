@@ -172,10 +172,13 @@ public struct TradeService: Sendable {
         }
     }
 
-    public func move(_ id: String, entry: Double?, giveUp: Double?, target: Double?) async throws(APIFailure) -> TradePlan {
+    public func move(
+        _ id: String, entry: Double?, giveUp: Double?, target: Double?, priceNow: Double? = nil
+    ) async throws(APIFailure) -> TradePlan {
         let output = try await APIFailure.perform {
             try await client.updateTradeApiTradesTradeIdPatch(
-                path: .init(tradeId: id), body: .json(.init(entry: entry, giveUp: giveUp, target: target))
+                path: .init(tradeId: id),
+                body: .json(.init(entry: entry, giveUp: giveUp, priceNow: priceNow, target: target))
             )
         }
         switch output {
@@ -380,6 +383,23 @@ public final class TradePlans {
 
     public func recordEntry(_ trade: TradePlan, price: Double, quantity: Int?) async throws(APIFailure) {
         put(try await service.recordEntry(trade.id, price: price, quantity: quantity))
+    }
+
+    /// Saves a body built elsewhere (a holding, H3b) and puts it in the list.
+    func keep(_ body: Components.Schemas.TradePlanCreate) async throws(APIFailure) -> TradePlan {
+        do {
+            let trade = try await service.create(body)
+            put(trade)
+            return trade
+        } catch {
+            if error == .notSignedIn { onSessionExpired?() }
+            throw error
+        }
+    }
+
+    /// A holding's move: the price now goes with it and becomes its entry.
+    func moveWithPriceNow(_ trade: TradePlan, giveUp: Double?, target: Double?, priceNow: Double) async throws(APIFailure) {
+        put(try await service.move(trade.id, entry: nil, giveUp: giveUp, target: target, priceNow: priceNow))
     }
 
     public func close(_ trade: TradePlan, ending: TradeEnding, price: Double?) async throws(APIFailure) {
