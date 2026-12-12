@@ -1365,3 +1365,17 @@ at" instead of the recorded price; the monitor is off in production.
 Limits the contract sets for H3b: `quantity` is a whole number, so a
 fractional holding is sent with no quantity and never rounded; `horizon` is
 required and must not be a silent default.
+
+### H3 prerequisite, PR #446: reviewed, ready at 12ca6e7, NOT merged
+
+The positions route dropped the broker's `instrument.kind` and the account's
+`data_freshness.as_of`, so the phone could not tell an option from shares or
+give the broker's time for shares and cost. Two additive optional fields on
+`BrokerPositionView`; the website reads the same route and ignores extra
+keys. Checked against the SDK on this machine. The SDK types a stock as
+`"stock"`; the repo's production capture of 2026-08-27 carries `"equity"`,
+so `kind` is passed through with no mapping. Suite 3,596 passed.
+
+Counted as a share holding in H3b: stock, equity, etf, adr, cef. Not counted:
+option, crypto, future, mutualfund, cfd, other. Any other or missing kind on
+a non-cash holding: no count shown.
