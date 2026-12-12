@@ -149,6 +149,25 @@ public enum TimingBlock {
         ProfilePoint(horizon: h.horizon, n: h.n, median: h.median.map { -$0 }, q1: h.q3.map { -$0 }, q3: h.q1.map { -$0 })
     }
 
+    /// The numbers under a profile chart, as a headed table. "Middle value"
+    /// only when the pattern is consistent, as the chart draws its line.
+    public static func profileColumns(consistent: Bool) -> [String] {
+        consistent ? ["Trading days after", "Middle value", "Middle half", "Positions"]
+                   : ["Trading days after", "Middle half", "Positions"]
+    }
+
+    /// One row of that table, in the columns' order.
+    public static func profileCells(_ p: ProfilePoint, consistent: Bool) -> [String] {
+        let half = "\(pct(p.q1)) to \(pct(p.q3))"
+        return consistent ? ["\(p.horizon)", pct(p.median), half, "\(p.n)"] : ["\(p.horizon)", half, "\(p.n)"]
+    }
+
+    /// The same row worded out, for when the table does not fit across.
+    public static func profileLine(_ p: ProfilePoint, consistent: Bool) -> String {
+        let med = consistent ? "middle value \(pct(p.median)), " : ""
+        return "\(p.horizon) \(p.horizon == 1 ? "trading day" : "trading days") after: \(med)middle half \(pct(p.q1)) to \(pct(p.q3)), \(p.n) \(p.n == 1 ? "position" : "positions")"
+    }
+
     static func profile(title: String, subtitle: String, points: [ProfilePoint], consistent: Bool) -> Profile? {
         let measured = points.filter { $0.n > 0 }
         guard !measured.isEmpty else { return nil }
@@ -161,7 +180,11 @@ public enum TimingBlock {
         return Profile(title: title, subtitle: subtitle, points: points, consistent: consistent, spoken: spoken)
     }
 
-    // MARK: How each position ended (R82)
+    // MARK: Which test each position met (R82)
+
+    /// Not "how each position ended": positions still held are counted too,
+    /// and the two buy-side tests can be met before a sale.
+    public static let outcomesTitle = "Which test each position met"
 
     public struct OutcomeRow: Equatable, Sendable, Identifiable {
         public let key: String          // the backend's label, or "none"
@@ -197,8 +220,9 @@ public enum TimingBlock {
 
     public static func outcomes(_ timing: TradingTimingView) -> [OutcomeRow]? {
         let counts = timing.outcomes?.additionalProperties ?? [:]
-        // Positions that ended: measured, less those still held.
-        let measured = (timing.coverage?.episodesAnalysed ?? 0) - (timing.episodesOpen ?? 0)
+        // Every measured position, still held or not: the buy-side tests
+        // can be met before a sale, so a held one may be counted above.
+        let measured = timing.coverage?.episodesAnalysed ?? 0
         guard measured > 0 else { return nil }
         let leaks = Dictionary((timing.leaks ?? []).map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         var rows = outcomeOrder.map { key -> OutcomeRow in
@@ -216,8 +240,15 @@ public enum TimingBlock {
         return rows
     }
 
-    /// What a costly test's dollars are (moved from "What to change", where
-    /// it said the same).
+    /// Under the rows: what they count, and how many are still held.
+    public static func outcomesCounted(_ timing: TradingTimingView) -> String? {
+        let measured = timing.coverage?.episodesAnalysed ?? 0
+        let open = timing.episodesOpen ?? 0
+        guard measured > 0, open > 0 else { return nil }
+        return "Every measured position is counted: \(measured), of which \(open) \(open == 1 ? "is" : "are") still held. A position still held can meet a buy-side test; until it is sold it meets none of the sale-side ones."
+    }
+
+    /// What a costly test's dollars are (the same words the habit pages use).
     public static func whatIf(_ key: String) -> String {
         switch key {
         case "premature_exit", "panic_exit":

@@ -86,7 +86,8 @@ public enum TradeListState: Equatable, Sendable {
 public enum TradeFilter: String, CaseIterable, Identifiable, Sendable {
     case all = "All", leftOut = "Left out"
     /// The range's share sales and purchases: the trades behind the exit gap
-    /// and the fills on "What to change" (H2b). Not offered in the picker.
+    /// and the fills (H2b). "What to change" opened these; since I3 removed
+    /// it, no screen does. Not offered in the picker.
     case sales = "Sales", buys = "Buys"
     public var id: String { rawValue }
 

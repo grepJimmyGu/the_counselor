@@ -58,6 +58,19 @@ struct TimingBlockTests {
         #expect(sell.spoken.hasPrefix("The stock after you sell. 1 day: middle value"))
     }
 
+    @Test("the numbers under a profile chart: headed columns, or worded out")
+    func profileTable() async throws {
+        let timing = try await decodeTiming(DemoTrading.timing)
+        let buy = try #require(TimingBlock.afterBuy(timing))
+        let first = try #require(buy.points.first)
+        #expect(TimingBlock.profileColumns(consistent: true) == ["Trading days after", "Middle value", "Middle half", "Positions"])
+        #expect(TimingBlock.profileCells(first, consistent: true) == ["1", "-0.6%", "-2.6% to +1.4%", "28"])
+        #expect(TimingBlock.profileLine(first, consistent: true) == "1 trading day after: middle value -0.6%, middle half -2.6% to +1.4%, 28 positions")
+        // No consistent pattern: no middle value column, as the chart draws no line.
+        #expect(TimingBlock.profileColumns(consistent: false) == ["Trading days after", "Middle half", "Positions"])
+        #expect(TimingBlock.profileCells(first, consistent: false) == ["1", "-2.6% to +1.4%", "28"])
+    }
+
     @Test("turned back: median to minus median, q1 to minus q3, q3 to minus q1")
     func turnedBack() {
         let h = Components.Schemas.HorizonView(horizon: 5, median: -0.02, n: 9, q1: -0.05, q3: 0.01)
@@ -74,12 +87,19 @@ struct TimingBlockTests {
         #expect(TimingBlock.noPattern == "No consistent pattern: at every horizon the middle half of these moves spans zero.")
     }
 
-    @Test("how each position ended: every test in order, none last, counts and what-ifs")
+    @Test("which test each position met: every test in order, none last, counts and what-ifs")
     func outcomes() async throws {
         let rows = try #require(TimingBlock.outcomes(try await decodeTiming(DemoTrading.timing)))
         #expect(rows.map(\.key) == ["chased", "early_entry", "panic_exit", "premature_exit", "giveback",
                                     "trend_exhaustion_exit", "efficient_stop", "none"])
-        #expect(rows.map(\.count) == [1, 2, 7, 3, 4, 2, 3, 9])
+        // Changed openly in the I3 review: every measured position is counted,
+        // still held included (a buy-side test can be met before a sale), so
+        // "none" is 33 measured − 22 counted = 11, of which 2 are still held.
+        #expect(rows.map(\.count) == [1, 2, 7, 3, 4, 2, 3, 11])
+        #expect(TimingBlock.outcomesTitle == "Which test each position met")
+        let timing = try await decodeTiming(DemoTrading.timing)
+        #expect(TimingBlock.outcomesCounted(timing) == "Every measured position is counted: 33, of which 2 are still held. A position still held can meet a buy-side test; until it is sold it meets none of the sale-side ones.")
+        #expect(TimingBlock.outcomesCounted(try await decodeTiming(DemoTrading.timingNoPattern)) == nil)
         #expect(rows.filter(\.costly).map(\.key) == ["chased", "early_entry", "panic_exit", "premature_exit", "giveback"])
         #expect(rows[2].whatIf == "A what-if: $960.20 on 7 trades" && rows[2].countText == "7 positions")
         #expect(rows[0].countText == "1 position" && rows[0].whatIf == "A what-if: $95.00 on 1 trade")

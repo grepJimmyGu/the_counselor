@@ -362,7 +362,7 @@ extension View {
 }
 
 /// A detail's header: its byline and a show/hide control (H2b). Details
-/// start collapsed; the answer and what to change stay open.
+/// start collapsed; the answer, the ceiling and Timing stay open.
 private struct DetailHeader: View {
     let title: String
     @Binding var expanded: Bool

@@ -68,7 +68,7 @@ struct TimingBlockSection: View {
             }
             ProfilesCard(buy: TimingBlock.afterBuy(timing), sell: TimingBlock.afterSell(timing))
             if let rows = TimingBlock.outcomes(timing) {
-                OutcomesCard(rows: rows, leaks: timing.leaks ?? [], open: { openTest = $0 })
+                OutcomesCard(rows: rows, counted: TimingBlock.outcomesCounted(timing), leaks: timing.leaks ?? [], open: { openTest = $0 })
             }
             if TimingBlock.kept(timing) != nil || TimingText.againstYou(timing) != nil {
                 ExcursionCard(kept: TimingBlock.kept(timing), against: TimingText.againstYou(timing),
@@ -146,11 +146,23 @@ private struct PositionsCard: View {
                     Text("Same-day positions").font(.footnote.weight(.semibold))
                     note(TimingBlock.sameDayWhy)
                     ForEach(positions.sameDay) { row in
-                        HStack {
-                            Text(row.symbol).font(.footnote.weight(.semibold).monospaced())
-                            Text(row.day).font(.footnote).foregroundStyle(.inkSecondary)
-                            Spacer()
-                            Text(row.result).font(.footnote.monospacedDigit())
+                        // The date drops under the ticker when the line does
+                        // not fit, so a ticker is never broken across lines.
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                Text(row.symbol).font(.footnote.weight(.semibold).monospaced()).fixedSize()
+                                Text(row.day).font(.footnote).foregroundStyle(.inkSecondary).fixedSize()
+                                Spacer()
+                                Text(row.result).font(.footnote.monospacedDigit()).fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(row.symbol).font(.footnote.weight(.semibold).monospaced()).fixedSize()
+                                    Spacer(minLength: 6)
+                                    Text(row.result).font(.footnote.monospacedDigit()).fixedSize()
+                                }
+                                Text(row.day).font(.footnote).foregroundStyle(.inkSecondary)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -173,19 +185,30 @@ private func x(_ v: Double, low: Double, high: Double, width: CGFloat) -> CGFloa
 private struct ScaleAxis: View {
     let low: Double
     let high: Double
+    /// Grows with the text size up to the first accessibility size, so the
+    /// labels stay readable without crowding the scale (each line's spoken
+    /// label carries its numbers at any size).
+    @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 14
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
-            ZStack(alignment: .topLeading) {
-                Text(PercentText.signed(low, decimals: 0)).fixedSize().position(x: 18, y: 7)
-                Text("Your buy").fixedSize().position(x: min(max(x(0, low: low, high: high, width: w), 28), w - 28), y: 7)
-                Text(PercentText.signed(high, decimals: 0)).fixedSize().position(x: w - 18, y: 7)
+            let h = min(height, 30)
+            // Half of "Your buy" at this size, so it never runs off an edge.
+            let half = h * 2.1
+            ZStack {
+                Text(PercentText.signed(low, decimals: 0)).fixedSize()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(PercentText.signed(high, decimals: 0)).fixedSize()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Text("Your buy").fixedSize()
+                    .position(x: min(max(x(0, low: low, high: high, width: w), half), w - half), y: h / 2)
             }
-            // A set size: the axis has a set height, and each line's spoken
-            // label carries its numbers at any size.
-            .font(.system(size: 11)).foregroundStyle(.inkSecondary)
+            .frame(width: w, height: h)
+            .font(.caption2).foregroundStyle(.inkSecondary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
-        .frame(height: 14)
+        .frame(height: min(height, 30))
         .accessibilityHidden(true)
     }
 }
@@ -350,31 +373,59 @@ private struct ProfileChart: View {
                 .accessibilityLabel(profile.spoken)
             HStack {
                 ForEach(profile.points) { p in
-                    Text("\(p.horizon)d").frame(maxWidth: .infinity)
+                    // Never broken mid-label ("10" over "d"): one line,
+                    // grown only to a size five fit across.
+                    Text("\(p.horizon)d").lineLimit(1).fixedSize().frame(maxWidth: .infinity)
                 }
             }
             .font(.caption2).foregroundStyle(.inkSecondary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             if !profile.consistent {
                 Text(TimingBlock.noPattern).font(.caption).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("timing-no-pattern")
             }
-            // The numbers, as text.
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(profile.points.filter { $0.n > 0 }) { p in
-                    Text(numbers(p)).font(.caption2.monospacedDigit()).foregroundStyle(.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            // The numbers, as a headed table; worded out when it does not
+            // fit across.
+            ViewThatFits(in: .horizontal) {
+                table
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(measured) { p in
+                        Text(TimingBlock.profileLine(p, consistent: profile.consistent))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
+            .font(.caption2.monospacedDigit()).foregroundStyle(.inkSecondary)
+            .padding(.top, 4)
             .accessibilityHidden(true)
         }
     }
 
-    private func numbers(_ p: TimingBlock.ProfilePoint) -> String {
-        let med = profile.consistent ? "\(fmt(p.median)), " : ""
-        return "\(p.horizon)d: \(med)\(fmt(p.q1)) to \(fmt(p.q3)), \(p.n)"
-    }
+    private var measured: [TimingBlock.ProfilePoint] { profile.points.filter { $0.n > 0 } }
 
-    private func fmt(_ v: Double?) -> String { v.map { PercentText.signed($0, decimals: 1) } ?? "—" }
+    private static let twoLines = ["Trading days after": "Trading\ndays after", "Middle value": "Middle\nvalue", "Middle half": "Middle\nhalf"]
+
+    private var table: some View {
+        let columns = TimingBlock.profileColumns(consistent: profile.consistent)
+        return Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+            GridRow(alignment: .bottom) {
+                ForEach(columns, id: \.self) { c in
+                    // Headers on two lines, so the table fits across a phone.
+                    Text(Self.twoLines[c] ?? c).font(.caption2.weight(.semibold)).fixedSize()
+                        .multilineTextAlignment(c == columns.first ? .leading : .trailing)
+                        .gridColumnAlignment(c == columns.first ? .leading : .trailing)
+                }
+            }
+            Divider().gridCellUnsizedAxes(.horizontal)
+            ForEach(measured) { p in
+                GridRow {
+                    ForEach(Array(TimingBlock.profileCells(p, consistent: profile.consistent).enumerated()), id: \.offset) { _, cell in
+                        Text(cell).fixedSize()
+                    }
+                }
+            }
+        }
+    }
 
     private var chart: some View {
         GeometryReader { geo in
@@ -419,15 +470,16 @@ private struct ProfileChart: View {
     }
 }
 
-// MARK: - How each position ended (R82)
+// MARK: - Which test each position met (R82)
 
 private struct OutcomesCard: View {
     let rows: [TimingBlock.OutcomeRow]
+    let counted: String?
     let leaks: [TimingHabit]
     let open: (String) -> Void
 
     var body: some View {
-        TimingCard(title: "How each position ended", id: "timing-outcomes") {
+        TimingCard(title: TimingBlock.outcomesTitle, id: "timing-outcomes") {
             note(TimingBlock.outcomesNote)
             ForEach(rows) { row in
                 let leak = leaks.first { $0.key == row.key && !($0.trades ?? []).isEmpty }
@@ -438,6 +490,7 @@ private struct OutcomesCard: View {
                     OutcomeLine(row: row, opens: false)
                 }
             }
+            if let counted { note(counted) }
         }
     }
 }
