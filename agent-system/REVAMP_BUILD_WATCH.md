@@ -1207,3 +1207,23 @@ Also asked for: the three calls that were queued behind the builder's turn
 shape log line. Noted, not blocking: raw contract tickers in the top-symbol
 lists until H2a; each reinvested lot is its own round trip (decide after his
 REI count is known).
+
+### H1a, PR #440: merged at ef381ea (2026-12-11, 5:58pm PST), deployed
+
+Fix commit 2d150c6. Re-run on the review checkout: the three cases above now
+give `unknown_instrument` with no round trip; `no_units` with nothing touched;
+`broker_restated` at $1,002.50 (and the unadjusted version `adjusted`, also
+$1,002.50). An option past its expiry with no closing row is
+`expired_no_record` after a three-day grace (accepted: the broker's feed is a
+day behind and a Friday expiry would otherwise be flagged over the weekend).
+An undated sale is `no_date` and adds to no range. Suite 3,587 passed, 211
+routes; four required checks green on 2d150c6. Railway SUCCESS on ef381ea,
+`/health` 200, production `openapi.json` declares `TradeCoverageView`.
+
+**Live now, before the phone catches up (H2a):** the phone on main still says
+"opened before this range" (no longer the meaning) and prints raw contract
+tickers in "Traded most". The website panel's twelve-month numbers changed to
+the corrected ones.
+
+**To read after Jimmy's next visit:** `snaptrade: activity_shape` (one line
+per account) and `mirror: timing phases`.
