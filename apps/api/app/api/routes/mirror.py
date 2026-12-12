@@ -123,6 +123,8 @@ class ExcursionView(BaseModel):
 class SetupView(BaseModel):
     setup: str
     n: int
+    # Positions with a result; `win_rate` is wins over this, not over `n`.
+    closed: int = 0
     wins: int
     win_rate: Optional[float] = None
     median_return: Optional[float] = None
@@ -229,6 +231,9 @@ class TimingView(BaseModel):
     # total measured beside it (revamp I1).
     episodes: List[EpisodeView] = []
     episodes_count: int = 0
+    # Of all measured positions (not only the newest EPISODES_CAP), how many
+    # are still open: they have no result, sale or ring.
+    episodes_open: int = 0
 
 
 EPISODES_CAP = 200
@@ -254,6 +259,11 @@ def _episode_view(a) -> EpisodeView:
         setup=opening.setup_type if opening else None,
         same_day=ep.closed_on is not None and ep.closed_on == ep.opened_on,
     )
+
+
+def open_count(analysed) -> int:
+    """Measured positions still open, over all of them."""
+    return sum(1 for a in analysed if a.episode.closed_on is None)
 
 
 def episodes_newest_first(analysed) -> List[EpisodeView]:
@@ -413,7 +423,7 @@ def mirror_timing(
         ),
         setups=[
             SetupView(
-                setup=s.label, n=s.n, wins=s.wins, win_rate=s.win_rate,
+                setup=s.label, n=s.n, closed=s.closed, wins=s.wins, win_rate=s.win_rate,
                 median_return=s.median_return, median_mae=s.median_mae,
                 median_capture=s.median_capture,
             )
@@ -435,6 +445,7 @@ def mirror_timing(
         ),
         episodes=episodes_newest_first(analysis.episodes),
         episodes_count=len(analysis.episodes),
+        episodes_open=open_count(analysis.episodes),
     )
     _cache_put(f"timing:{user_id}", view)
     return view
