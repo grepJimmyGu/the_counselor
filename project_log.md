@@ -8,6 +8,31 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice H4: polish pass on "Your trading" (phone)
+
+One pass with the repo's `ui-ux-pro-max` skill (SwiftUI set) as the
+checklist, under Slice F's rules (polish, not redesign). The audit table is in
+the PR.
+
+- **Detail headers.** Their tap target is now at least 44 points (it was
+  about 16), and they open and close at once when Reduce Motion is on.
+- **"What to change" items.** Each item's title is now the card's first line,
+  in primary ink, marked as a heading. As a section header it was grey and
+  slid under the navigation bar.
+- **Dollars stand out.** A fact's dollars are set at the record's figure
+  weight (title3), and fact rows use the screen's 6-point padding.
+- **No jump on load.** The timing and broker-figure details wait for the
+  record's answer, so their headers no longer appear and then jump down.
+- **The view behind a habit** uses the item's own what-if words and shows the
+  sample notice.
+- **Left as they are:** the floating tab bar over the answer's last lines at
+  first paint, which is system behaviour across the app, and the fixed hero
+  size, which is a Slice F token. Reasons are in the PR.
+- **Tests.** 491 iOS tests pass. Before and after strips are in
+  `docs/ios-polish/h4/`.
+
+---
+
 ## 2026-12-11 — Slice H2b: "What to change" and the details collapsed (phone)
 
 - **What to change (R62).** Up to three items, one per price: Target,
