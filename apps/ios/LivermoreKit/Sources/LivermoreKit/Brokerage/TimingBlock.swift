@@ -46,9 +46,17 @@ public enum TimingBlock {
         public let capped: String?
         /// Positions with no daily prices to draw them from, counted.
         public let undrawn: Int
+        /// "2 still held: an open position has no sale or ring yet, so it
+        /// isn't drawn." Counted over every measured position.
+        public let stillHeld: String?
     }
 
     public static let positionsShown = 12
+
+    static func stillHeldLine(_ n: Int) -> String? {
+        guard n > 0 else { return nil }
+        return "\(n) still held: an open position has no sale or ring yet, so \(n == 1 ? "it isn't" : "they aren't") drawn."
+    }
 
     public static let positionsKey = "Each line starts at your average buy price (the tick). The bar runs from the deepest fall to the best point while you held; the dot is where you sold; the ring is where the stock was 20 trading days after the sale. Every figure is measured from your buy price."
 
@@ -85,7 +93,8 @@ public enum TimingBlock {
         return Positions(
             lines: lines, sameDay: same, low: lo - pad, high: hi + pad,
             capped: count > sent ? "The \(sent) newest of \(count) measured positions." : nil,
-            undrawn: undrawn
+            undrawn: undrawn,
+            stillHeld: stillHeldLine(timing.episodesOpen ?? 0)
         )
     }
 
@@ -188,7 +197,8 @@ public enum TimingBlock {
 
     public static func outcomes(_ timing: TradingTimingView) -> [OutcomeRow]? {
         let counts = timing.outcomes?.additionalProperties ?? [:]
-        let measured = timing.coverage?.episodesAnalysed ?? 0
+        // Positions that ended: measured, less those still held.
+        let measured = (timing.coverage?.episodesAnalysed ?? 0) - (timing.episodesOpen ?? 0)
         guard measured > 0 else { return nil }
         let leaks = Dictionary((timing.leaks ?? []).map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         var rows = outcomeOrder.map { key -> OutcomeRow in
@@ -244,6 +254,9 @@ public enum TimingBlock {
         public let key: String
         public let test: String
         public let positions: String
+        /// How many have a result, only when it differs from `positions`.
+        public let withResult: String?
+        /// "2 of 2": wins over positions with a result.
         public let wins: String
         public let result: String
         public let deepest: String
@@ -274,13 +287,14 @@ public enum TimingBlock {
             guard let r = byKey[key] else { return nil }
             return SetupRow(
                 key: key, test: setupTests[key] ?? key.replacingOccurrences(of: "_", with: " "),
-                positions: "\(r.n)", wins: "\(r.wins)", result: pct(r.medianReturn),
+                positions: "\(r.n)", withResult: (r.closed ?? r.n) != r.n ? "\(r.closed ?? r.n)" : nil,
+                wins: "\(r.wins) of \(r.closed ?? r.n)", result: pct(r.medianReturn),
                 deepest: pct(r.medianMae), kept: r.medianCapture.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"
             )
         }
     }
 
-    public static let setupColumns = ["Positions", "Wins", "Middle result", "Middle deepest fall", "Middle share kept"]
+    public static let setupColumns = ["Positions", "With a result", "Wins", "Middle result", "Middle deepest fall", "Middle share kept"]
 
     // MARK: Words
 

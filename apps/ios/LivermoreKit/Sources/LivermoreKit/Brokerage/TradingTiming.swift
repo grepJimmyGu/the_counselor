@@ -51,7 +51,7 @@ public enum TradingTimingState: Equatable, Sendable {
         case .nothingMeasured(let timing):
             (timing.coverage?.episodesTotal ?? 0) == 0
                 ? "Your broker's record has no closed position, so there is no timing to measure."
-                : "None of your \(timing.coverage?.episodesTotal ?? 0) closed positions could be measured: Livermore holds no price history for their stocks."
+                : "None of your \(timing.coverage?.episodesTotal ?? 0) positions could be measured: Livermore holds no price history for their stocks."
         case .brokerUnreadable: "Your broker couldn't be read just now."
         case .tooManyReads: "Timing has been read too many times in the last hour. Try again later."
         case .failed(let message): message
@@ -230,12 +230,16 @@ public enum TimingText {
         return "Your whole record from your broker. It covers every trade the broker gave, not the range picked above."
     }
 
-    /// "Measured on N of M closed positions across K stocks", always (R52).
+    /// "Measured on N of your M positions across K stocks", with how many of
+    /// them are still held, always (R52). The counts include open positions,
+    /// so the line no longer calls them closed (I1 review).
     public static func coverage(_ timing: TradingTimingView) -> String {
         let analysed = timing.coverage?.episodesAnalysed ?? 0
         let total = timing.coverage?.episodesTotal ?? 0
         let stocks = timing.coverage?.symbolsMeasured ?? 0
-        var line = "Measured on \(analysed) of \(total) closed positions across \(stocks) \(stocks == 1 ? "stock" : "stocks")."
+        let open = timing.episodesOpen ?? 0
+        var line = "Measured on \(analysed) of your \(total) positions across \(stocks) \(stocks == 1 ? "stock" : "stocks")."
+        if open > 0 { line += " \(open) of them \(open == 1 ? "is" : "are") still held." }
         if analysed < total { line += " The rest are in stocks Livermore holds no price history for." }
         return line
     }

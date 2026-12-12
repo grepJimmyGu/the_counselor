@@ -62,7 +62,7 @@ struct TradingTimingTests {
     @Test("timing failures and an empty measurement each have their own line", arguments: [
         (MockTransport.Reply.json(status: 502, "{}"), "Your broker couldn't be read just now."),
         (.json(status: 503, "{}"), "Your broker couldn't be read just now."),
-        (.json(status: 200, DemoTrading.timingNone), "None of your 6 closed positions could be measured: Livermore holds no price history for their stocks."),
+        (.json(status: 200, DemoTrading.timingNone), "None of your 6 positions could be measured: Livermore holds no price history for their stocks."),
         (.json(status: 200, #"{"leaks":[],"coverage":{"episodes_total":0,"episodes_analysed":0}}"#), "Your broker's record has no closed position, so there is no timing to measure."),
     ])
     func timingLines(reply: MockTransport.Reply, line: String) async throws {
@@ -208,7 +208,10 @@ struct TradingTimingTests {
         // Changed openly in the #443 review: the detail is renamed so it is not
         // read as the same thing as "What to change".
         #expect(TimingText.notAdditive == "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together.")
-        #expect(TimingText.coverage(timing) == "Measured on 31 of 38 closed positions across 10 stocks. The rest are in stocks Livermore holds no price history for.")
+        // Changed openly in the I1 review: the counts include positions still
+        // held, so the line no longer calls them "closed" and says how many
+        // are open.
+        #expect(TimingText.coverage(timing) == "Measured on 33 of your 40 positions across 10 stocks. 2 of them are still held. The rest are in stocks Livermore holds no price history for.")
     }
 
     @Test("how far trades went against you carries both counts and the same-day note")

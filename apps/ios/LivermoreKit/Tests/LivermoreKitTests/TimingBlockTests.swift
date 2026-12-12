@@ -19,6 +19,9 @@ struct TimingBlockTests {
         #expect(p.lines.count == 28 && p.sameDay.count == 3 && p.undrawn == 0)
         let firstDrawn = try #require(timing.episodes?.first { $0.closedOn != nil && $0.sameDay != true })
         #expect(p.lines.first?.symbol == firstDrawn.symbol && p.capped == nil)
+        // Still-held positions have no sale or ring: left out, and said so.
+        #expect(p.lines.allSatisfy { $0.episode.closedOn != nil } && p.stillHeld == "2 still held: an open position has no sale or ring yet, so they aren't drawn.")
+        #expect(TimingBlock.stillHeldLine(1) == "1 still held: an open position has no sale or ring yet, so it isn't drawn." && TimingBlock.stillHeldLine(0) == nil)
         #expect(p.low < 0 && p.high > 0)        // entry (0) always on the scale
         #expect(p.lines.allSatisfy { $0.low <= 0 && $0.high >= 0 && $0.low >= p.low && $0.high <= p.high })
         #expect(TimingBlock.positionsShown == 12)
@@ -106,9 +109,11 @@ struct TimingBlockTests {
         #expect(rows.map(\.key) == ["extended_momentum", "breakout", "pullback", "oversold", "trend_continuation", "unclassified"])
         let em = rows[0]
         #expect(em.test == "RSI 70 or more, 10% or more above the 20-day average, and up 5% or more in 5 days")
-        #expect(em.positions == "5" && em.wins == "1" && em.result == "-2.7%" && em.deepest == "-6.8%" && em.kept == "18%")
-        #expect(rows.last?.test == "None of these" && rows.last?.positions == "5")
-        #expect(TimingBlock.setupColumns == ["Positions", "Wins", "Middle result", "Middle deepest fall", "Middle share kept"])
+        // Changed openly in the I1 review: positions include any still held;
+        // the win rate is over those with a result, shown when they differ.
+        #expect(em.positions == "6" && em.withResult == "5" && em.wins == "1 of 5" && em.result == "-2.7%" && em.deepest == "-6.8%" && em.kept == "18%")
+        #expect(rows.last?.test == "None of these" && rows.last?.positions == "5" && rows.last?.withResult == nil && rows.last?.wins == "2 of 5")
+        #expect(TimingBlock.setupColumns == ["Positions", "With a result", "Wins", "Middle result", "Middle deepest fall", "Middle share kept"])
     }
 
     @Test("nothing measured draws nothing")

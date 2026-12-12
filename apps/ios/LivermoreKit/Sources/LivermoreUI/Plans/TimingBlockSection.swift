@@ -157,6 +157,7 @@ private struct PositionsCard: View {
                 }
                 .accessibilityIdentifier("timing-same-day")
             }
+            if let held = positions.stillHeld { note(held) }
             if let capped = positions.capped { note(capped) }
             if positions.undrawn > 0 {
                 note("\(positions.undrawn) more \(positions.undrawn == 1 ? "position has" : "positions have") no daily prices for the days held, so \(positions.undrawn == 1 ? "it isn't" : "they aren't") drawn.")
@@ -554,10 +555,11 @@ private struct SetupsCard: View {
                     Text(row.test).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), alignment: .leading)], alignment: .leading, spacing: 4) {
                         cell(TimingBlock.setupColumns[0], row.positions)
-                        cell(TimingBlock.setupColumns[1], row.wins)
-                        cell(TimingBlock.setupColumns[2], row.result)
-                        cell(TimingBlock.setupColumns[3], row.deepest)
-                        cell(TimingBlock.setupColumns[4], row.kept)
+                        if let withResult = row.withResult { cell(TimingBlock.setupColumns[1], withResult) }
+                        cell(TimingBlock.setupColumns[2], row.wins)
+                        cell(TimingBlock.setupColumns[3], row.result)
+                        cell(TimingBlock.setupColumns[4], row.deepest)
+                        cell(TimingBlock.setupColumns[5], row.kept)
                     }
                 }
                 .padding(.vertical, 6)
