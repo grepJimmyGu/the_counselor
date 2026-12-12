@@ -22,6 +22,11 @@ import Foundation
 ///
 /// Timing (G2), over the whole record: `-demoTimingNone` (nothing measured),
 /// `-demoTimingDown` (502), `-demoTimingTooMany` (429), `-demoTimingSlow`.
+///
+/// Every trade (H2a): each answer carries a `coverage` block, and
+/// `GET /api/snaptrade/trades` answers with rows whose statuses add up to it
+/// (`TradeCoverageTests` holds that). `-demoTradingUnread` names a second
+/// account that could not be read.
 public enum DemoTrading {
     static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
@@ -144,13 +149,195 @@ public enum DemoTrading {
             return (502, #"{"detail":"Couldn't read your trading history."}"#)
         }
         if arguments.contains("-demoTradingTooMany") { return (429, #"{"detail":"Too many requests."}"#) }
-        if arguments.contains("-demoTradingNone") { return (200, none) }
-        if arguments.contains("-demoTradingOpen") { return (200, openOnly) }
-        if arguments.contains("-demoTradingSalesOnly") { return (200, salesOnly) }
-        if arguments.contains("-demoTradingMixed") { return (200, mixed) }
+        let sample = sample(startDate: startDate, today: today)
+        return (200, withCoverage(sample.record, coverage(sample.rows, startDate: startDate, today: today)))
+    }
+
+    /// `GET /api/snaptrade/trades` for a `start_date`: the rows behind the
+    /// record's coverage, newest first.
+    static func tradesReply(startDate: String?, today: Date = .now) -> (status: Int, body: String) {
+        if arguments.contains("-demoTradingBrokerDown") {
+            return (502, #"{"detail":"Couldn't read your trading history."}"#)
+        }
+        if arguments.contains("-demoTradingTooMany") { return (429, #"{"detail":"Too many requests."}"#) }
+        let rows = sample(startDate: startDate, today: today).rows
+        let listed = rows.enumerated().map { index, row in row.json(row: index) }.joined(separator: ",")
+        let body = #"{"rows":[\#(listed)],"coverage":\#(coverage(rows, startDate: startDate, today: today))}"#
+        return (200, body)
+    }
+
+    /// Which sample answers this launch: the record and the trade rows it rests on.
+    static func sample(startDate: String?, today: Date) -> (record: String, rows: [DemoTradeRow]) {
+        if arguments.contains("-demoTradingNone") { return (none, []) }
+        if arguments.contains("-demoTradingOpen") { return (openOnly, openOnlyRows) }
+        if arguments.contains("-demoTradingSalesOnly") { return (salesOnly, salesOnlyRows) }
+        if arguments.contains("-demoTradingMixed") { return (mixed, mixedRows) }
         let cutoff = TradingRange.sixMonths.startDate(from: today)
-        if let startDate, startDate < cutoff { return (200, year) }
-        return (200, recent)
+        if let startDate, startDate < cutoff { return (year, yearRows) }
+        return (recent, recentRows)
+    }
+
+    /// The record with its coverage block added.
+    static func withCoverage(_ record: String, _ coverage: String) -> String {
+        var body = record.trimmingCharacters(in: .whitespacesAndNewlines)
+        body.removeLast()
+        return body + #","coverage":"# + coverage + "}"
+    }
+
+    /// The coverage block for a set of rows, counted from them, so the two
+    /// can never disagree.
+    static func coverage(_ rows: [DemoTradeRow], startDate: String?, today: Date) -> String {
+        let counted = rows.filter { $0.status == "counted" }.count
+        let open = rows.filter { $0.status == "open" }.count
+        var reasons: [String: Int] = [:]
+        for row in rows where row.status == "left_out" { reasons[row.reason ?? "", default: 0] += 1 }
+        let order = ["before_history", "no_price", "no_units", "no_date", "split_unreconciled", "transfer_no_basis",
+                     "transferred_out", "exercised_or_assigned", "expired_no_record", "unknown_instrument"]
+        let byReason = order.compactMap { reason in
+            reasons[reason].map { #"{"reason":"\#(reason)","count":\#($0)}"# }
+        }
+        let partly = rows.filter { $0.partly }.count
+        let options = rows.filter { $0.option != nil }.count
+        let unread = arguments.contains("-demoTradingUnread")
+            ? #"[{"account_id":"acct-2","name":"Roth IRA","institution_name":"Sample Brokerage"}]"#
+            : "[]"
+        let fetched = ISO8601DateFormatter().string(from: today.addingTimeInterval(-11 * 60))
+        let end = TradingRange.isoDay(today)
+        return #"{"trades_read":\#(rows.count),"counted":\#(counted),"still_open":\#(open),"left_out":\#(rows.count - counted - open),"left_out_by_reason":[\#(byReason.joined(separator: ","))],"partly_matched":\#(partly),"option_rows":\#(options),"other_rows":\#(rows.isEmpty ? 0 : 6),"accounts_read":1,"accounts_unread":\#(unread),"history_start":"2024-03-04","fetched_at":"\#(fetched)","range_start":\#(startDate.map { "\"\($0)\"" } ?? "null"),"range_end":"\#(end)"}"#
+    }
+
+    // MARK: The trade rows
+
+    static func row(
+        _ date: String, _ side: String, _ symbol: String, _ units: Double, _ price: Double?,
+        _ status: String, reason: String? = nil, realised: Double? = nil, partly: Bool = false,
+        option: DemoTradeRow.Option? = nil
+    ) -> DemoTradeRow {
+        DemoTradeRow(date: date, side: side, symbol: symbol, units: units, price: price, status: status,
+                     reason: reason, realised: realised, partly: partly, option: option)
+    }
+
+    /// The year: the rows behind `year`, and they add up to it (R57): 48
+    /// bought and 39 sold; 31 round trips from 31 counted sales and expiries
+    /// closing 31 counted purchases (28 of shares, 3 options), 18 won and 13
+    /// lost; realised -$1,284.00; 5 purchases still open; 3 sales of shares
+    /// bought before the broker's history. Also left out: SMCI's 13 rows (its
+    /// split doesn't reconcile), 5 purchases sent with no price, and a put
+    /// closed by exercise with its purchase.
+    static let yearRows: [DemoTradeRow] = {
+        let aapl = DemoTradeRow.Option(ticker: "AAPL260116C00200000", kind: "CALL", strike: 200, expiry: "2026-01-16", underlying: "AAPL")
+        let nvda = DemoTradeRow.Option(ticker: "NVDA260918C00150000", kind: "CALL", strike: 150, expiry: "2026-09-18", underlying: "NVDA")
+        let amd = DemoTradeRow.Option(ticker: "AMD261016P00140000", kind: "PUT", strike: 140, expiry: "2026-10-16", underlying: "AMD")
+        let tsla = DemoTradeRow.Option(ticker: "TSLA260619P00300000", kind: "PUT", strike: 300, expiry: "2026-06-19", underlying: "TSLA")
+        var rows: [DemoTradeRow] = [
+            row("2026-11-04", "sold", "GOOGL", 12, 176.4, "left_out", reason: "before_history"),
+            row("2026-08-19", "sold", "GOOGL", 8, 168.1, "left_out", reason: "before_history"),
+            row("2026-03-12", "sold", "META", 5, 512.0, "left_out", reason: "before_history"),
+            row("2026-05-01", "bought", "TSLA260619P00300000", 1, 9.4, "left_out", reason: "exercised_or_assigned", option: tsla),
+            row("2026-06-19", "exercised", "TSLA260619P00300000", 1, nil, "left_out", reason: "exercised_or_assigned", option: tsla),
+            row("2026-12-09", "bought", "NVDA", 10, 141.2, "open"),
+            row("2026-12-02", "bought", "AMD", 15, 128.6, "open"),
+            row("2026-11-24", "bought", "MSFT", 4, 488.0, "open"),
+            row("2026-11-18", "bought", "AAPL", 10, 231.9, "open"),
+            row("2026-10-30", "bought", "PLTR", 40, 44.1, "open"),
+            row("2026-01-07", "bought", "AAPL260116C00200000", 2, 3.1, "counted", option: aapl),
+            row("2026-01-14", "sold", "AAPL260116C00200000", 2, 4.65, "counted", realised: 310.0, option: aapl),
+            row("2026-08-03", "bought", "NVDA260918C00150000", 1, 5.2, "counted", option: nvda),
+            row("2026-09-18", "expired", "NVDA260918C00150000", 1, nil, "counted", realised: -520.0, option: nvda),
+            row("2026-09-21", "bought", "AMD261016P00140000", 2, 2.4, "counted", option: amd),
+            row("2026-10-16", "expired", "AMD261016P00140000", 2, nil, "counted", realised: -480.0, option: amd),
+        ]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let first = calendar.date(from: DateComponents(year: 2026, month: 1, day: 5))!
+        func day(_ offset: Int) -> String { TradingRange.isoDay(calendar.date(byAdding: .day, value: offset, to: first)!, calendar: calendar) }
+        // SMCI: 6 purchases and 7 sales, all left out for the split.
+        for i in 0..<13 {
+            rows.append(row(day(20 + i * 6), i < 6 ? "bought" : "sold", "SMCI", Double(10 + i),
+                            i < 6 ? 800.0 - Double(i) * 10 : 80.0 + Double(i), "left_out", reason: "split_unreconciled"))
+        }
+        // Five purchases the broker sent with no price.
+        for i in 0..<5 {
+            rows.append(row(day(30 + i * 40), "bought", "KO", 2, nil, "left_out", reason: "no_price"))
+        }
+        // 28 purchases and 28 sales of shares, all counted: 17 won, 11 lost.
+        // With the options' 1 win and 2 losses: 18 and 13, -$1,284.00 in all.
+        let names = ["NVDA", "AMD", "TSLA", "AAPL", "MSFT", "PLTR"]
+        var results: [Double] = (0..<28).map { i -> Double in
+            let size = Double(40 + (i * 37) % 260)
+            return i % 5 == 1 || i % 5 == 3 ? -size : size
+        }
+        let optionResults = 310.0 - 520.0 - 480.0
+        let sharesSoFar = results.reduce(0, +)
+        results[26] += -1284.0 - optionResults - sharesSoFar
+        for i in 0..<28 {
+            let symbol = names[i % names.count]
+            let units = Double(5 + i % 10)
+            let price = 60.0 + Double((i * 53) % 400)
+            rows.append(row(day(i * 11), "bought", symbol, units, price, "counted"))
+            rows.append(row(day(i * 11 + 4), "sold", symbol, units, price + results[i] / units,
+                            "counted", realised: (results[i] * 100).rounded() / 100))
+        }
+        return rows.sorted { $0.date > $1.date }
+    }()
+
+    /// The recent stretch behind `recent`: 9 bought, 6 sold. Counted 10, still
+    /// open 4, and MSFT's sale of shares bought before the broker's history.
+    static let recentRows: [DemoTradeRow] = [
+        row("2026-12-09", "bought", "NVDA", 10, 141.2, "open"),
+        row("2026-12-08", "sold", "NVDA", 10, 139.8, "counted", realised: 182.0),
+        row("2026-12-05", "bought", "NVDA", 10, 121.6, "counted"),
+        row("2026-12-04", "sold", "MSFT", 4, 492.3, "left_out", reason: "before_history"),
+        row("2026-12-03", "sold", "AAPL", 10, 233.1, "counted", realised: 142.3),
+        row("2026-12-02", "bought", "AMD", 15, 128.6, "open"),
+        row("2026-12-01", "bought", "AAPL", 10, 218.87, "counted"),
+        row("2026-11-28", "sold", "AMD", 10, 126.0, "counted", realised: -240.0),
+        row("2026-11-26", "bought", "AMD", 10, 150.0, "counted"),
+        row("2026-11-25", "sold", "NVDA", 5, 131.0, "counted", realised: 310.0),
+        row("2026-11-24", "bought", "MSFT", 4, 488.0, "open"),
+        row("2026-11-21", "bought", "NVDA", 5, 69.0, "counted"),
+        row("2026-11-20", "sold", "AMD", 6, 112.0, "counted", realised: -81.9),
+        row("2026-11-19", "bought", "AMD", 6, 125.65, "counted"),
+        row("2026-11-18", "bought", "AAPL", 10, 231.9, "open"),
+    ]
+
+    static let openOnlyRows: [DemoTradeRow] = [
+        row("2026-12-08", "bought", "NVDA", 10, 141.2, "open"),
+        row("2026-12-01", "bought", "AMD", 15, 128.6, "open"),
+        row("2026-11-24", "bought", "NVDA", 5, 133.0, "open"),
+    ]
+
+    static let salesOnlyRows: [DemoTradeRow] = [
+        row("2026-12-05", "sold", "AAPL", 10, 233.1, "left_out", reason: "before_history"),
+        row("2026-11-28", "sold", "MSFT", 2, 492.3, "left_out", reason: "before_history"),
+        row("2026-11-19", "sold", "AAPL", 5, 228.4, "left_out", reason: "before_history"),
+    ]
+
+    static let mixedRows: [DemoTradeRow] = [
+        row("2026-12-08", "bought", "NVDA", 10, 141.2, "open"),
+        row("2026-12-02", "sold", "META", 3, 590.0, "left_out", reason: "before_history"),
+        row("2026-11-20", "bought", "AMD", 15, 128.6, "open"),
+        row("2026-11-14", "sold", "META", 2, 571.5, "left_out", reason: "before_history"),
+    ]
+}
+
+/// One sample trade row, written as `GET /api/snaptrade/trades` writes it.
+struct DemoTradeRow: Sendable {
+    struct Option: Sendable {
+        let ticker: String, kind: String, strike: Double, expiry: String, underlying: String
+    }
+
+    let date: String, side: String, symbol: String, units: Double, price: Double?, status: String
+    let reason: String?, realised: Double?, partly: Bool, option: Option?
+
+    func json(row: Int) -> String {
+        func text(_ value: String?) -> String { value.map { "\"\($0)\"" } ?? "null" }
+        func number(_ value: Double?) -> String { value.map { String(format: "%.2f", $0) } ?? "null" }
+        let optionJSON = option.map {
+            #"{"ticker":"\#($0.ticker)","kind":"\#($0.kind)","strike":\#($0.strike),"expiry":"\#($0.expiry)","underlying":"\#($0.underlying)","is_mini":false}"#
+        } ?? "null"
+        let matched = status == "counted" ? (partly ? units / 2 : units) : 0
+        return #"{"row":\#(row),"activity_id":null,"date":"\#(date)","account_id":"acct-1","instrument":"\#(symbol)","symbol":\#(text(option?.underlying ?? symbol)),"option":\#(optionJSON),"side":"\#(side)","units":\#(units),"price":\#(number(price)),"fee":0.0,"status":"\#(status)","reason":\#(text(reason)),"units_matched":\#(matched),"realised":\#(number(realised))}"#
     }
 }
 #endif

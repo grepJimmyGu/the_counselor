@@ -121,8 +121,11 @@ struct TradingRecordTests {
     @Test("each state has its own plain line", arguments: [
         (MockTransport.Reply.json(status: 200, DemoTrading.none), "No trades in this range."),
         (.json(status: 200, DemoTrading.openOnly), "You bought in this range but haven't closed a position yet, so there is nothing to measure until you sell."),
-        (.json(status: 200, DemoTrading.salesOnly), "You sold in this range, but the shares were bought before it, so there is no cost to measure the sales against."),
-        (.json(status: 200, DemoTrading.mixed), "You bought in this range, and your sales in it closed positions opened before it, so no trade both opened and closed in this range."),
+        // Changed openly in Slice H (H2a): a sale is now matched against the
+        // broker's whole history (R59), so a sale with no purchase was bought
+        // before that history starts, not merely before the range.
+        (.json(status: 200, DemoTrading.salesOnly), "You sold in this range, but the shares were bought before your broker's history starts, so there is no cost to measure the sales against."),
+        (.json(status: 200, DemoTrading.mixed), "You bought in this range, and your sales in it were of shares bought before your broker's history starts, so no trade closed in this range has a cost to measure against."),
         (.json(status: 502, #"{"detail":"Couldn't read your trading history."}"#), "Your broker couldn't be read just now."),
         (.json(status: 503, #"{"detail":"Brokerage connections aren't available right now."}"#), "Your broker couldn't be read just now."),
         (.json(status: 429, #"{"detail":"Too many requests."}"#), "Your trading has been read too many times in the last hour. Try again later."),
@@ -159,7 +162,7 @@ struct TradingRecordTests {
         #expect(lines.contains("3 lots are still open; gains and losses not yet taken aren't counted."))
         // No sales: the sale line says so rather than claiming each had its purchase.
         #expect(lines.contains("No sales in this range."))
-        #expect(!lines.contains("Every sale had its purchase in this range."))
+        #expect(!lines.contains("Every sale was matched to its purchase in your broker's history."))
     }
 
     @Test("an expired session signs out")
@@ -259,7 +262,8 @@ struct TradingRecordTests {
         #expect(TradingRecordText.leftOut(year).map(\.text) == [
             "SMCI is left out of everything above: it split during this range and the buy and sell records don't line up, either as the broker reported them or adjusted for the split.",
             "Measured on 11 of 12 stocks you traded, matching each sale to the oldest shares bought in the same account.",
-            "3 sales (GOOGL, META) closed a position opened before this range. There is no cost basis for them here, so they are left out of the profit and loss.",
+            // Changed openly in Slice H (R59): matched against the whole history.
+            "3 sales (GOOGL, META) sold shares bought before your broker's history starts. There is no cost basis for them, so they are left out of the profit and loss.",
             "5 lots are still open; gains and losses not yet taken aren't counted.",
             "1 stock split was accounted for so share counts line up. This changes no dollars.",
             "Fees are taken off: $41.20 paid in this range.",
@@ -274,7 +278,7 @@ struct TradingRecordTests {
         let matched = try await decoded(DemoTrading.recent
             .replacingOccurrences(of: #""unmatched_sells":1,"unmatched_sell_symbols":["MSFT"]"#,
                                   with: #""unmatched_sells":0,"unmatched_sell_symbols":[]"#))
-        #expect(TradingRecordText.leftOut(matched).map(\.text).contains("Every sale had its purchase in this range."))
+        #expect(TradingRecordText.leftOut(matched).map(\.text).contains("Every sale was matched to its purchase in your broker's history."))
         #expect(lines.first == "No stock is left out.")
         #expect(lines.contains("No stock splits needed accounting for."))
     }
@@ -330,7 +334,7 @@ struct TradingRecordTests {
             Issue.record("expected earlierSalesOnly"); return
         }
         #expect(TradingRecordText.leftOut(record).map(\.text)
-            .contains("3 sales (AAPL, MSFT) closed a position opened before this range. There is no cost basis for them here, so they are left out of the profit and loss."))
+            .contains("3 sales (AAPL, MSFT) sold shares bought before your broker's history starts. There is no cost basis for them, so they are left out of the profit and loss."))
         #expect(sales.latest == nil)
 
         let (mixed, _) = store(.json(status: 200, DemoTrading.mixed))

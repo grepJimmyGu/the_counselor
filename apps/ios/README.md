@@ -371,8 +371,24 @@ the top of Plans; the screen is pushed on Plans' stack.
 - **The request:** `GET /api/snaptrade/behavior?start_date=` for the range
   picked (1M, 6M, 1Y; 1Y first), counted back from today in the phone's
   calendar. Read once per range per visit (`TradingRecordStore`), again on
-  Try again or pull to refresh, and forgotten at sign-out. The backend asks
-  the broker on every call and saves nothing.
+  Try again or pull to refresh, and forgotten at sign-out. Since Slice H the
+  backend reads the broker's whole history once an hour and matches every
+  sale against all of it; the range only chooses what is reported, so a
+  range switch asks the broker nothing (R59, R65).
+- **The answer (H2a, R61):** the dates, realised profit and loss, closed
+  trades, and the win rate with the average win and loss, then one line from
+  the answer's `coverage` block, "90 buys and sales read from your broker, 9
+  left out.", which opens the trade list on the ones left out. Under it, any
+  account that could not be read, named (R63), and when the record was read,
+  where the broker's history starts, and that the broker refreshes once a day
+  (R64). "How long you held" follows in its own section. The words are in
+  `TradeCoverageText`.
+- **Every trade (H2a):** a row under the answer opens `TradeListView`, read
+  only then: `GET /api/snaptrade/trades?start_date=` with the record's own
+  dates, once per range per visit. All or Left out; each row is what was done
+  (bought, sold, expired, exercised, moved in or out), the stock or the option
+  contract in words ("AAPL $200 call, Jan 16, 2026"), units and price, and its
+  status: "Counted: +$310.00", "Still open", or "Left out:" with the reason.
 - **Opening Plans reads nothing** for the row. After the screen has read a
   range, the row shows that realised figure and its dates. Signed out the
   row opens sign-in; with no broker linked (if Today has already read the
@@ -416,10 +432,12 @@ the top of Plans; the screen is pushed on Plans' stack.
   Fees are money already paid, not a decision: with fees the only part above
   zero there is no headline, one line naming them; with other parts the
   sentence says "fees are what you paid". `WorthChangingText.parts`.
-- **The broker's own figures (G3b)**, between the record and worth
-  changing: `GET /api/snaptrade/performance` and
-  `GET /api/snaptrade/balance-history`, each read once per visit when the
-  screen opens, loading and failing alone with its own line and Try again.
+- **The broker's own figures (G3b; one read since H2a)**, between the record
+  and worth changing: `GET /api/snaptrade/broker-figures`, read once per
+  visit when the screen opens. Each figure the broker refused, or failed to
+  give, is said per account in words, "Your broker refused to give Livermore
+  the return figures for …", never as "none reported" (R63), with one Try
+  again.
   One sentence above both says they are the broker's and that Livermore does
   not see deposits and withdrawals (R53). Returns: one block per account,
   1D, 1W, 1M, YTD, 1Y, ALL and then any other timeframe as sent, printed with
@@ -432,20 +450,23 @@ the top of Plans; the screen is pushed on Plans' stack.
   no accounts does the screen read `/api/snaptrade/accounts`, and with no
   names the blocks say "Account 1", "Account 2". The words are in
   `BrokerFiguresText`.
-- **What opening the screen sends:** `/behavior` for 1Y, `/mirror/timing`,
-  `/performance` and `/balance-history`: four requests, side by side, each
-  once per visit; plus `/accounts` only when the link holds none, and the
+- **What was left out (H2a):** first each reason with its count, largest
+  first, and sales matched only in part, with a link to those trades; then
+  the G1 lines.
+- **What opening the screen sends:** `/behavior` for 1Y, `/mirror/timing` and
+  `/broker-figures`: three requests, side by side, each once per visit (the
+  backend answers the first two from one broker read); plus `/accounts` only when the link holds none, and the
   link's own reads only if nothing else read it first. Plans sends none.
 - **Sample account:** `DemoTrading`: 1Y is a year with an excluded split
   stock, sales with no cost basis, open lots, a split accounted for and fees;
-  6M and 1M are a short recent stretch. Timing: `DemoTrading.timing` (two habits shown, a third not; 31 of 38 positions measured) with `-demoTimingNone`, `-demoTimingDown`, `-demoTimingTooMany`, `-demoTimingSlow`. `-demoTradingAt worth|timing|leftout` and `-demoTradingRange 1M|6M|1Y` (DEBUG) open on a block or range (also `broker`, `values-0`, `values-1`). Broker figures: `DemoBrokerFigures` (six timeframes on one day; a year of weekly values, three weeks with none) with `-demoBrokerMixed` (a second, unnamed account in CAD with mixed days, a missing figure and an unknown timeframe), `-demoBrokerNone`, `-demoBrokerDown`, `-demoReturnsDown`, `-demoBrokerTooMany`, `-demoBrokerSlow`. Launch arguments `-demoTradingNone`,
+  6M and 1M are a short recent stretch. Timing: `DemoTrading.timing` (two habits shown, a third not; 31 of 38 positions measured) with `-demoTimingNone`, `-demoTimingDown`, `-demoTimingTooMany`, `-demoTimingSlow`. `-demoTradingAt worth|timing|leftout` and `-demoTradingRange 1M|6M|1Y` (DEBUG) open on a block or range (also `broker`, `values-0`, `values-1`). Broker figures: `DemoBrokerFigures` (six timeframes on one day; a year of weekly values, three weeks with none) with `-demoBrokerMixed` (a second, unnamed account in CAD with mixed days, a missing figure and an unknown timeframe), `-demoBrokerNone`, `-demoBrokerDown`, `-demoReturnsDown`, `-demoBrokerRefused` (both refused, as Jimmy's broker answered), `-demoBrokerTooMany`, `-demoBrokerSlow`. Every answer carries a coverage block counted from the trade rows `/trades` returns, so the two agree; `-demoTradingUnread` names an account that could not be read. Launch arguments `-demoTradingNone`,
   `-demoTradingOpen`, `-demoTradingSalesOnly`, `-demoTradingMixed`, `-demoTradingBrokerDown`, `-demoTradingTooMany`,
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12) and `BrokerFiguresTests` (13) with the generated client; the
+- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12), `BrokerFiguresTests` (14) and `TradeCoverageTests` (11) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
-  (`docs/ios-polish/g1/`, `g2/`, `g3/`). Not checked against a real linked account.
+  (`docs/ios-polish/g1/`, `g2/`, `g3/`, `h2a/`). Not checked against a real linked account.
 
 ## Plans: trades kept from the trade screen (revamp B4)
 

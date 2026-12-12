@@ -196,11 +196,13 @@ public enum TradingRecordText {
         if record.totalSells == 0 {
             add("No sales in this range.")
         } else if unmatched == 0 {
-            add("Every sale had its purchase in this range.")
+            // Slice H: each sale is matched against the broker's whole
+            // history, not only this range (R59).
+            add("Every sale was matched to its purchase in your broker's history.")
         } else {
             let symbols = (record.unmatchedSellSymbols ?? []).joined(separator: ", ")
             let what = unmatched == 1 ? "1 sale" : "\(unmatched) sales"
-            add("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") closed a position opened before this range. There is no cost basis for \(unmatched == 1 ? "it" : "them") here, so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
+            add("\(what)\(symbols.isEmpty ? "" : " (\(symbols))") sold shares bought before your broker's history starts. There is no cost basis for \(unmatched == 1 ? "it" : "them"), so \(unmatched == 1 ? "it is" : "they are") left out of the profit and loss.")
         }
 
         let open = record.openLots ?? 0

@@ -149,9 +149,8 @@ struct YourTradingView: View {
                     // the range (G3b, R53, R54).
                     BrokerFiguresSection(
                         returns: store.returns ?? .loading, values: store.values ?? .loading,
-                        names: store.accountNames,
-                        retryReturns: { Task { await store.loadReturns(force: true) } },
-                        retryValues: { Task { await store.loadValues(force: true) } }
+                        refusals: store.refusals, names: store.accountNames,
+                        retry: { Task { await store.loadFigures(force: true) } }
                     )
                     if let record = store.state(range)?.record {
                         WorthChangingSection(record: record, asked: ask)
@@ -161,7 +160,7 @@ struct YourTradingView: View {
                         Task { await store.loadTiming(force: true) }
                     }
                     if let record = store.state(range)?.record {
-                        LeftOutSection(record: record)
+                        LeftOutSection(record: record, range: range)
                     }
                 }
             }
@@ -180,13 +179,13 @@ struct YourTradingView: View {
         }
         .task(id: isOpen) {
             guard isOpen else { return }
-            // Timing and the broker's two figures load side by side, each
-            // once per visit; names come from the link when it has them.
+            // Timing and the broker's figures load side by side, each once
+            // per visit; names come from the link when it has them. The
+            // trade list is read only when opened (H2a).
             async let timing: Void = store.loadTiming()
-            async let returns: Void = store.loadReturns()
-            async let values: Void = store.loadValues()
+            async let figures: Void = store.loadFigures()
             async let names: Void = store.nameAccounts(known: link.accounts)
-            _ = await (timing, returns, values, names)
+            _ = await (timing, figures, names)
         }
         .refreshable {
             if isOpen { await store.load(range, force: true) } else { await link.refresh() }
@@ -209,13 +208,15 @@ struct YourTradingView: View {
         case .loading:
             loadingSection
         case .loaded(let record):
-            RecordSections(record: record, asked: ask)
+            RecordSections(record: record, asked: ask, range: range, names: store.accountNames)
         case .nothingClosed(let record), .earlierSalesOnly(let record):
             Section {
                 Text(TradingRecordText.dates(record, asked: ask)).font(.footnote).foregroundStyle(.inkSecondary)
                 Text(state.line ?? "").foregroundStyle(.inkSecondary)
+                CoverageLines(coverage: record.coverage, range: range, names: store.accountNames)
             } header: { Text("The record").sectionByline() }
             .accessibilityIdentifier("your-trading-nothing-closed")
+            EveryTradeSection(range: range)
         case .noTrades:
             Section {
                 Text(TradingRecordText.asked(ask)).font(.footnote).foregroundStyle(.inkSecondary)
@@ -256,6 +257,8 @@ struct YourTradingView: View {
 private struct RecordSections: View {
     let record: TradingBehavior
     let asked: TradingAsk
+    let range: TradingRange
+    let names: [String: String]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -287,12 +290,20 @@ private struct RecordSections: View {
                 if let block = TradingRecordText.winRate(record) {
                     WinRateView(block: block)
                 }
-                if let held = TradingRecordText.held(record) {
-                    HeldView(held: held)
-                }
+                // What the answer rests on, and when it was read (R61, R64).
+                CoverageLines(coverage: record.coverage, range: range, names: names)
             }
             .padding(.vertical, 6)
         } header: { Text("The record").sectionByline() }
+        .accessibilityIdentifier("your-trading-answer")
+
+        EveryTradeSection(range: range)
+
+        if let held = TradingRecordText.held(record) {
+            Section {
+                HeldView(held: held)
+            } header: { Text("How long you held").sectionByline() }
+        }
 
         if let most = record.topSymbolsByTrades, !most.isEmpty {
             Section {
@@ -392,7 +403,7 @@ private struct SymbolRow: View {
     var body: some View {
         AdaptiveRow(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(symbol.symbol).font(.body.weight(.semibold))
+                Text(TradeCoverageText.symbol(symbol)).font(.body.weight(.semibold))
                 Text(detail).font(.footnote).foregroundStyle(.inkSecondary)
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
@@ -486,9 +497,9 @@ private struct WorthChangingSection: View {
 private struct BrokerFiguresSection: View {
     let returns: BrokerReturnsState
     let values: BrokerValuesState
+    let refusals: [BrokerFigureRefusal]
     let names: [String: String]
-    let retryReturns: () -> Void
-    let retryValues: () -> Void
+    let retry: () -> Void
 
     var body: some View {
         Section {
@@ -497,6 +508,11 @@ private struct BrokerFiguresSection: View {
                 .accessibilityIdentifier("broker-whose")
             returnsBlock
             valuesBlock
+            // One Try again for both refused blocks: they come from one read.
+            if returns == .refused || values == .refused {
+                Button("Try again", action: retry).buttonStyle(.borderless)
+                    .accessibilityIdentifier("broker-refused-retry")
+            }
         } header: { Text("Your broker's figures").sectionByline() }
         .id("broker")
     }
@@ -510,8 +526,26 @@ private struct BrokerFiguresSection: View {
             ForEach(Array(BrokerFiguresText.returns(rates, names: names).enumerated()), id: \.offset) { _, group in
                 ReturnGroupView(group: group)
             }
+            refused("returns", id: "broker-returns-refused")
+        case .refused:
+            refused("returns", id: "broker-returns-refused")
         default:
-            failure(returns.line ?? "", canRetry: returns.canRetry, retry: retryReturns, id: "broker-returns-line")
+            failure(returns.line ?? "", canRetry: returns.canRetry, retry: retry, id: "broker-returns-line")
+        }
+    }
+
+    /// Each account the broker refused this figure for, in words (R63).
+    @ViewBuilder
+    private func refused(_ figure: String, id: String) -> some View {
+        let lines = BrokerFiguresText.refusals(refusals, figure: figure, names: names)
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(lines, id: \.self) { line in
+                    Text(line).font(.subheadline).foregroundStyle(Color.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityIdentifier(id)
         }
     }
 
@@ -524,8 +558,11 @@ private struct BrokerFiguresSection: View {
             ForEach(Array(BrokerFiguresText.values(points, names: names).enumerated()), id: \.offset) { index, series in
                 ValueSeriesView(series: series).id("values-\(index)")
             }
+            refused("values", id: "broker-values-refused")
+        case .refused:
+            refused("values", id: "broker-values-refused")
         default:
-            failure(values.line ?? "", canRetry: values.canRetry, retry: retryValues, id: "broker-values-line")
+            failure(values.line ?? "", canRetry: values.canRetry, retry: retry, id: "broker-values-line")
         }
     }
 
@@ -793,9 +830,22 @@ private struct AgainstYouView: View {
 /// Every line, always on screen, never collapsed.
 private struct LeftOutSection: View {
     let record: TradingBehavior
+    let range: TradingRange
 
     var body: some View {
         Section {
+            // Every trade left out, by reason, with its count (H2a, R58).
+            let byReason = TradeCoverageText.leftOut(record.coverage)
+            ForEach(byReason, id: \.self) { line in
+                Text(line).font(.footnote).foregroundStyle(Color.caution)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !byReason.isEmpty {
+                NavigationLink { TradeListView(range: range, filter: .leftOut) } label: {
+                    Text("See the trades left out").font(.footnote)
+                }
+                .accessibilityIdentifier("your-trading-left-out-list")
+            }
             ForEach(Array(TradingRecordText.leftOut(record).enumerated()), id: \.offset) { _, line in
                 Text(line.text).font(.footnote)
                     .foregroundStyle(line.dropsAStock ? Color.caution : .inkSecondary)
@@ -804,5 +854,159 @@ private struct LeftOutSection: View {
         } header: { Text("What was left out").sectionByline() }
         .id("leftout")
         .accessibilityIdentifier("your-trading-left-out")
+    }
+}
+
+// MARK: - What the answer rests on (H2a, R58, R61, R63, R64)
+
+/// The count of trades read and left out, which opens the list; any account
+/// that could not be read; and when the record was read.
+private struct CoverageLines: View {
+    let coverage: TradeCoverage?
+    let range: TradingRange
+    let names: [String: String]
+
+    var body: some View {
+        if let count = TradeCoverageText.readCount(coverage) {
+            VStack(alignment: .leading, spacing: 6) {
+                NavigationLink {
+                    TradeListView(range: range, filter: (coverage?.leftOut ?? 0) > 0 ? .leftOut : .all)
+                } label: {
+                    Text(count).font(.subheadline.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("your-trading-read-count")
+                if let main = TradeCoverageText.mainReason(coverage) {
+                    Text(main).font(.subheadline).foregroundStyle(.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("your-trading-main-reason")
+                }
+                if let unread = TradeCoverageText.unread(coverage, names: names) {
+                    Text(unread).font(.subheadline).foregroundStyle(Color.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("your-trading-unread")
+                }
+                Text(TradeCoverageText.readTime(coverage)).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("your-trading-read-time")
+            }
+        }
+    }
+}
+
+/// The row that opens every trade in the range.
+private struct EveryTradeSection: View {
+    let range: TradingRange
+
+    var body: some View {
+        Section {
+            NavigationLink { TradeListView(range: range, filter: .all) } label: {
+                Label("Every trade in this range", systemImage: "list.bullet.rectangle")
+                    .labelStyle(AdaptiveLabelStyle())
+            }
+            .accessibilityIdentifier("your-trading-every-trade")
+        }
+        .id("trades")
+    }
+}
+
+// MARK: - The trade list (H2a)
+
+/// Every buy, sale and option event in the range, each with its status in
+/// words. Read when opened, never with the screen (R54).
+struct TradeListView: View {
+    @Environment(AppSession.self) private var session
+    let range: TradingRange
+    @State var filter: TradeFilter
+
+    private var store: TradingRecordStore { session.tradingRecord }
+
+    var body: some View {
+        List {
+            Group {
+                if session.isDemo { SampleDataNotice() }
+                Section {
+                    Picker("Show", selection: $filter) {
+                        ForEach(TradeFilter.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("trade-list-filter")
+                    if let asked = store.asked[range] {
+                        Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
+                    }
+                }
+                switch store.trades[range] ?? .loading {
+                case .loading:
+                    Section {
+                        ForEach(0..<6, id: \.self) { _ in SkeletonBlock(height: 44) }
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("Reading your trades")
+                case .loaded(let list):
+                    let rows = filter.rows(list)
+                    Section {
+                        if rows.isEmpty {
+                            Text(filter == .leftOut ? "No trade was left out in this range." : "No buys or sales in this range.")
+                                .foregroundStyle(.inkSecondary)
+                        }
+                        ForEach(rows, id: \.row) { TradeRowLine(row: $0) }
+                    } footer: {
+                        if let tally = TradeCoverageText.tally(list.coverage) {
+                            Text(tally).font(.footnote)
+                        }
+                    }
+                    .accessibilityIdentifier("trade-list-rows")
+                case let state:
+                    Section {
+                        Text(state.line ?? "").foregroundStyle(.inkSecondary)
+                        Button("Try again") { Task { await store.loadTrades(range, force: true) } }
+                    }
+                }
+            }
+            .listRowBackground(Color.surface)
+        }
+        .screenBackground()
+        .navigationTitle(filter == .leftOut ? "Trades left out" : "Every trade")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task { await store.loadTrades(range) }
+        .refreshable { await store.loadTrades(range, force: true) }
+    }
+}
+
+/// One trade: what was done, in what, and what became of it.
+private struct TradeRowLine: View {
+    let row: BrokerTradeRow
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(TradeCoverageText.side(row)) \(TradeCoverageText.instrument(row))")
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                if let day = TradingRecordText.day(row.date) {
+                    Text(day).font(.footnote).foregroundStyle(.inkSecondary)
+                }
+            }
+            if let quantity = TradeCoverageText.quantity(row) {
+                Text(quantity).font(.footnote.monospacedDigit()).foregroundStyle(.inkSecondary)
+            }
+            Text(TradeCoverageText.status(row)).font(.footnote)
+                .foregroundStyle(statusColor)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var statusColor: Color {
+        switch row.status {
+        case "counted": row.realised.map(moneyColor) ?? .inkSecondary
+        case "open": .inkSecondary
+        default: .caution
+        }
     }
 }

@@ -89,11 +89,13 @@ public enum TradingRecordState: Equatable, Sendable {
     case loading
     /// No trade of any kind in the range.
     case noTrades
-    /// Bought in the range and closed nothing in it. Any sales closed
-    /// positions opened before the range.
+    /// Bought in the range and closed nothing in it. Since Slice H a sale is
+    /// matched against the broker's whole history (R59), so any sale here was
+    /// of shares bought before that history starts.
     case nothingClosed(TradingBehavior)
-    /// Sold in the range, bought nothing in it: every sale closed a position
-    /// opened before the range, so none has a cost to measure against.
+    /// Sold in the range with nothing closed: every sale was of shares bought
+    /// before the broker's history starts, so none has a cost to measure
+    /// against.
     case earlierSalesOnly(TradingBehavior)
     case loaded(TradingBehavior)
     /// 502 or 503: the broker could not be read.
@@ -129,9 +131,9 @@ public enum TradingRecordState: Equatable, Sendable {
         case .loading, .loaded: nil
         case .noTrades: "No trades in this range."
         case .nothingClosed(let record) where record.totalSells > 0:
-            "You bought in this range, and your sales in it closed positions opened before it, so no trade both opened and closed in this range."
+            "You bought in this range, and your sales in it were of shares bought before your broker's history starts, so no trade closed in this range has a cost to measure against."
         case .nothingClosed: "You bought in this range but haven't closed a position yet, so there is nothing to measure until you sell."
-        case .earlierSalesOnly: "You sold in this range, but the shares were bought before it, so there is no cost to measure the sales against."
+        case .earlierSalesOnly: "You sold in this range, but the shares were bought before your broker's history starts, so there is no cost to measure the sales against."
         case .brokerUnreadable: "Your broker couldn't be read just now."
         case .tooManyReads: "Your trading has been read too many times in the last hour. Try again later."
         case .failed(let message): message
@@ -168,10 +170,13 @@ public final class TradingRecordStore {
     /// The timing block (G2): one read per visit, apart from the ranges. Its
     /// route answers 429 past 30 reads an hour.
     public private(set) var timing: TradingTimingState?
-    /// The broker's own figures (G3b): two reads per visit, each loading and
-    /// failing alone.
+    /// The broker's own figures (G3b): one read per visit since H2a
+    /// (`/broker-figures`), with each refused figure named per account.
     public private(set) var returns: BrokerReturnsState?
     public private(set) var values: BrokerValuesState?
+    public private(set) var refusals: [BrokerFigureRefusal] = []
+    /// The trade list per range (H2a): read only when the list is opened.
+    public private(set) var trades: [TradingRange: TradeListState] = [:]
     /// Account names as Brokerage shows them, keyed by account id.
     public private(set) var accountNames: [String: String] = [:]
     /// Bumped at sign-out, so an answer still on its way is dropped.
@@ -253,35 +258,45 @@ public final class TradingRecordStore {
         }
     }
 
-    /// Reads the broker's return figures once per visit; `force` reads again.
-    public func loadReturns(force: Bool = false) async {
-        if !force, returns != nil { return }
+    /// Reads the broker's figures once per visit; `force` reads again. One
+    /// answer feeds both blocks; a refusal is kept with its account (R63).
+    public func loadFigures(force: Bool = false) async {
+        if !force, returns != nil, values != nil { return }
         returns = .loading
-        let started = generation
-        do throws(APIFailure) {
-            let rows = try await service.performance()
-            guard started == generation else { return }
-            returns = BrokerReturnsState(rates: rows)
-        } catch {
-            guard started == generation else { return }
-            if error == .notSignedIn { onSessionExpired?() }
-            returns = BrokerReturnsState(failure: error)
-        }
-    }
-
-    /// Reads the account values once per visit; `force` reads again.
-    public func loadValues(force: Bool = false) async {
-        if !force, values != nil { return }
         values = .loading
         let started = generation
         do throws(APIFailure) {
-            let rows = try await service.balanceHistory()
+            let answer = try await service.brokerFigures()
             guard started == generation else { return }
-            values = BrokerValuesState(points: rows)
+            let refused = answer.refused ?? []
+            refusals = refused
+            returns = BrokerReturnsState(rates: answer.returns ?? [], refused: refused.contains { $0.figure == "returns" })
+            values = BrokerValuesState(points: answer.values ?? [], refused: refused.contains { $0.figure == "values" })
         } catch {
             guard started == generation else { return }
             if error == .notSignedIn { onSessionExpired?() }
+            refusals = []
+            returns = BrokerReturnsState(failure: error)
             values = BrokerValuesState(failure: error)
+        }
+    }
+
+    /// Reads the trade list for `range` once per visit; `force` reads again.
+    /// The list is asked with the dates the record was asked with, so the
+    /// two always describe the same range (R50).
+    public func loadTrades(_ range: TradingRange, force: Bool = false) async {
+        if !force, let state = trades[range], !state.canRetry { return }
+        trades[range] = .loading
+        let started = generation
+        let ask = asked[range] ?? range.asked(on: today())
+        do throws(APIFailure) {
+            let list = try await service.trades(startDate: ask.start)
+            guard started == generation else { return }
+            trades[range] = .loaded(list)
+        } catch {
+            guard started == generation else { return }
+            if error == .notSignedIn { onSessionExpired?() }
+            trades[range] = TradeListState(failure: error)
         }
     }
 
@@ -290,6 +305,8 @@ public final class TradingRecordStore {
         timing = nil
         returns = nil
         values = nil
+        refusals = []
+        trades = [:]
         accountNames = [:]
         states = [:]
         asked = [:]
