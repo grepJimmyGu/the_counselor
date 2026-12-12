@@ -86,7 +86,7 @@ struct TradingTimingTests {
         let year = try await record(DemoTrading.year)
         let ceiling = try #require(WorthChangingText.ceiling(year))
         #expect(ceiling.headline == "up to $2,382.85")
-        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once.")
+        #expect(ceiling.sentence == "In this range, across 3 parts: when you sold, fees, the prices you filled at. Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once.")
         #expect(WorthChangingText.noCeilingLine(year) == nil)
 
         // Fees alone are money already paid, not a decision: no headline.
@@ -106,11 +106,11 @@ struct TradingTimingTests {
     @Test("fees are never called a decision: fees only, fees and one part, fees and two", arguments: [
         (#"{"dollars":6.0,"exit_gap":0.0,"fees":6.0,"execution":0.0,"components":["fees"]}"#, nil as String?),
         (#"{"dollars":46.0,"exit_gap":40.0,"fees":6.0,"execution":0.0,"components":["exit_gap","fees"]}"#,
-         "In this range, across 2 parts: when you sold, fees. That is a ceiling, not an expectation: fees are what you paid; the other part assumes a different decision went perfectly."),
+         "In this range, across 2 parts: when you sold, fees. Fees are what you paid; the other part assumes a different decision went perfectly."),
         (#"{"dollars":56.0,"exit_gap":40.0,"fees":6.0,"execution":10.0,"components":["exit_gap","fees","execution"]}"#,
-         "In this range, across 3 parts: when you sold, fees, the prices you filled at. That is a ceiling, not an expectation: fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+         "In this range, across 3 parts: when you sold, fees, the prices you filled at. Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."),
         (#"{"dollars":50.0,"exit_gap":40.0,"fees":0.0,"execution":10.0,"components":["exit_gap","execution"]}"#,
-         "In this range, across 2 parts: when you sold, the prices you filled at. That is a ceiling, not an expectation: each part assumes a different decision went perfectly, and you could not have taken all of them at once."),
+         "In this range, across 2 parts: when you sold, the prices you filled at. Each part assumes a different decision went perfectly, and you could not have taken all of them at once."),
     ])
     func feesAreNotADecision(roll: String, sentence: String?) async throws {
         let json = DemoTrading.recent.replacingOccurrences(

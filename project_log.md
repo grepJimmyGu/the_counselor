@@ -8,6 +8,28 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-12 — Slice I2: "The most it could come to", drawn (phone)
+
+The ceiling moves from a collapsed detail to an open block under "What to
+change" (which goes in I3), following the range.
+
+- Headline with "A ceiling, not an expectation" directly under it (the
+  sentence below no longer repeats it; its tests changed openly).
+- One bar in three numbered parts (when you sold, the prices you filled at,
+  fees), each row with dollars and its count ("34 of 39 sales", "80 of 87
+  fills"; fees "paid, not measured": the API has no count for them). The
+  existing notes stay.
+- Sales, two sides: a bar from a centre line, well timed left, early right
+  (hatched), each labelled, with the close they were priced at; only when
+  both sides exist.
+- Fills: a low-to-high strip, the midpoint ticked, ▲ the average buy and
+  ▼ the average sale at their exact percentiles.
+- By stock: `exit_gap.by_symbol` as a table, both signs, eight then "Show all".
+- Every chart has its numbers as text, a spoken summary, and marks that are
+  not colour alone; holds at the largest text size and in dark. Strips in
+  `docs/ios-polish/i2/`.
+- Verified: iOS 513 passed (7 new).
+
 ## 2026-12-12 — Slice I1: every measured position, and the exit figure per stock (backend)
 
 Revamp Slice I ("Your trading", third pass), the backend part. Additive; no

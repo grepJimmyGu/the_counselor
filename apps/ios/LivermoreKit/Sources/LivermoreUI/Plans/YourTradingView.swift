@@ -156,9 +156,11 @@ struct YourTradingView: View {
                         )
                     }
                     if let record = store.state(range)?.record {
+                        // I2: the ceiling, drawn and open, from the same
+                        // answer, so it follows the range (R76–R79).
+                        CeilingSection(record: record, asked: ask)
                         EveryTradeSection(range: range)
                         RecordDetailsSection(record: record, expanded: binding("record"))
-                        WorthChangingSection(record: record, asked: ask, expanded: binding("worth"))
                     }
                     // H4: the two details below wait for the record's answer,
                     // so their headers do not appear and then jump down when
@@ -222,7 +224,7 @@ struct YourTradingView: View {
     private static var openAtLaunch: Set<String> {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demoTradingOpenDetails") {
-            return ["record", "worth", "timing", "broker", "leftout"]
+            return ["record", "timing", "broker", "leftout"]
         }
         #endif
         return []
@@ -515,80 +517,6 @@ private struct SymbolRow: View {
         var text = "\(symbol.buys) \(symbol.buys == 1 ? "buy" : "buys"), \(symbol.sells) \(symbol.sells == 1 ? "sale" : "sales")"
         if symbol.avgHoldingDays != nil { text += " · held \(TradingRecordText.days(symbol.avgHoldingDays)) on average" }
         return text
-    }
-}
-
-// MARK: - Worth changing (G2, R51)
-
-/// From the same answer as the record, so it follows the range picked and
-/// the record's dates. Nothing shows when the answer has no part of it.
-private struct WorthChangingSection: View {
-    let record: TradingBehavior
-    let asked: TradingAsk
-    @Binding var expanded: Bool
-
-    var body: some View {
-        let ceiling = WorthChangingText.ceiling(record)
-        let none = WorthChangingText.noCeilingLine(record)
-        let exits = WorthChangingText.exits(record)
-        let fills = WorthChangingText.fills(record)
-        if ceiling != nil || none != nil || exits != nil || fills != nil {
-            Section {
-                if expanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    // The record's own dates: this block is the same answer (R50).
-                    Text(TradingRecordText.asked(asked)).font(.footnote).foregroundStyle(.inkSecondary)
-                    if let ceiling {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(ceiling.headline).heroFont()
-                                .accessibilityIdentifier("worth-changing-ceiling")
-                            Text(ceiling.sentence).font(.subheadline)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                        if let parts = WorthChangingText.parts(record) {
-                            // The headline's own three parts, which add to it.
-                            VStack(alignment: .leading, spacing: 6) {
-                                ForEach(parts.rows, id: \.label) { FigureRow(label: $0.label, value: $0.value) }
-                                ForEach(parts.notes, id: \.self) { note in
-                                    Text(note).font(.footnote).foregroundStyle(.inkSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                            .accessibilityIdentifier("worth-changing-parts")
-                        }
-                    } else if let none {
-                        Text(none).font(.subheadline).foregroundStyle(.inkSecondary)
-                            .accessibilityIdentifier("worth-changing-no-ceiling")
-                    }
-                    if let exits { part("When you sold", exits, id: "worth-changing-exits") }
-                    if let fills { part("The prices you filled at", fills, id: "worth-changing-fills") }
-                }
-                .padding(.vertical, 6)
-                }
-            } header: { DetailHeader(title: "The most it could come to", expanded: $expanded) }
-        // H4: collapsed details stack as one group; an opened one keeps
-        // the normal space before the next.
-        .detailSpacing(expanded)
-            .id("worth")
-        }
-    }
-
-    private func part(_ title: String, _ lines: [String], id: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                Text(line).font(.subheadline)
-                    .foregroundStyle(index == lines.count - 1 ? Color.inkSecondary : .primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.well, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
     }
 }
 

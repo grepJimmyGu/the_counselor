@@ -78,6 +78,9 @@ public enum WorthChangingText {
     ]
 
     /// The headline and the sentence beside it, only for a ceiling above zero.
+    /// "A ceiling, not an expectation" sits directly under the headline
+    /// (`CeilingBlock.notAnExpectation`, I2), so the sentence does not say it
+    /// again.
     public struct Ceiling: Equatable, Sendable {
         public let headline: String
         public let sentence: String
@@ -94,15 +97,15 @@ public enum WorthChangingText {
         let why: String
         switch (roll.fees > 0, counterfactuals(roll)) {
         case (true, 1):
-            why = "fees are what you paid; the other part assumes a different decision went perfectly."
+            why = "Fees are what you paid; the other part assumes a different decision went perfectly."
         case (true, _):
-            why = "fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."
+            why = "Fees are what you paid; each other part assumes a different decision went perfectly, and you could not have taken all of them at once."
         default:
-            why = "each part assumes a different decision went perfectly, and you could not have taken all of them at once."
+            why = "Each part assumes a different decision went perfectly, and you could not have taken all of them at once."
         }
         return Ceiling(
             headline: "up to \(MoneyText.plain(roll.dollars))",
-            sentence: "In this range\(across). That is a ceiling, not an expectation: \(why)"
+            sentence: "In this range\(across). \(why)"
         )
     }
 
