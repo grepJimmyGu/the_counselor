@@ -63,18 +63,16 @@ phases` in Railway's log. Counts the matcher does not handle become a fix.
 message) and e-mail recipients.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
-**In flight (2026-12-12):** Today ranks a cash-like fund first (SGOV: a
-5-cent day is 2.2× its 2.2-cent normal day). Two fixes sent to the builder
-with Jimmy's go: a floor on the normal day (0.25% of price, to be checked),
-and the ex-dividend day measured with the payout added back. No PR yet; it
-merges only when Jimmy names it. Detail in REVAMP_BUILD_WATCH.md.
 **Slice I is merged (2026-12-12, 10:52am PST):** "Your trading, third pass".
 I1 #450 at `32af23e` (backend, deployed, fields live); I2 + I3 + I4 through
-#453 at `2164f65`; #451 and #452 closed as landed through #453. `main` is at
-`2164f65`; 515 package tests. The planning session's authority to merge ended
+#453 at `2164f65`; #451 and #452 closed as landed through #453. 515 package
+tests at that commit. The planning session's authority to merge ended
 with #453. Not verified: Jimmy's real record, VoiceOver on a device.
-**Open PRs:** #449 (Today floor; passed review, needs main merged in for
-openapi.json, merges only when Jimmy names it) and #399 (these docs).
+**Today floor merged (2026-12-12, 11:28am PST):** #449 at `6aac0f0`, named
+by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
+`range_below_floor`, SHY still rated. `main` is at `6aac0f0`. Not verified:
+`dividend_amount` on production's ex-dividend bars.
+**Open PRs:** #399 (these docs) only.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the

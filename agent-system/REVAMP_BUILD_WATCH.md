@@ -1722,3 +1722,20 @@ against main is line for line the one reviewed at 6158af6. On the review
 checkout: backend 3,644 passed, phone 520 passed. Title now says 0.10% and
 "ex-dividend corrects the rating, not the move". GitHub: mergeable; its iOS
 and Postgres checks re-running. Merges only when Jimmy names it.
+
+### Today floor, PR #449: merged at 6aac0f0 (2026-12-12, 11:28am PST)
+
+Jimmy: "merge 449". Squashed on 316e682 with the four required checks green;
+main's tree equals the reviewed tree. Railway deployed 6aac0f0; `/health`
+200. Production, `GET /api/today/moves`, session Dec 11:
+
+| | Move | Normal day | Ratio | Below floor |
+|---|---|---|---|---|
+| SGOV | +0.050% | 0.022% | none | yes: "Its normal day is under 0.10% of its price…" |
+| SHY | +0.135% | 0.207% | 0.65 | no |
+| AAPL | −0.814% | 2.079% | −0.39 | no |
+
+Not verified by anyone: `dividend_amount` on production's ex-dividend bars
+(no `ex_dividend` on these five rows; none went ex-dividend that session as
+far as the stored bars say). The phone shows the change once rebuilt from
+main.
