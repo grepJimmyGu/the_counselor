@@ -15,81 +15,191 @@
 
 ---
 
-## Current state — 2026-11-20
+## Current state — 2026-12-11
 
-**`main` is at #382.** Since the last checkpoint (2026-09-10, #365) these landed:
+**`main` is at #447 (`a38b5f2`). The iOS revamp is built, Slice E included.**
+All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
+between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
+The only open PR is #399, which carries the
+plan and these records and waits for Jimmy to name it.
 
-| PR | What it did |
-|---|---|
-| #366, #370 | Search lands on its answer; a screen can keep the rule or keep the names |
-| #367, #368 | Sessions split by role; one results surface scoped, not built |
-| #375 | Market data had gone two months stale: refreshed on a schedule |
-| #373 | **Native iOS app** (`apps/ios`): research, live prices, strategy builder, brokerage, actions |
-| #376 | Quarterly filing analysis from 10-Q / 10-K data |
-| #377 | Password rules, reset by email, Google sign-in for the iOS app |
-| #378 | Portfolio agent v1: monitor, findings, conversation, the Agent tab |
-| #379 | Faster app loading; the agent holds up under many requests |
-| #381, #382 | Options builder (PRD-44 step 1) and its first fix |
+**Slice G, "Your trading" on the phone, is built and merged (2026-12-11):**
+G1 #436, G2 #437, G3a #438 (backend, deployed), G3b #439
+([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice G). A row at the top
+of Plans opens one screen: the record for 1M / 6M / 1Y, the broker's own
+return figures and account value, worth changing, timing over the whole
+record, and what was left out. G3a fixed both broker routes, which read the
+wrong fields. The planning session's merge authority for Slice G has ended.
+Jimmy first used it signed in on 2026-12-11 at 5:06pm PST: the record took
+1.4 to 1.8 s, timing 9.3 s, and his broker refused both of its own figures
+(403).
 
-### Open PRs
+**Slice H, "Your trading" second pass, is built and merged (2026-12-11):**
+H1a #440 and H1b #441 (backend, deployed), H2a #442, H2b #443, H4 #444
+([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice H). Matching runs
+over the broker's whole history, read once an hour; options are their own
+instruments; every buy and sale is counted, still open, or left out with one
+of ten reasons. The screen leads with the answer, then "What to change" (up
+to three items by price, the step as one sentence), then every trade, then
+five collapsed details; H4 was a polish pass with the `ui-ux-pro-max` skill.
+The planning session's merge authority for Slice H has ended.
+**Not verified by anyone:** a real linked account. After Jimmy next opens the
+screen signed in, read Railway's log for `snaptrade: activity_shape` (rows per
+type, how many carry an option symbol, REI count) and `mirror: timing phases`.
+**H3 is built and merged (2026-12-11):** a target and a give-up price on a
+stock already held. #445 (`trade_plans.origin`; a holding's prices judged
+against the price now) and #446 (positions carry `kind` and `as_of`) are
+deployed; #447 is the phone: "N of your M share holdings have no kept trade"
+on the Target and Give-up items, the holdings list, and the screen that keeps
+the two prices. #448 made three INFO lines reach the production log
+(`livermore.snaptrade`, `livermore.trade_history`, `livermore.mirror` only).
+main `a38b5f2`. Every PR of H is merged; the planning session's authority to
+merge ended with them.
+**Still to do:** when Jimmy next opens "Your trading" signed in, read
+`snaptrade: activity_shape`, `trade_history: read` and `mirror: timing
+phases` in Railway's log. Counts the matcher does not handle become a fix.
+**Left off on purpose, Jimmy's to decide:** INFO for the rest of the
+`livermore` loggers, which include `chat_refusal` (the start of a user's chat
+message) and e-mail recipients.
+**Open with Jimmy:** whether a reinvested-dividend lot counts as its own
+closed trade.
 
-| PR | State |
-|---|---|
-| #383 | CI: backend run 22 min → ~3, first checks for the iOS app and the site |
-| #384 | iOS API contract generated from the backend code and checked in CI |
-| #380 | Fresher live quotes (rebase of #374). Needs a decision, not work |
-| #372 | Site stops running compute on every request. **The Vercel account is blocked until this or an account fix lands; the site does not deploy** |
-| #371 | Company page 500 on a long country name |
-| #369 | PRD-26b docs, open since 2026-09-10 |
+**Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
+over:** a website revamp (lighter, readable by AI search, mirroring the
+phone), rows W0 to W6, builder "Website: LivermoreAlpha".
 
-The Vercel check fails on every PR for the reason in #372. Until it is fixed,
-a red Vercel mark carries no information; read the other checks.
+**What the iOS app is now:** two tabs and an Account button.
 
-### Shipped but not yet proven with a real account
+- **Today:** Market today on top (index cards, each opening a trend chart);
+  an Ask bar; the user's stocks as tiles sized by how unusual the last
+  session's move was; prices the user cares about (saved trades and added
+  stocks); where money moved by sector over five weeks; Recently viewed. A new user sees the largest companies.
+- **A company page → Consider a trade:** entry, give-up price and target give
+  the payoff, odds, duration and momentum, sized from a linked broker's
+  account value. "Trade now" hands the order to the user's broker app;
+  "Watch" and "I placed it" save the trade. Livermore places no order.
+- **Plans:** every saved trade, with "Needs you" on top.
+- **Ask:** one question answered only from news and market data the server
+  gathered, naming what it used.
 
-Six features merged on 2026-11-20. The code is tested; these paths have not
-run end to end for a real user, and each is a candidate for "works on the
-sample account only":
+**Two things are built and switched off; only Jimmy turns them on:**
 
-- the agent with a real model and its scheduled scan (needs LLM keys on Railway);
-- Google sign-in on the phone (needs `GOOGLE_IOS_CLIENT_ID`);
-- saving an option plan on production, and the broker ticket against a real broker;
-- any order through a connected brokerage.
+| Setting | What it starts | Cost |
+|---|---|---|
+| `TRADE_MONITOR_ENABLED=true` | Reminders in the app and by email, every 5 minutes in regular hours: entry, give-up, target, and signals turning against a trade | Existing price and email providers |
+| `ASK_ENABLED=true` | Ask answers | One language-model call per question; read `LLM_MODEL` first |
 
-A dedicated test account on production would let a session check signed-in
-flows itself. Today no session can.
+**Nobody has checked** (no session has an account): a signed-in save in
+production, a real linked-account value, a reminder with the monitor on, a
+real Ask answer, the photo picker for the screenshot import, a live market
+session.
+
+The full record (what was decided by default, the issues collected, what only
+Jimmy can do) is [`REVAMP_BUILD_WATCH.md`](REVAMP_BUILD_WATCH.md), "Delivery".
 
 ### Next
 
-- **iOS track** (roadmap Jimmy accepted on 2026-11-20): options step 2,
-  preview and place through the connected broker; step 3, the agent proposes
-  plans from holdings; step 4, backtest on historical chains. Plan and
-  as-built notes: `agent-system/plans/PRD-44-options-builder.md`.
-- **Before more surfaces:** the "not yet proven" list above. Recommended by
-  the session that wrote this, not yet decided by Jimmy.
-- **Known slow path, proposed and not started:** the first view of a company
-  nobody opened that week takes 3–8 s, because its competitor ranking is
-  rebuilt inside the request.
-- **Quant Engine track:** unchanged since 2026-09-10; its order is below.
+- **Slice E, Today's second pass, is built and merged (2026-12-06).** Rows E1
+  to E4 of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6: #417, #418,
+  #420, #421, #423, #424, #425, #427 and #426; `main` is at `30cc8cf`. Today
+  now opens with Market today (short index cards the user chooses by search;
+  33 entries, four on by default); a card opens a trend chart, 1D to 10Y,
+  where a date can be read and a range selected and zoomed; the Watchlist
+  section is gone and its stocks live in "Prices you care about"; both
+  sections have Add. The planning session merged these at Jimmy's word
+  (Slice E only; that authority ends here) and ran the index-history backfill
+  (14 symbols, 54,608 rows).
+- **Checked after the last merge (2026-12-06, production, read-only):** all 33
+  entries and 9 ranges answer; 229 range changes and 77,964 ten-year points
+  agree with an outside source; all 33 cards equal the outside close and day
+  move. Every Today and panel request answers in under 0.8 s; a company page
+  opened before answers in under 1 s, and one nobody opened that week took
+  6.2 s (the known rebuild in the request path, not part of this slice). The
+  table is in `REVAMP_BUILD_WATCH.md`, "Slice E, delivery".
+- **Switched off, waiting on Jimmy:** the top 3 and bottom 3 stocks. Neither
+  quote provider serves more than one quote per call on our plans, so ranking
+  522 stocks live costs 522 calls per refresh. The panel says "Livermore isn't
+  ranking this index's stocks yet." until he chooses: a daily price job with
+  the ranking as of the last close (recommended; it is issue 33), a paid plan
+  with bulk quotes, or paced single calls. Do not hammer
+  `/api/today/markets/sp500/movers` in production.
+- **Not yet seen:** the daily refresh's first real run (Monday 2026-12-07,
+  5:40pm New York); the panel during a live session; anything signed in.
+- **Slice F, the polish pass on the iOS app, is built and merged
+  (2026-12-06):** #428 to #434, `main` at `018b9d4`. Readable contrast,
+  44-point tap areas, large text sizes, Reduce Motion, the look Jimmy chose
+  ("Ledger"), and three truth fixes (a rounded zero, the Today tiles, a stale
+  sector row's date, R45). Structure, numbers and requests unchanged. The
+  record is `REVAMP_BUILD_WATCH.md`, "Slice F, delivery"; the audit is
+  `docs/ios-polish/F0_AUDIT.md`. The planning session merged these at Jimmy's
+  word ("You merge them"); that authority ended with #434. **Not done:** a
+  live VoiceOver pass on Today and the panel (the builder's desktop-access
+  prompt was never answered).
+- **Sentiment zero-score fix, merged and deployed (2026-12-06, #435):** a
+  score stored as 0 is now read back from the cache as 0, not as its default.
+  Jimmy named it ("Yes, fix the zero-score bug and you merge it"); the
+  planning session merged that PR only. Proof is the regression test; no
+  cached summary existed to read at deploy time.
+- **Jimmy tries it on his phone**, then decides the two switches.
+- **The website** follows only after he has seen the iOS version, with its own
+  plan. It still has strategies, positions, templates and exits; the app no
+  longer does.
+- **Follow-ups waiting for his word**, none started: delete the unlinked
+  screens (Strategies, Agent, Actions, the order tickets); a daily price
+  refresh over the whole large-company list; cleaning 33 dead tickers out of
+  that list; rate limits on the public routes; trending on Reddit and X
+  (parked until a data source is chosen); push notifications (waits for the
+  Apple Developer account).
+### Waiting on Jimmy (collected 2026-12-06, at his request, to finish later)
 
-### Needs Jimmy
+None of these blocks Slice E.
 
-- Vercel: unblock the account or merge #372.
-- Railway: LLM keys for the agent, `GOOGLE_IOS_CLIENT_ID`; `railway login`
-  so sessions can read logs.
-- A production test account for verification.
-- Decisions on #380, #371 and #369: merge or close.
+From the finished build:
 
-### Two things about this machine that will mislead you
+1. Try the app signed in on his phone. Only there: the first saved trade
+   (which proves `trade_plans` exists in production), a real account value, a
+   reminder, a real Ask answer, the photo picker.
+2. Reminders: `TRADE_MONITOR_ENABLED=true` on Railway, then redeploy.
+3. Ask: `ASK_ENABLED=true` when he wants it on. `LLM_MODEL` on Railway is
+   gpt-4o-mini (read 2026-12-06), so about $0.0004 an answer and $1.60 on the
+   worst possible day.
+4. Name PR #399 (the plan and these records).
+5. Two wording fixes on Ask, his word needed before the builder touches them:
+   the privacy line does not say the server keeps each question and answer;
+   the sample NVDA answer says 2.3× a normal day while the sample tile says
+   0.8×.
+6. Say when the builder may tidy its worktree
+   (`/Users/jimmygu/the_counselor-options`) and scratch folder.
+7. Decide, none started: delete the unlinked screens; a daily price refresh
+   over the large-company list (issue 33); remove 33 dead tickers (issue 32);
+   rate limits on public routes (issue 30); the website revamp.
 
-- **The canonical root is stale.** `/Users/jimmygu/the_counselor` had `main`
-  17 PRs behind `origin/main` on 2026-11-20, with files older than that and
-  about 200 entries in `git status`. Branch from `origin/main` and read code
-  from your own worktree.
-- **The default `python3` is 3.9 with an unpinned FastAPI** (0.128, not the
-  0.115.12 in `requirements.txt`). Tests pass on it, but anything that depends
-  on the schema's exact shape does not match production. Use an environment
-  built from `requirements.txt` for that (`apps/ios/README.md` has the command).
+For Slice E:
+
+8. (Settled 2026-12-06: the planning session merges the Slice E PRs.)
+9. (Done 2026-12-06: he signed the Railway tool in; the planning session
+   runs the index-history backfill.)
+10. Only if he wants real industry index numbers rather than their funds:
+    choose a paid data source.
+10b. Top and bottom stocks exist for the S&P 500 card only (asked
+    2026-12-06). For the Dow, the Nasdaq-100 fund, the Russell 2000 and the
+    industry funds he chooses a source for member lists: the fund issuers'
+    published holdings (free) or a paid provider plan (the provider's lists
+    return 402 today).
+
+Older, still on record in `docs/PROJECT_BACKLOG.md` §2 (not rechecked on
+2026-12-06):
+
+11. `RESEND_API_KEY` and the sending domain: password-reset emails do not go
+    out without it.
+12. `GOOGLE_IOS_CLIENT_ID` on Railway (and confirm `GOOGLE_CLIENT_ID`): Google
+    sign-in in the iOS app.
+13. An Apple Developer account: push notifications and iPhone-suggested
+    passwords.
+
+- **Roles:** the planning session reviewed and merged the build at Jimmy's
+  instruction of 2026-12-05. That covered the revamp rows only and ends with
+  them; any new PR merges only when Jimmy names it.
 
 ---
 

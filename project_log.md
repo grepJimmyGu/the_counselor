@@ -520,6 +520,35 @@ fail the run, insert-only writes) loads the index and fund history the
 catalogue needs; the planning session runs it, as Jimmy asked. The daily refresh that keeps
 them current is E1b.
 
+## 2026-12-06 — The iOS revamp is built: fifteen rows, reviewed and merged by the planning session
+
+Between 2026-12-05 and 2026-12-06 every row of `docs/REVAMP_PLAN.md` §6 was
+built by the "IOS: Livermore" session and reviewed and merged by the planning
+session, which Jimmy made reviewer and merger of the revamp build on
+2026-12-05 ("you are the commander now"; "Yes, merge too"). PRs #400 to #416.
+
+How the review worked, for whoever does this next: the builder sent a plan
+for each row before code; the reviewer answered with decisions and changes;
+the PR came with evidence; the reviewer read the diff, ran the tests on its
+own checkout, recomputed numbers itself where there were numbers (the Price
+tab signals, the normal-day range, the weekly money flow, the server port of
+the signals), drove every screen on its own simulator, and merged when the
+tests and build passed. Small issues were collected, not blocked on; a merge
+was held only when a row's own done-when failed (the trade screen growing
+after a save; one decision saved as two trades; the screenshot import never
+having read a picture).
+
+What the reviewer got wrong, and the builder corrected: the cause of NVDA's
+wide starting prices; calling six delisted tickers "live" without checking a
+quote; counting the plan's rows as sixteen when there are fifteen; several
+timestamps in the team channel written ahead of the clock.
+
+Built and switched off, for Jimmy to turn on: the trade monitor
+(`TRADE_MONITOR_ENABLED`) and Ask (`ASK_ENABLED`). Not checked by anyone,
+because no session has an account: a signed-in save, a real account value, a
+reminder, a real answer, the photo picker. The record is
+`agent-system/REVAMP_BUILD_WATCH.md`.
+
 ---
 
 ## 2026-12-06 — Revamp D2: the Ask screen (iOS)
@@ -786,6 +815,77 @@ may overrule the entry starting at the price now (the prototype put it at a
 level above); it is one function.
 
 ---
+## 2026-12-05 — The revamp plan is rewritten around one trade screen (docs only)
+
+Planning session. No application code changed.
+
+**What changed.** Jimmy rejected the 2026-12-03 plan's core. Its plan screen
+asked the user to pick a named setup and then work through five questions with
+standards; he called it convoluted and said it did not show the app tracking
+the stock to inform the decision. The discussion went back to first
+principles: what drives a retail trade (attention, momentum, timing, odds,
+payoff, duration, wind), what Robinhood and Schwab give on a phone (raw
+material: charts with indicators, news, ratings; nothing found for odds,
+duration, or payoff on a share trade), and how trust is earned (show the
+arithmetic, link the chart, name the method).
+
+**What was decided.** Each factor has one home: attention on Today, momentum
+on the Price tab, the rest on a single "Consider a trade" screen whose
+headline is the payoff. The user types or steps an entry, a give-up price and
+a target, slides the risk, and sees four reference cards (timing, odds,
+duration, wind), each opening to a clip and its method. Named setups, the
+five questions and the search for sourced setup defaults are dropped. A news
+chat and a Reddit and X trending row are added to Today. Saved template
+strategies are retired from the app; push waits for the Apple Developer
+account.
+
+**What was produced.** `docs/REVAMP_PLAN.md` rewritten (R1-R26, 14 PRs in 4
+slices, eight open questions) and the prototype in `docs/revamp-prototype/`
+replaced with the version Jimmy approved.
+
+**Lesson.** Two rounds of prototype were built on a structure Jimmy had not
+agreed to (a method chosen first, the stock second). Agreeing the decision
+logic in words before drawing screens would have saved both.
+
+## 2026-12-03 — The revamp is planned: four loops, iOS first (docs only)
+
+Planning session, 2026-12-01 → 2026-12-03. No application code changed.
+
+**What was asked.** Jimmy wanted a restructure of what the product does and
+how you move through it, not a visual refresh, covering the website and the
+iOS app.
+
+**How it went.** An inventory of both surfaces came first (the website has 35
+pages against the 10 in `docs/frontend-ui-map.md`; the app has five tabs).
+Jimmy then brought a "mobile pivot" brief and a general trading playbook, and
+set the goal: check a stock quickly, work out entry and exit prices from a
+named method, and turn on a monitor that reminds you to trade in another app.
+The scope narrowed to the iOS app, with the website to follow once he has seen
+it.
+
+**What was decided.**
+
+- Four loops: browse, plan, act, review. Two tabs, Market and Plans.
+- Market is built on money flow between sectors over five weeks, the user's
+  own stocks nearest an entry, and today's movers. A first version (a plain
+  sector table) was rejected as "too dumb"; a sector scatter map was tried and
+  dropped for the money-over-time view.
+- The company page keeps its layout. Five entry points change.
+- "Plan a trade" reuses the three existing builder screens. Direction (up or
+  down) and horizon (short-term or long-term) are switches on the screen, not
+  steps. Eight setups plus "Your own levels". The down side is a put.
+- Livermore never places an order. The template gallery, the Agent tab and the
+  in-app order ticket leave the app.
+
+**What was produced.** `docs/REVAMP_PLAN.md` (requirements R1–R29, backend
+changes, 11 PRs in 4 slices, ten open questions) and a clickable prototype
+whose source is in `docs/revamp-prototype/`. The prototype uses made-up data
+and was not opened and checked by the session that wrote it.
+
+**Not settled.** What happens to strategies users already saved; whether
+reminders can fire outside regular hours (no extended-hours price handling was
+found, and the data provider was not checked); the setup numbers, which were
+shown but not argued.
 
 ## 2026-11-28 — Adjusted closes are kept on one basis: a missed dividend is no longer a loss
 
