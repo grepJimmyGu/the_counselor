@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #443 (`b4c77fb`). The iOS revamp is built, Slice E included.**
+**`main` is at #444 (`bd16ef0`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -34,19 +34,20 @@ Jimmy first used it signed in on 2026-12-11 at 5:06pm PST: the record took
 1.4 to 1.8 s, timing 9.3 s, and his broker refused both of its own figures
 (403).
 
-**Slice H is being built (agreed 2026-12-11, "Yes, build Slice H"):** every
-buy and sale counted or named as left out, matching over the whole history,
-options as their own instruments, and a screen that leads with the answer and
-"What to change" ([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice H:
-H1a, H1b backend; H2a, H2b phone). Builder: "IOS: Livermore". The planning
-session reviews and merges Slice H's PRs only; that ends with the last one.
-**H1a, H1b, H2a and H2b are merged (#440, #441 deployed; #442, #443 phone;
-main `b4c77fb`).** Jimmy added **H4** the same evening: a polish pass on the
-page with the `ui-ux-pro-max` skill under Slice F's rules; the builder has
-the brief and it is the slice's last PR. H3 (a
-target and give-up price on a stock already held) is proposed to Jimmy, not
-agreed. After Jimmy next opens the screen, read Railway's log for
-`snaptrade: activity_shape` and `mirror: timing phases`.
+**Slice H, "Your trading" second pass, is built and merged (2026-12-11):**
+H1a #440 and H1b #441 (backend, deployed), H2a #442, H2b #443, H4 #444
+([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice H). Matching runs
+over the broker's whole history, read once an hour; options are their own
+instruments; every buy and sale is counted, still open, or left out with one
+of ten reasons. The screen leads with the answer, then "What to change" (up
+to three items by price, the step as one sentence), then every trade, then
+five collapsed details; H4 was a polish pass with the `ui-ux-pro-max` skill.
+The planning session's merge authority for Slice H has ended.
+**Not verified by anyone:** a real linked account. After Jimmy next opens the
+screen signed in, read Railway's log for `snaptrade: activity_shape` (rows per
+type, how many carry an option symbol, REI count) and `mirror: timing phases`.
+**Open with Jimmy:** H3 (a target and give-up price on a stock already held);
+whether a reinvested-dividend lot counts as its own closed trade.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the

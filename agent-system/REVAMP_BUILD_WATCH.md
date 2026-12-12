@@ -1311,3 +1311,32 @@ has the brief. Two things seen while driving and passed on for the audit: the
 floating tab bar covers the last lines of the answer block at the default
 scroll position, and an item's title scrolls under the navigation bar while
 its card is still on screen.
+
+### H4, PR #444: merged at bd16ef0 (2026-12-11, 8:38pm PST)
+
+The polish pass, audited against the `ui-ux-pro-max` checklist: 15 findings,
+8 fixed, 4 passed with no change, 3 left with reasons (the floating tab bar
+over the answer's last lines at first paint, as on Today and Plans; the hero
+figure's fixed size, an app-wide Slice F token; nothing else).
+
+Sent back once at d79a019. On the review simulator the "44-point" detail
+headers took a tap only at the label's own height (taps 13 points above and
+15 below did nothing), and the five collapsed headers sat 81 points apart.
+Fixed in 8b4363b: taps 17 points above and below toggle; the headers sit 44
+points apart, 50 after the first. 491 package tests; checks that ran on
+8b4363b green.
+
+### Slice H, delivery (2026-12-11)
+
+| PR | What | Merged (PST) |
+|---|---|---|
+| #440 | H1a: whole-history matching, options, every trade counted | 5:58pm, deployed |
+| #441 | H1b: `/trades`, `/broker-figures` | 6:40pm, deployed |
+| #442 | H2a: answer first, the trade list | 7:20pm |
+| #443 | H2b: "What to change", details collapsed | 8:00pm |
+| #444 | H4: polish pass | 8:38pm |
+
+Every PR went back once. H1a for three defects reproduced on the branch;
+the rest for words, small gaps, or a fix that did not hold on the simulator.
+Production `/health` 200 at close. No `activity_shape` line in production:
+the slice is unverified against a real account.

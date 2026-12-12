@@ -1129,6 +1129,34 @@ Jimmy, 2026-12-11: "Yes, build Slice H", answering "same arrangement as G
 and merges the PRs of Slice H only, and that authority ends with the last of
 them. H4 was added by Jimmy to this slice on the same day and is its last PR.
 
+**Slice H is merged (2026-12-11):** H1a #440 and H1b #441 (backend, deployed),
+H2a #442, H2b #443, H4 #444; main `bd16ef0`. The planning session's merge
+authority for Slice H ended with #444. What changed against this plan while
+building:
+
+- Reasons grew from seven to ten (`no_date`, `transferred_out`,
+  `expired_no_record`), each settled with the builder before H1a.
+- The split reconciler now counts reinvested dividends and transfers; before,
+  a restated history with one reinvested half share had its split applied
+  twice ($5,527.50 reported for $1,002.50).
+- "What to change" has no tappable action. A kept trade cannot lack a price
+  and the trade screen reads only as a purchase, so the step is one sentence.
+  H3 (a target and give-up price on a stock already held) is proposed to
+  Jimmy and not agreed.
+- A timing habit is offered only with three or more trades (the backend has
+  no materiality mark for timing past $1).
+- "What was left out" moved into the collapsed details; its count and largest
+  reason stay in the answer. This changes Slice G's R49 ("always shown") to
+  "always counted in the answer".
+- The broker's figures come from one new route; a refusal reads "Livermore
+  was refused …", not "your broker refused".
+
+**Not verified by anyone:** the screen against a real linked account (no
+`snaptrade: activity_shape` line in production yet, so option handling is
+unchecked against real rows); VoiceOver on a device. **Not decided:** whether
+each reinvested-dividend lot should count as its own closed trade. The record
+is `agent-system/REVAMP_BUILD_WATCH.md`, "Slice H".
+
 ---
 
 ## 7. What the backend has today
