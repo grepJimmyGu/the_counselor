@@ -21,7 +21,7 @@ public enum CeilingBlock {
         public let label: String
         public let dollars: Double
         public let value: String
-        /// "41 of 52 sales", or for fees, what they are (no count is measured).
+        /// "41 of 52 sales", or for fees, what they are (`feesCount`).
         public let count: String
         /// dollars ÷ headline; 0 when the headline is zero.
         public let share: Double
@@ -43,8 +43,17 @@ public enum CeilingBlock {
                  count: xq.map { "\($0.fillsMeasured) of \($0.fillsTotal) fills" } ?? "no fills measured",
                  share: share(roll.execution)),
             Part(kind: .fees, label: "Fees in this range", dollars: roll.fees, value: MoneyText.plain(roll.fees),
-                 count: "paid, not measured", share: share(roll.fees)),
+                 count: feesCount, share: share(roll.fees)),
         ]
+    }
+
+    /// Fees have no count on the wire; this says what they are.
+    public static let feesCount = "what you paid; not a what-if"
+
+    /// "$2,382.85" from "up to $2,382.85", for the headline drawn on two
+    /// lines at the accessibility sizes.
+    public static func headlineAmount(_ headline: String) -> String {
+        headline.hasPrefix("up to ") ? String(headline.dropFirst("up to ".count)) : headline
     }
 
     /// One spoken sentence for the bar.
@@ -110,26 +119,34 @@ public enum CeilingBlock {
 
     // MARK: By stock (R79)
 
+    /// Which side of the two-sided bar a stock's sales fall on.
+    public enum Side: String, Sendable {
+        case early, well
+        /// The bar's own words.
+        public var label: String { self == .early ? "Looks early" : "Well timed" }
+    }
+
     public struct StockRow: Equatable, Sendable, Identifiable {
         public let symbol: String
-        public let dollars: Double
-        /// "+$5,100.00" when holding would have been worth more, "-$7,500.00"
-        /// when the sale came out ahead.
+        public let side: Side
+        /// Unsigned: the side says which way.
         public let value: String
         public let sales: String          // "2 sales"
         public var id: String { symbol }
     }
 
-    /// The backend's rows, largest |dollars| first as sent.
+    /// The backend's rows, largest first as sent. No plus or minus: on this
+    /// app plus is green and minus red, and here "more" is not a gain.
     public static func byStock(_ record: TradingBehavior) -> [StockRow] {
         (record.exitGap?.bySymbol ?? []).map {
-            StockRow(symbol: $0.symbol, dollars: $0.dollars, value: MoneyText.signed($0.dollars),
+            StockRow(symbol: $0.symbol, side: $0.dollars > 0 ? .early : .well, value: MoneyText.plain(abs($0.dollars)),
                      sales: $0.sellsMeasured == 1 ? "1 sale" : "\($0.sellsMeasured) sales")
         }
     }
 
-    /// Above the table: what the sign means.
-    public static let byStockNote = "Plus: what you sold is worth more now than you sold it for. Minus: the sale came out ahead. A what-if, at the same close as above."
+    /// Above the table: the two sides, defined. Never "now": the close is a
+    /// stored one, named above.
+    public static let byStockNote = "Looks early: what you sold is worth more at that close than you sold it for. Well timed: the sale came out ahead. A what-if, at the same close as above."
 
     /// How many rows show before "Show all".
     public static let byStockShown = 8
