@@ -46,15 +46,16 @@ struct TodaySections: View {
     private var tileMoves: [TodayMove] { Self.tileMoves(session) }
 
     /// The tiles in their order: the user's own stocks, or the largest
-    /// companies for a new user; most unusual first, stale and unknown ones
-    /// by weight at the end. Ask's starting questions use the same order.
+    /// companies for a new user; most unusual first, then out-of-date ones,
+    /// then those whose normal day is under the floor, unknown last
+    /// (`TodayOrder`). Ask's starting questions use the same order.
     static func tileMoves(_ session: AppSession) -> [TodayMove] {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
         let own = !session.showsOwnStocks
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
         let symbols = own.isEmpty ? (session.today.largest?.companies.map(\.symbol) ?? []) : own
         let moves = symbols.compactMap { session.today.moves[$0] ?? TodayMove(symbol: $0) }
-        return moves.sorted { $0.style.weight > $1.style.weight }
+        return TodayOrder.rank(moves)
     }
 
     @ViewBuilder private var stocksSection: some View {
@@ -377,7 +378,7 @@ private struct Tile: View {
                 Group {
                     if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
                         Text("normal day from \(through.formatted(.dateTime.month(.abbreviated).day()))")
-                    } else if let text = TileStyle.ratioText(move.ratio) {
+                    } else if let text = TileStyle.caption(move) {
                         Text(text)
                     } else {
                         Text("—")
@@ -409,6 +410,7 @@ private struct Tile: View {
         if let pct = move.movePct { parts.append(PercentText.signedSpoken(pct, decimals: 1)) }
         if let text = TileStyle.ratioText(move.ratio) { parts.append(text) }
         if style.isStale { parts.append("normal day out of date") }
+        if let text = TileStyle.exDividendText(move) { parts.append(text) }
         if let reason = move.reason { parts.append(reason) }
         return parts.joined(separator: ", ")
     }
@@ -444,6 +446,11 @@ private struct FollowedRow: View {
                     Text("—").font(.subheadline).foregroundStyle(.inkSecondary)
                 }
                 ChangePill(fraction: move?.movePct, compact: true)
+                if let text = TileStyle.exDividendText(move) {
+                    Text(text).font(.caption2).foregroundStyle(.inkSecondary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(minWidth: 84, alignment: .trailing)
         }
@@ -683,27 +690,40 @@ struct SectorSheet: View {
 }
 
 private struct StockMoveRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let move: TodayMove
 
     var body: some View {
-        HStack {
-            Text(move.symbol).font(.headline.monospaced())
-            if move.rangeBehind == true {
-                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.inkSecondary)
-                    .accessibilityLabel("normal day out of date")
+        // Side by side; one under the other at accessibility sizes, where the
+        // ticker broke across lines ("KLA / C") beside the values.
+        let stacked = typeSize.isAccessibilitySize
+        AdaptiveRow {
+            HStack {
+                Text(move.symbol).font(.headline.monospaced()).lineLimit(1).fixedSize()
+                if move.style.isStale {
+                    Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.inkSecondary)
+                        .accessibilityLabel("normal day out of date")
+                }
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 1) {
+            if !stacked { Spacer() }
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 1) {
                 Text(move.movePct.map { PercentText.signed($0, decimals: 1) } ?? "—")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle((move.movePct ?? 0).changeColor(shownTo: 1))
-                Text(TileStyle.ratioText(move.ratio) ?? (move.reason ?? "—"))
+                Text(TileStyle.caption(move) ?? (move.reason ?? "—"))
                     .font(.caption).foregroundStyle(.inkSecondary)
                     .overlay(alignment: .bottom) {
-                        if move.rangeBehind == true {
+                        if move.style.isStale {
                             Rectangle().stroke(style: StrokeStyle(lineWidth: 1, dash: [2, 2])).frame(height: 1).offset(y: 2)
                         }
                     }
+                if let text = TileStyle.exDividendText(move) {
+                    Text(text).font(.caption2).foregroundStyle(.inkSecondary)
+                        .multilineTextAlignment(stacked ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // Clear of the dashed underline an out-of-date caption carries.
+                        .padding(.top, 4)
+                }
             }
         }
         .accessibilityElement(children: .combine)
