@@ -1272,7 +1272,7 @@ is `agent-system/REVAMP_BUILD_WATCH.md`, "Slice H".
 
 ### Slice I — Your trading, third pass: the ceiling and timing, drawn (asked 2026-12-12)
 
-**Status: agreed 2026-12-12 ("Yes, build Slice I, and finish"). With the builder.**
+**Status: merged 2026-12-12. I1 #450 (`32af23e`, backend, deployed); I2 + I3 + I4 through #453 (`2164f65`).**
 
 Jimmy: "on you trading page, I think what to change can be removed, instead,
 we should feature: the most it could come to, timing with a more innovative
@@ -1344,6 +1344,37 @@ ends with the last of them. It does not cover PR #449 (the Today floor) or PR
 - The sale chart's sign is turned back on one side only (backend or phone,
   the builder says which), with a test.
 - Whichever of #449 and I1 lands second regenerates `openapi.json`.
+
+**Slice I is merged (2026-12-12).** I1 #450 at `32af23e` (backend,
+deployed); I2, I3 and I4 together through #453 at `2164f65`; #451 and #452
+closed as landed through #453. The planning session's merge authority for
+Slice I ended with #453. What changed against this plan while building:
+
+- **Open positions.** The timing analysis holds positions still held. On main
+  before this slice, a setup's win rate divided wins by every position
+  (2 closed winners and 1 open read 67%), and the phone called every counted
+  position "closed". I1 added `SetupView.closed` and `episodes_open`; the
+  win rate is over positions with a result; the coverage line reads
+  "Measured on N of your M positions… K of them are still held. The other J
+  are in stocks Livermore holds no price history for."
+- **R80.** Still-held positions are not drawn and the card says how many. A
+  tap opens a new view of the position's own figures (no per-position
+  evidence view existed).
+- **R82.** The card is "Which test each position met": a still-held position
+  can meet a buy test, so every measured position is counted and the card
+  says how many are still held.
+- **R77, R79.** "Looks early" is grey and hatched, never the loss red; the
+  by-stock rows say "Looks early" or "Well timed" with no plus or minus.
+- **R76.** Fees have no count on the wire; the row says "what you paid; not
+  a what-if".
+- **Removed with "What to change":** the collapsed timing detail and its
+  habit tables, and the `.sales` / `.buys` trade-list filters nothing opened.
+- **One PR for three.** The planner told the builder not to merge main into
+  the stacked PRs; GitHub then refused them after #450 merged. I2 to I4
+  landed as one squash through #453, whose head held the other two reviewed
+  heads; they can only be reverted together.
+
+**Not verified:** any of it on Jimmy's real record; VoiceOver on a device.
 
 ## 7. What the backend has today
 

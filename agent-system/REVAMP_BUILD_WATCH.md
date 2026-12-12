@@ -1698,3 +1698,18 @@ Changed plan, to spare two trips through the macOS queue: #453's head
 b69f430 contains 484f795 (#451) and 55977f7 (#452), all three passed review
 at those commits. The builder merges main into #453 only; #453 merges once
 as I2 + I3 + I4; #451 and #452 are then closed as landed through #453.
+
+### Slice I: merged (2026-12-12, 10:52am PST)
+
+#453 squashed at `2164f65` on head d0dd953 (main merged in; tree b4d0496f,
+the same as the reviewed b69f430). Package tests, the simulator build and the
+Postgres check green on that head. main's tree equals the reviewed tree; 515
+package tests pass on main on the review checkout; production `/health` 200.
+#451 and #452 closed as landed through #453.
+
+| PR | What | State |
+|---|---|---|
+| #450 | I1: `episodes`, `episodes_open`, `by_symbol`, `SetupView.closed` | Merged `32af23e`, deployed |
+| #453 | I2 the ceiling drawn + I3 Timing drawn, "What to change" removed + I4 polish | Merged `2164f65` |
+| #451, #452 | I2, I3 | Closed, landed through #453 |
+| #449 | Today floor | Open; passed review; needs main merged in; Jimmy names it |

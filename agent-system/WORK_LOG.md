@@ -53,7 +53,7 @@ deployed; #447 is the phone: "N of your M share holdings have no kept trade"
 on the Target and Give-up items, the holdings list, and the screen that keeps
 the two prices. #448 made three INFO lines reach the production log
 (`livermore.snaptrade`, `livermore.trade_history`, `livermore.mirror` only).
-main `a38b5f2`. Every PR of H is merged; the planning session's authority to
+main was `a38b5f2` when H closed. Every PR of H is merged; the planning session's authority to
 merge ended with them.
 **Still to do:** when Jimmy next opens "Your trading" signed in, read
 `snaptrade: activity_shape`, `trade_history: read` and `mirror: timing
@@ -68,11 +68,13 @@ closed trade.
 with Jimmy's go: a floor on the normal day (0.25% of price, to be checked),
 and the ex-dividend day measured with the payout added back. No PR yet; it
 merges only when Jimmy names it. Detail in REVAMP_BUILD_WATCH.md.
-**Being built (agreed 2026-12-12, "Yes, build Slice I, and finish"):** Slice
-I, "Your trading, third pass": "What to change" removed; "The most it could
-come to" and Timing featured and drawn (R74–R87 in REVAMP_PLAN.md §6). Four
-PRs, I1 backend to I4 polish. The planning session reviews and merges Slice
-I's PRs only; #449 and #399 still wait for Jimmy to name them.
+**Slice I is merged (2026-12-12, 10:52am PST):** "Your trading, third pass".
+I1 #450 at `32af23e` (backend, deployed, fields live); I2 + I3 + I4 through
+#453 at `2164f65`; #451 and #452 closed as landed through #453. `main` is at
+`2164f65`; 515 package tests. The planning session's authority to merge ended
+with #453. Not verified: Jimmy's real record, VoiceOver on a device.
+**Open PRs:** #449 (Today floor; passed review, needs main merged in for
+openapi.json, merges only when Jimmy names it) and #399 (these docs).
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the
