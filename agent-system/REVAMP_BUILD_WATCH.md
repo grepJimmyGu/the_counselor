@@ -1563,3 +1563,25 @@ Sent back:
 
 Not verified by anyone: whether production's bars carry `dividend_amount` on
 the ex-dividend day.
+
+### Today floor, PR #449: passes review at 6158af6 (2026-12-12, 8:36am PST)
+
+Floor 0.10% (`MIN_RANGE_PCT = 0.001`; SHY's 0.207% is rated, with a test).
+`move_pct` is the raw price move; only `ratio` uses the payout-corrected
+move; the row reads "ex-dividend, $0.91 a share; rated with it added back",
+or without the last clause on a floored row. The tile does not carry
+"ex-dividend" (no room for a fourth line); accepted. Two layout faults the
+screen showed were fixed in the PR (sector rows broke the ticker at the
+largest sizes; the ex-dividend line sat on a dashed underline).
+
+Checked: diff since 6d9b236; 11 backend tests in the new file; 511 package
+tests; the three strips; the builder's `dd-today` build on the planner's
+simulator with `-demo -demoTodayFloor`.
+
+Seen on that screen and not part of this PR: several sample stocks (COST,
+GOOGL, META, AMZN) show "normal day from Dec 9" or Dec 10 while the market's
+last session is Dec 11, so production's stored daily prices are one to two
+sessions behind for them.
+
+Not verified by anyone: `dividend_amount` on production's ex-dividend bars.
+Merges only when Jimmy names it.
