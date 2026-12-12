@@ -464,7 +464,7 @@ the top of Plans; the screen is pushed on Plans' stack.
   `-demoTradingSlow`, and `-demoNoBroker`. `-demoPlans` and
   `-demoYourTrading` (DEBUG) open Plans, or the screen, at launch for
   screenshots.
-- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12), `BrokerFiguresTests` (14) and `TradeCoverageTests` (11) with the generated client; the
+- Checked against: `TradingRecordTests` (18), `TradingTimingTests` (12), `BrokerFiguresTests` (14) and `TradeCoverageTests` (12) with the generated client; the
   sample account on an iPhone 17e, light, dark and the largest text size
   (`docs/ios-polish/g1/`, `g2/`, `g3/`, `h2a/`). Not checked against a real linked account.
 
