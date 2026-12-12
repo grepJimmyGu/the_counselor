@@ -313,7 +313,11 @@ class TradeRow:
 
     @property
     def side(self) -> str:
-        """bought | sold | expired | exercised | assigned | transferred_in | transferred_out"""
+        """bought | sold | expired | exercised | assigned | transferred_in |
+        transferred_out | transfer (a transfer with no units: no direction)"""
+        if self.kind in (_TRANSFER_IN, _TRANSFER_OUT) and self.units <= _EPS:
+            # Direction comes from the sign of `units`, and there is none.
+            return "transfer"
         if self.kind in (_OPEN_LONG, _CLOSE_SHORT, _BUY_AUTO):
             return "bought"
         if self.kind in (_CLOSE_LONG, _OPEN_SHORT, _SELL_AUTO):
@@ -750,6 +754,9 @@ class SymbolSummary:
     realised_pnl: float = 0.0
     wins: int = 0
     holding_days: List[int] = field(default_factory=list)
+    # The contract's parts when `symbol` is an option contract (H1b), so a
+    # surface can write "AAPL $150 call, Jan 16, 2026" instead of the ticker.
+    option: Optional[Dict[str, Any]] = None
 
     @property
     def avg_holding_days(self) -> Optional[float]:
@@ -881,6 +888,13 @@ def summarize_record(
         if side not in ("bought", "sold") or not r.instrument:
             continue
         s = by_symbol.setdefault(r.instrument, SymbolSummary(symbol=r.instrument))
+        if r.is_option and s.option is None:
+            raw = r.row
+            s.option = {
+                "ticker": r.instrument, "kind": raw.get("option_kind"),
+                "strike": _num(raw.get("strike")), "expiry": raw.get("expiry"),
+                "underlying": raw.get("underlying"), "is_mini": bool(raw.get("is_mini_option")),
+            }
         if side == "bought":
             s.buys += 1
             s.units_bought += r.units

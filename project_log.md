@@ -8,6 +8,26 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — Slice H1b: the trade list and the broker's figures with refusals
+
+Two new routes for the phone. Both are additive; the website's routes keep
+their shape.
+
+- **`GET /api/snaptrade/trades?start_date&end_date`.** Every buy, sale and
+  option event dated in the range, newest first. Each row carries its date,
+  account, instrument (and the contract's parts for an option), side, units,
+  price, fee, status, reason, units matched, and the realised result on a
+  counted closing row. It reads from the hour's store and uses the same
+  matching and `coverage` block as `/behavior`.
+- **`GET /api/snaptrade/broker-figures`.** The broker's return figures and
+  account values in one answer, plus `refused`: per account and per figure,
+  the status the broker gave, as `refused` (401/403) or `failed`. On
+  2026-12-11 both figures answered 403 on Jimmy's account, and the phone saw an
+  empty list it could not tell from "none".
+- `/performance` and `/balance-history` are unchanged for the website.
+
+---
+
 ## 2026-12-11 — Slice H1a: every trade counted (backend)
 
 Jimmy's first signed-in visit to "Your trading" found buys and sales missing

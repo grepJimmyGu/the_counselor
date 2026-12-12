@@ -1191,6 +1191,42 @@
     "title": "BrokerActivityView",
     "type": "object"
    },
+   "BrokerFiguresView": {
+    "description": "The broker's return figures and account values in one answer, with\nevery refusal named so the phone never shows \"none\" for a failed read.",
+    "properties": {
+     "accounts": {
+      "default": 0,
+      "title": "Accounts",
+      "type": "integer"
+     },
+     "refused": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FigureRefusalView"
+      },
+      "title": "Refused",
+      "type": "array"
+     },
+     "returns": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ReturnRateView"
+      },
+      "title": "Returns",
+      "type": "array"
+     },
+     "values": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/BalancePointView"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "title": "BrokerFiguresView",
+    "type": "object"
+   },
    "BrokerPositionView": {
     "properties": {
      "account_id": {
@@ -3242,6 +3278,42 @@
      "page_size"
     ],
     "title": "FeedResponse",
+    "type": "object"
+   },
+   "FigureRefusalView": {
+    "description": "A figure the broker would not give for one account (R63).",
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "figure": {
+      "title": "Figure",
+      "type": "string"
+     },
+     "institution_name": {
+      "title": "Institution Name",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "account_id",
+     "figure",
+     "kind"
+    ],
+    "title": "FigureRefusalView",
     "type": "object"
    },
    "FilingAnalysisResponse": {
@@ -11312,6 +11384,9 @@
       "title": "Gross Bought",
       "type": "number"
      },
+     "option": {
+      "$ref": "#/components/schemas/TradedOptionView"
+     },
      "realised_pnl": {
       "title": "Realised Pnl",
       "type": "number"
@@ -12438,6 +12513,137 @@
      "read"
     ],
     "title": "TradeReminderNotice",
+    "type": "object"
+   },
+   "TradeRowView": {
+    "description": "One buy, sale or option event, and what became of it in the analysis.",
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "activity_id": {
+      "title": "Activity Id",
+      "type": "string"
+     },
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "fee": {
+      "default": 0.0,
+      "title": "Fee",
+      "type": "number"
+     },
+     "instrument": {
+      "title": "Instrument",
+      "type": "string"
+     },
+     "option": {
+      "$ref": "#/components/schemas/TradedOptionView"
+     },
+     "price": {
+      "title": "Price",
+      "type": "number"
+     },
+     "realised": {
+      "title": "Realised",
+      "type": "number"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "row": {
+      "title": "Row",
+      "type": "integer"
+     },
+     "side": {
+      "title": "Side",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "units": {
+      "title": "Units",
+      "type": "number"
+     },
+     "units_matched": {
+      "default": 0.0,
+      "title": "Units Matched",
+      "type": "number"
+     }
+    },
+    "required": [
+     "row",
+     "account_id",
+     "instrument",
+     "side",
+     "units",
+     "status"
+    ],
+    "title": "TradeRowView",
+    "type": "object"
+   },
+   "TradedOptionView": {
+    "description": "An option contract's parts, from the SDK's OptionsSymbol.",
+    "properties": {
+     "expiry": {
+      "title": "Expiry",
+      "type": "string"
+     },
+     "is_mini": {
+      "default": false,
+      "title": "Is Mini",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "strike": {
+      "title": "Strike",
+      "type": "number"
+     },
+     "ticker": {
+      "title": "Ticker",
+      "type": "string"
+     },
+     "underlying": {
+      "title": "Underlying",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker"
+    ],
+    "title": "TradedOptionView",
+    "type": "object"
+   },
+   "TradesView": {
+    "properties": {
+     "coverage": {
+      "$ref": "#/components/schemas/TradeCoverageView"
+     },
+     "rows": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/TradeRowView"
+      },
+      "title": "Rows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "coverage"
+    ],
+    "title": "TradesView",
     "type": "object"
    },
    "TradingBehaviorView": {
@@ -21367,6 +21573,28 @@
     ]
    }
   },
+  "/api/snaptrade/broker-figures": {
+   "get": {
+    "description": "`/performance` and `/balance-history` in one answer, plus `refused`.\n\nThose two keep their shape for the website, which reads a failed account\nas an empty list. This one names each refusal per account and per\nfigure, with the status the broker gave.",
+    "operationId": "snaptrade_broker_figures_api_snaptrade_broker_figures_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrokerFiguresView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Snaptrade Broker Figures",
+    "tags": [
+     "snaptrade"
+    ]
+   }
+  },
   "/api/snaptrade/connect": {
    "post": {
     "description": "A one-time URL where the user authorises their own broker.\n\nThe authorisation happens on SnapTrade's portal against the broker's\nown login. Livermore never sees brokerage credentials \u2014 that is the\nwhole reason for going through an aggregator rather than asking.",
@@ -21654,6 +21882,58 @@
      }
     },
     "summary": "Snaptrade Status",
+    "tags": [
+     "snaptrade"
+    ]
+   }
+  },
+  "/api/snaptrade/trades": {
+   "get": {
+    "description": "Every buy, sale and option event dated in the range, newest first, each\nwith its status in the analysis and the reason when it was left out.\n\nRead from the hour's store (`trade_history_store`), so within the hour it\nasks the broker nothing. The same matching as `/behavior`: the counts\nhere are the ones its `coverage` block reports.",
+    "operationId": "snaptrade_trades_api_snaptrade_trades_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "start_date",
+      "required": false,
+      "schema": {
+       "title": "Start Date",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end_date",
+      "required": false,
+      "schema": {
+       "title": "End Date",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TradesView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Snaptrade Trades",
     "tags": [
      "snaptrade"
     ]

@@ -412,6 +412,16 @@ def snaptrade_balance_history(
         raise HTTPException(status_code=502, detail="Couldn't read your balance history.") from exc
 
 
+class TradedOptionView(BaseModel):
+    """An option contract's parts, from the SDK's OptionsSymbol."""
+    ticker: str                         # the OCC symbol, padding removed
+    kind: Optional[str] = None          # CALL | PUT
+    strike: Optional[float] = None
+    expiry: Optional[str] = None
+    underlying: Optional[str] = None
+    is_mini: bool = False
+
+
 class SymbolSummaryView(BaseModel):
     symbol: str
     trades: int
@@ -421,6 +431,9 @@ class SymbolSummaryView(BaseModel):
     win_rate: Optional[float] = None
     avg_holding_days: Optional[float] = None
     gross_bought: float = 0.0
+    # Set when `symbol` is an option contract: its parts, so the contract
+    # can be written in words instead of as its ticker (H1b).
+    option: Optional[TradedOptionView] = None
 
 
 class ExitGapView(BaseModel):
@@ -607,6 +620,32 @@ def _history_or_raise(db: Session, user_id: str, what: str):
         raise HTTPException(status_code=502, detail="Couldn't read your trading history.") from exc
 
 
+def _ledger_for(db: Session, rows, user_id: str):
+    """The history as matchable transactions, split-resolved where we can."""
+    from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
+    from app.services.trading_behavior import is_option_like
+
+    symbols = {
+        str(r.get("symbol") or "").upper() for r in rows if not is_option_like(r)
+    }
+    symbols.discard("")
+    ledger = build_ledger(rows, {})
+    if symbols:
+        try:
+            # NOT bounded on the start side, deliberately. The split that
+            # makes a sale unmatchable can predate the first row we see.
+            # `_apply_splits` only applies splits AFTER a trade date, so a
+            # split nobody traded across changes nothing.
+            splits = load_splits(db, symbols, end=ledger.coverage.window_end)
+            ledger = build_ledger(rows, splits)
+        except Exception:  # noqa: BLE001
+            # Losing the split data degrades honesty, not availability.
+            # Logged loudly (trap #20): a silent fallback here means a split
+            # position reports a loss that never happened.
+            _log.exception("snaptrade: split lookup failed user=%s", user_id)
+    return ledger
+
+
 def _coverage_view(cov, history, start, end) -> TradeCoverageView:
     from app.services.trading_behavior import REASONS
 
@@ -656,7 +695,6 @@ def snaptrade_behavior(
     shares.
     """
     _require_configured()
-    from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
     from app.services.trading_behavior import _in_range, _parse_date, _side, is_option_like, summarize
 
     # Trap #17: snapshot before anything can commit and expire the instance.
@@ -672,24 +710,7 @@ def snaptrade_behavior(
     # usable and checks out a fresh one for the price reads below (#126).
     db.close()
 
-    symbols = {
-        str(r.get("symbol") or "").upper() for r in rows if not is_option_like(r)
-    }
-    symbols.discard("")
-    ledger = build_ledger(rows, {})
-    if symbols:
-        try:
-            # NOT bounded on the start side, deliberately. The split that
-            # makes a sale unmatchable can predate the first row we see.
-            # `_apply_splits` only applies splits AFTER a trade date, so a
-            # split nobody traded across changes nothing.
-            splits = load_splits(db, symbols, end=ledger.coverage.window_end)
-            ledger = build_ledger(rows, splits)
-        except Exception:  # noqa: BLE001
-            # Losing the split data degrades honesty, not availability.
-            # Logged loudly (trap #20): a silent fallback here means a split
-            # position reports a loss that never happened.
-            _log.exception("snaptrade: split lookup failed user=%s", user_id)
+    ledger = _ledger_for(db, rows, user_id)
 
     b = summarize(
         ledger.transactions, start=start, end=end,
@@ -744,6 +765,7 @@ def snaptrade_behavior(
             realised_pnl=round(s.realised_pnl, 2), win_rate=s.win_rate,
             avg_holding_days=s.avg_holding_days,
             gross_bought=round(s.gross_bought, 2),
+            option=TradedOptionView(**s.option) if s.option else None,
         )
 
     return TradingBehaviorView(
@@ -811,6 +833,148 @@ def snaptrade_behavior(
         ),
         remedies=remedies,
         coverage=_coverage_view(b.coverage, history, start, end),
+    )
+
+
+# ── every trade, and the broker's figures with refusals (Slice H1b) ─────────
+
+
+class TradeRowView(BaseModel):
+    """One buy, sale or option event, and what became of it in the analysis."""
+    row: int                            # stable within one read (`fetched_at`)
+    activity_id: Optional[str] = None
+    date: Optional[str] = None
+    account_id: str
+    instrument: str                     # the stock symbol, or the option contract
+    symbol: Optional[str] = None        # the stock, or the option's underlying
+    option: Optional[TradedOptionView] = None
+    # bought | sold | expired | exercised | assigned | transferred_in |
+    # transferred_out | transfer (a transfer the broker sent with no share
+    # count, so with no direction)
+    side: str
+    units: float
+    price: Optional[float] = None
+    fee: float = 0.0
+    status: str                         # counted | open | left_out
+    reason: Optional[str] = None        # one of REASONS when left_out
+    units_matched: float = 0.0
+    # The realised result in dollars, on a counted closing row.
+    realised: Optional[float] = None
+
+
+class TradesView(BaseModel):
+    rows: List[TradeRowView] = []
+    coverage: TradeCoverageView
+
+
+def _trade_row_view(r) -> TradeRowView:
+    from app.services.trading_behavior import _contract_key
+
+    raw = r.row
+    option = None
+    if r.is_option:
+        option = TradedOptionView(
+            ticker=_contract_key(raw.get("option_ticker")),
+            kind=raw.get("option_kind"), strike=raw.get("strike"),
+            expiry=raw.get("expiry"), underlying=raw.get("underlying"),
+            is_mini=bool(raw.get("is_mini_option")),
+        )
+    symbol = raw.get("underlying") if r.is_option else (raw.get("symbol") or None)
+    return TradeRowView(
+        row=r.index, activity_id=raw.get("activity_id"),
+        date=r.when.isoformat() if r.when else None,
+        account_id=r.account_id, instrument=r.instrument,
+        symbol=symbol, option=option, side=r.side,
+        units=round(r.units, 6), price=r.price, fee=round(r.fee, 2),
+        status=r.status, reason=r.reason,
+        units_matched=round(r.units_matched, 6),
+        realised=round(r.realised, 2) if r.realised is not None else None,
+    )
+
+
+@router.get("/trades", response_model=TradesView)
+def snaptrade_trades(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TradesView:
+    """Every buy, sale and option event dated in the range, newest first, each
+    with its status in the analysis and the reason when it was left out.
+
+    Read from the hour's store (`trade_history_store`), so within the hour it
+    asks the broker nothing. The same matching as `/behavior`: the counts
+    here are the ones its `coverage` block reports.
+    """
+    _require_configured()
+    from datetime import date as _date
+
+    from app.services.trading_behavior import coverage_of, read_record, rows_in_range
+
+    user_id: str = current_user.id          # trap #17
+    start, end = _range_dates(start_date, end_date)
+    history = _history_or_raise(db, user_id, "trades")
+    db.close()
+    ledger = _ledger_for(db, history.rows, user_id)
+    record = read_record(
+        ledger.transactions, excluded_rows=ledger.excluded_rows,
+        as_of=history.fetched_at.date(),
+    )
+    rows = sorted(
+        rows_in_range(record, start, end),
+        key=lambda r: (r.when is not None, r.when or _date.min, r.index),
+        reverse=True,
+    )
+    return TradesView(
+        rows=[_trade_row_view(r) for r in rows],
+        coverage=_coverage_view(coverage_of(record, start, end), history, start, end),
+    )
+
+
+class FigureRefusalView(BaseModel):
+    """A figure the broker would not give for one account (R63)."""
+    account_id: str
+    name: Optional[str] = None
+    institution_name: Optional[str] = None
+    figure: str                         # returns | values
+    status: Optional[int] = None        # the HTTP status the broker gave
+    kind: str                           # refused (401/403) | failed
+
+
+class BrokerFiguresView(BaseModel):
+    """The broker's return figures and account values in one answer, with
+    every refusal named so the phone never shows "none" for a failed read."""
+    returns: List[ReturnRateView] = []
+    values: List[BalancePointView] = []
+    refused: List[FigureRefusalView] = []
+    accounts: int = 0
+
+
+@router.get("/broker-figures", response_model=BrokerFiguresView)
+def snaptrade_broker_figures(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BrokerFiguresView:
+    """`/performance` and `/balance-history` in one answer, plus `refused`.
+
+    Those two keep their shape for the website, which reads a failed account
+    as an empty list. This one names each refusal per account and per
+    figure, with the status the broker gave.
+    """
+    _require_configured()
+    user_id: str = current_user.id          # trap #17
+    try:
+        figures = st.get_broker_figures(db, user_id)
+    except st.SnapTradeNotConfigured:
+        raise HTTPException(status_code=503, detail="Brokerage connections aren't available right now.")
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("snaptrade: broker figures failed user=%s", user_id)
+        raise HTTPException(status_code=502, detail="Couldn't read your broker's figures.") from exc
+    return BrokerFiguresView(
+        returns=[ReturnRateView(**r) for r in figures.returns],
+        values=[BalancePointView(**v) for v in figures.values],
+        refused=[FigureRefusalView(**vars(f)) for f in figures.refused],
+        accounts=figures.accounts,
     )
 
 

@@ -58,12 +58,13 @@ def _stock(id_, kind, sym, units, price, day):
             "units": units, "price": price, "trade_date": day}
 
 
-def _option(id_, kind, units, price, day, *, action=None, symbol=None):
+def _option(id_, kind, units, price, day, *, action=None, symbol=None,
+            ticker="AAPL  260116C00200000", expiry="2026-01-16"):
     return {
         "id": id_, "type": kind, "symbol": symbol,
         "option_symbol": {
-            "id": "o1", "ticker": "AAPL  260116C00200000", "option_type": "CALL",
-            "strike_price": 200, "expiration_date": "2026-01-16",
+            "id": "o1", "ticker": ticker, "option_type": "CALL",
+            "strike_price": 200, "expiration_date": expiry,
             "underlying_symbol": {"symbol": "AAPL"}, "is_mini_option": False,
         },
         "option_type": action, "units": units, "price": price, "trade_date": day,
@@ -176,6 +177,12 @@ def test_an_option_reaches_the_record_as_its_own_instrument(
     assert out.realised_pnl == pytest.approx(300.0)
     assert out.coverage.option_rows == 2
     assert out.coverage.still_open == 1          # the shares, untouched
+    # H1b: the contract's parts ride with its summary, for words not a ticker.
+    contract = [s for s in out.top_symbols_by_trades if s.option][0]
+    assert contract.symbol == "AAPL260116C00200000"
+    assert (contract.option.underlying, contract.option.kind, contract.option.strike,
+            contract.option.expiry) == ("AAPL", "CALL", 200.0, "2026-01-16")
+    assert [s for s in out.top_symbols_by_trades if s.symbol == "AAPL"][0].option is None
     assert out.exit_gap.sells_total == 0          # an option sale is not priced as shares
 
 
@@ -251,3 +258,117 @@ def test_the_hour_expires(make_user, db: Session, configured, monkeypatch):
         clock[0] += trade_history_store.TTL_SECONDS + 1
         _behavior(user, db)
     assert api.account_information.get_account_activities.call_count == 2
+
+
+# ── H1b: every trade, and the broker's figures with refusals ───────────────
+
+
+def test_the_trade_list_gives_every_row_its_status_from_the_same_read(
+    make_user, db: Session, configured,
+):
+    from app.api.routes.snaptrade import snaptrade_trades
+
+    user = make_user(email="h1b-trades@test.com")
+    api = _api([
+        _stock("1", "BUY", "NVDA", 10, 100.0, "2025-06-02"),
+        _stock("2", "SELL", "NVDA", 10, 130.0, "2026-11-20"),
+        _stock("3", "SELL", "AMD", 5, 90.0, "2026-11-21"),
+        # Expires after the read, so it is still open (a contract past its
+        # expiry with no closing row would be `expired_no_record`).
+        _option("4", "BUY", 1, 3.0, "2026-11-22", action="BUY_TO_OPEN",
+                ticker="AAPL  300118C00200000", expiry="2030-01-18"),
+        {"id": "5", "type": "DIVIDEND", "symbol": {"symbol": "KO"}, "amount": 4.0,
+         "trade_date": "2026-11-23"},
+    ])
+    st.register_user(db, user.id, client=api)
+    with patch.object(st, "_client", return_value=api):
+        behavior = _behavior(user, db, start_date="2026-11-11")
+        out = snaptrade_trades(current_user=user, db=db, start_date="2026-11-11")
+
+    assert api.account_information.get_account_activities.call_count == 1
+    assert [r.activity_id for r in out.rows] == ["4", "3", "2"]       # newest first, cash row absent
+    by_id = {r.activity_id: r for r in out.rows}
+    assert (by_id["2"].status, by_id["2"].realised) == ("counted", 300.0)
+    assert (by_id["3"].status, by_id["3"].reason) == ("left_out", "before_history")
+    opt = by_id["4"]
+    assert opt.status == "open" and opt.side == "bought"
+    assert opt.option.ticker == "AAPL300118C00200000" and opt.option.kind == "CALL"
+    assert opt.symbol == "AAPL" and opt.instrument == "AAPL300118C00200000"
+    assert out.coverage == behavior.coverage
+    assert out.coverage.other_rows == 1
+
+
+def test_broker_figures_name_a_refusal_instead_of_answering_empty(
+    make_user, db: Session, configured,
+):
+    """REGRESSION, Slice H. On 2026-12-11 both figures answered 403 on
+    Jimmy's account; /performance and /balance-history swallowed it and the
+    phone showed an empty list it could not tell from "none"."""
+    from app.api.routes.snaptrade import snaptrade_broker_figures, snaptrade_performance
+
+    class Refused(Exception):
+        status = 403
+
+    user = make_user(email="h1b-figures@test.com")
+    api = _api([])
+    api.account_information.get_user_account_return_rates.side_effect = Refused("Forbidden")
+    api.account_information.get_account_balance_history.return_value = {
+        "history": [{"date": "2026-12-01", "total_value": "1000.5"}], "currency": "USD",
+    }
+    st.register_user(db, user.id, client=api)
+    with patch.object(st, "_client", return_value=api):
+        out = snaptrade_broker_figures(current_user=user, db=db)
+        legacy = snaptrade_performance(current_user=user, db=db)
+
+    assert out.returns == [] and out.accounts == 1
+    assert [(v.date, v.total_value) for v in out.values] == [("2026-12-01", 1000.5)]
+    assert [(r.account_id, r.name, r.figure, r.status, r.kind) for r in out.refused] == [
+        ("acct-1", "Individual", "returns", 403, "refused"),
+    ]
+    assert legacy == []          # the website's route keeps its shape
+
+
+def test_a_figure_that_fails_without_a_status_is_failed_not_refused(
+    make_user, db: Session, configured,
+):
+    from app.api.routes.snaptrade import snaptrade_broker_figures
+
+    user = make_user(email="h1b-failed@test.com")
+    api = _api([])
+    api.account_information.get_user_account_return_rates.return_value = {"data": []}
+    api.account_information.get_account_balance_history.side_effect = RuntimeError("timeout")
+    st.register_user(db, user.id, client=api)
+    with patch.object(st, "_client", return_value=api):
+        out = snaptrade_broker_figures(current_user=user, db=db)
+    assert [(r.figure, r.status, r.kind) for r in out.refused] == [("values", None, "failed")]
+
+
+def test_the_trade_list_schema_does_not_take_the_option_chains_name():
+    """REGRESSION, caught building H2a. The trade list's option model was
+    first named `OptionContractView`, the options chain's schema name, and the
+    generated client lost the chain's type. Each name must stay one schema."""
+    from app.main import app
+
+    schemas = app.openapi()["components"]["schemas"]
+    assert "TradedOptionView" in schemas
+    assert "is_mini" in schemas["TradedOptionView"]["properties"]
+    assert "is_mini" not in schemas["OptionContractView"]["properties"]
+    assert not any(name.startswith("app__") and "Option" in name for name in schemas)
+
+
+def test_a_transfer_with_no_share_count_lists_with_no_direction(make_user, db: Session, configured):
+    """Planner, on H1b: direction comes from the sign of `units`, so a
+    transfer with none is neither in nor out on the trade list."""
+    from app.api.routes.snaptrade import snaptrade_trades
+
+    user = make_user(email="h1b-transfer@test.com")
+    api = _api([
+        _stock("1", "BUY", "MSFT", 10, 300.0, "2026-01-02"),
+        {"id": "2", "type": "TRANSFER", "symbol": {"symbol": {"symbol": "MSFT"}},
+         "units": None, "trade_date": "2026-02-01"},
+    ])
+    st.register_user(db, user.id, client=api)
+    with patch.object(st, "_client", return_value=api):
+        out = snaptrade_trades(current_user=user, db=db)
+    row = [r for r in out.rows if r.activity_id == "2"][0]
+    assert (row.side, row.status, row.reason) == ("transfer", "left_out", "no_units")
