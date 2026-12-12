@@ -74,6 +74,12 @@ class BrokerPositionView(BaseModel):
     # in the holdings table — it is real money — but never in an analytic
     # that reads holdings as decisions someone made.
     cash_equivalent: bool = False
+    # The broker's `instrument.kind`, as sent (lower-cased), e.g. "stock",
+    # "etf", "option"; null on the older flat shape (revamp H3).
+    kind: Optional[str] = None
+    # When the broker fetched these positions from the brokerage
+    # (`data_freshness.as_of`); null when the broker gave none.
+    as_of: Optional[str] = None
 
 
 def _require_configured() -> None:
@@ -210,6 +216,8 @@ def snaptrade_positions(
             last_price=r.last_price,
             open_pnl=r.open_pnl,
             cash_equivalent=r.cash_equivalent,
+            kind=r.kind,
+            as_of=r.as_of,
         )
         for r in rows
     ]
