@@ -152,3 +152,47 @@ def test_unpriced_and_skipped_sales_are_not_in_by_symbol():
 def test_the_exit_view_defaults_to_no_rows():
     v = ExitGapView(dollars=0, is_material=False, sells_measured=0, sells_total=0, symbols_measured=0)
     assert v.by_symbol == []
+
+
+# ── review: open positions (the setup win rate, and the open count) ─────────
+
+
+def _open(closes, buy_i, buy_price, symbol="NVDA"):
+    series = _series(closes, symbol=symbol)
+    eps, _ = build_episodes([_t("BUY", symbol, 10, buy_price, series.dates[buy_i].isoformat())])
+    return analyse_episode(eps[0], series, with_state=False)
+
+
+def test_REGRESSION_a_setups_win_rate_is_over_positions_with_a_result():
+    """Two closed winners and one still-open position in one group read 67%
+    (wins / n); the open one has no result, so it is 2 of 2."""
+    from app.services.timing.report import build_report
+
+    win1, _ = _analysed([100.0] * 10 + [110.0] * 30, 0, 10, 100.0, 110.0)
+    win2, _ = _analysed([100.0] * 10 + [105.0] * 30, 0, 10, 100.0, 105.0, symbol="AMD")
+    still_open = _open([100.0] * 40, 0, 100.0, symbol="TSLA")
+    rep = build_report([win1, win2, still_open])
+    row = next(r for r in rep.setups if r.setup is None)
+    assert row.n == 3 and row.closed == 2 and row.wins == 2
+    assert row.win_rate == 1.0
+
+
+def test_the_setup_view_carries_closed():
+    v = mirror_route.SetupView(setup="breakout", n=3, closed=2, wins=1, win_rate=0.5)
+    assert v.model_dump()["closed"] == 2
+
+
+def test_open_positions_are_counted_over_all_measured_not_the_200():
+    analysed = []
+    for k in range(205):
+        series = _series([100.0] * 40, start=date(2025, 1, 6) + timedelta(days=k))
+        eps, _ = build_episodes([
+            _t("BUY", f"S{k:03d}", 1, 100.0, series.dates[0].isoformat()),
+            _t("SELL", f"S{k:03d}", 1, 101.0, series.dates[2].isoformat()),
+        ])
+        analysed.append(analyse_episode(eps[0], series, with_state=False))
+    # Three open positions, opened early enough to fall outside the 200 newest.
+    for k in range(3):
+        analysed.append(_open([100.0] * 40, 0, 100.0, symbol=f"OPEN{k}"))
+    assert mirror_route.open_count(analysed) == 3
+    assert mirror_route.TimingView().model_dump()["episodes_open"] == 0

@@ -53,6 +53,9 @@ class SetupRow:
 
     setup: Optional[str]                    # None == matched no category
     n: int = 0
+    # Positions with a result (a realised return): the win rate's
+    # denominator. `n` also counts positions still open, which have none.
+    closed: int = 0
     wins: int = 0
     median_return: Optional[float] = None
     median_mae: Optional[float] = None
@@ -60,7 +63,9 @@ class SetupRow:
 
     @property
     def win_rate(self) -> Optional[float]:
-        return (self.wins / self.n) if self.n else None
+        # Over positions with a result only. It was wins / n, which counted
+        # still-open positions as non-wins (revamp I1 review).
+        return (self.wins / self.closed) if self.closed else None
 
     @property
     def label(self) -> str:
@@ -296,7 +301,7 @@ def build_report(rows: Sequence[EpisodeAnalytics]) -> TimingReport:
         maes = [a.mae for a in group if a.mae is not None]
         caps = [a.profit_capture for a in group if a.profit_capture is not None]
         rep.setups.append(SetupRow(
-            setup=setup, n=len(group),
+            setup=setup, n=len(group), closed=len(returns),
             wins=sum(1 for r in returns if r > 0),
             median_return=_median_or_none(returns),
             median_mae=_median_or_none(maes),

@@ -9801,6 +9801,11 @@
    },
    "SetupView": {
     "properties": {
+     "closed": {
+      "default": 0,
+      "title": "Closed",
+      "type": "integer"
+     },
      "median_capture": {
       "title": "Median Capture",
       "type": "number"
@@ -11860,6 +11865,11 @@
      "episodes_count": {
       "default": 0,
       "title": "Episodes Count",
+      "type": "integer"
+     },
+     "episodes_open": {
+      "default": 0,
+      "title": "Episodes Open",
       "type": "integer"
      },
      "excursions": {
