@@ -60,7 +60,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.price_bar import PriceBar
-from app.services.trading_behavior import _parse_date, _side
+from app.services.trading_behavior import _kind, _parse_date, _side, is_option_row
 
 __all__ = [
     "SplitEvent",
@@ -135,6 +135,9 @@ class Ledger:
     transactions: List[Dict[str, Any]] = field(default_factory=list)
     coverage: LedgerCoverage = field(default_factory=LedgerCoverage)
     resolutions: List[SplitResolution] = field(default_factory=list)
+    # Rows dropped above, each with its reason, so the trade record can give
+    # them a status and the count still adds up (Slice H, R58).
+    excluded_rows: List[Tuple[Dict[str, Any], str]] = field(default_factory=list)
 
 
 # ── loading ─────────────────────────────────────────────────────────────────
@@ -308,11 +311,21 @@ def build_ledger(
         when = _parse_date(a.get("trade_date"))
         if when is not None:
             dates.append(when)
-        if side not in ("BUY", "SELL"):
+        if is_option_row(a):
+            # An option contract is its own instrument (Slice H, R60). It has
+            # no split history of its own, and grouping it under the stock
+            # symbol would let it decide whether the SHARES reconcile.
+            passthrough.append(a)
+            continue
+        if side not in ("BUY", "SELL") and _kind(a) is None:
             # Dividends and fees are not decisions and never matched, but the
             # fee total is real money and `summarize()` still wants them.
             passthrough.append(a)
             continue
+        # Plain buys and sales, and the rows that move shares without one
+        # (REI, transfers): restated together, so a reinvested dividend before
+        # a split lines up with the sale after it. Only BUY/SELL rows decide
+        # whether a symbol reconciles (`_unmatched_sell_units`).
         sym = str(a.get("symbol") or "").strip().upper()
         by_symbol[sym].append(a)
 
@@ -336,6 +349,7 @@ def build_ledger(
             # real finding — which is what makes it worth excluding rather
             # than flagging in a footnote.
             ledger.coverage.excluded.append((sym, "split_unreconciled"))
+            ledger.excluded_rows.extend((r, "split_unreconciled") for r in rows)
             continue
         ledger.coverage.symbols_included += 1
         kept.extend(resolved)
