@@ -166,7 +166,8 @@ struct YourTradingView: View {
                     // with the screen.
                     if store.state(range).map({ $0 != .loading }) ?? false {
                         // Its own read, period and failure (G2, R50, R54).
-                        TimingSection(state: store.timing ?? .loading, expanded: binding("timing")) {
+                        TimingSection(state: store.timing ?? .loading, expanded: binding("timing"),
+                                      first: store.state(range)?.record == nil) {
                             Task { await store.loadTiming(force: true) }
                         }
                         // The broker's own figures: their own read, apart from
@@ -331,6 +332,21 @@ private struct RecordSections: View {
     }
 }
 
+extension View {
+    /// H4: collapsed details stack as one group, header against header
+    /// (each header is its own 44-point row); the group's first keeps the
+    /// compact gap (as Research uses) below the card above it, and an opened
+    /// one keeps the normal space.
+    @ViewBuilder
+    fileprivate func detailSpacing(_ expanded: Bool, first: Bool = false) -> some View {
+        #if os(iOS)
+        listSectionSpacing(expanded ? .default : first ? .compact : .custom(0))
+        #else
+        self
+        #endif
+    }
+}
+
 /// A detail's header: its byline and a show/hide control (H2b). Details
 /// start collapsed; the answer and what to change stay open.
 private struct DetailHeader: View {
@@ -351,10 +367,16 @@ private struct DetailHeader: View {
             }
             // H4: the byline alone was about 16 points tall; the whole row is
             // the target, at least the app's 44.
-            .frame(minHeight: Metrics.minTouch)
+            // Breathing room when the byline wraps at the largest text sizes;
+            // at the default size the row is still exactly 44.
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTouch, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // H4: the 44-point row is the header's whole height; the List's own
+        // header padding above and below it was dead space between details.
+        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
         .accessibilityLabel(title)
         .accessibilityValue(expanded ? "Shown" : "Hidden")
         .accessibilityHint(expanded ? "Hides this detail" : "Shows this detail")
@@ -387,6 +409,8 @@ private struct RecordDetailsSection: View {
                 }
             }
         } header: { DetailHeader(title: "The record in full", expanded: $expanded) }
+        // H4: the first of the collapsed group.
+        .detailSpacing(expanded, first: true)
         .id("record")
         .accessibilityIdentifier("your-trading-record-details")
     }
@@ -543,6 +567,9 @@ private struct WorthChangingSection: View {
                 .padding(.vertical, 6)
                 }
             } header: { DetailHeader(title: "The most it could come to", expanded: $expanded) }
+        // H4: collapsed details stack as one group; an opened one keeps
+        // the normal space before the next.
+        .detailSpacing(expanded)
             .id("worth")
         }
     }
@@ -594,6 +621,9 @@ private struct BrokerFiguresSection: View {
             }
             }
         } header: { DetailHeader(title: "Your broker's figures", expanded: $expanded) }
+        // H4: collapsed details stack as one group; an opened one keeps
+        // the normal space before the next.
+        .detailSpacing(expanded)
         .id("broker")
     }
 
@@ -783,6 +813,8 @@ private struct ValueSeriesView: View {
 private struct TimingSection: View {
     let state: TradingTimingState
     @Binding var expanded: Bool
+    /// The first detail on screen (no record sections above it).
+    var first = false
     let retry: () -> Void
 
     var body: some View {
@@ -817,6 +849,9 @@ private struct TimingSection: View {
             }
             }
         } header: { DetailHeader(title: "Timing, whole record", expanded: $expanded) }
+        // H4: collapsed details stack as one group; an opened one keeps
+        // the normal space before the next.
+        .detailSpacing(expanded, first: first)
         .id("timing")
         .accessibilityIdentifier("timing")
     }
@@ -947,6 +982,9 @@ private struct LeftOutSection: View {
             }
             }
         } header: { DetailHeader(title: "What was left out", expanded: $expanded) }
+        // H4: collapsed details stack as one group; an opened one keeps
+        // the normal space before the next.
+        .detailSpacing(expanded)
         .id("leftout")
         .accessibilityIdentifier("your-trading-left-out")
     }
