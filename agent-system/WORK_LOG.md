@@ -30,9 +30,18 @@ of Plans opens one screen: the record for 1M / 6M / 1Y, the broker's own
 return figures and account value, worth changing, timing over the whole
 record, and what was left out. G3a fixed both broker routes, which read the
 wrong fields. The planning session's merge authority for Slice G has ended.
-**Not verified by anyone:** the screen against a real linked account; read
-Railway's log for `snaptrade: balance_history` / `return_rates` row counts
-after the first real use.
+Jimmy first used it signed in on 2026-12-11 at 5:06pm PST: the record took
+1.4 to 1.8 s, timing 9.3 s, and his broker refused both of its own figures
+(403).
+
+**Slice H is being built (agreed 2026-12-11, "Yes, build Slice H"):** every
+buy and sale counted or named as left out, matching over the whole history,
+options as their own instruments, and a screen that leads with the answer and
+"What to change" ([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice H:
+H1a, H1b backend; H2a, H2b phone). Builder: "IOS: Livermore". The planning
+session reviews and merges Slice H's PRs only; that ends with the last one.
+After H1a deploys and Jimmy opens the screen, read Railway's log for the
+shape line (rows per type, how many carry an option symbol).
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the

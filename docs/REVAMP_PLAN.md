@@ -866,6 +866,181 @@ with #439. What changed against this plan while building:
 long `/api/snaptrade/behavior` takes. The record is
 `agent-system/REVAMP_BUILD_WATCH.md`, "Slice G".
 
+### Slice H — Your trading, second pass: every trade counted, and what to change (asked 2026-12-11)
+
+Jimmy used "Your trading" signed in on 2026-12-11 at 5:06pm PST and asked for
+two things: the analysis "more clear, well organized and action intended", and
+"some buy and sale record was not kept or included in the analysis". He agreed
+to this slice the same evening ("Yes, build Slice H").
+
+**What is wrong today** (read in the code on main `dc43486`; the evidence is in
+`agent-system/REVAMP_BUILD_WATCH.md`, "first real use"):
+
+| # | Where a buy or a sale falls out | Shown to the user today |
+|---|---|---|
+| 1 | The range is sent to the broker, so purchases before it are never fetched and a sale of older shares has nothing to match | Yes, as "opened before this range" |
+| 2 | Option trades: the contract and the open/close marker are dropped; expirations, assignments and exercises are ignored | No |
+| 3 | Shares that arrived without a buy: dividend reinvestment, transfer in, assigned stock | No |
+| 4 | Short sales: the sale is left out and the covering buy stays open for ever | No |
+| 5 | Nothing is stored; the broker's feed is refreshed once a day | No |
+| 6 | One of several accounts failing | No |
+| 7 | A row with no price or no units | No |
+
+The broker also refused his return figures and account value (403). Account
+value history is "experimental, disabled by default" in the broker SDK's own
+description; why return figures were refused is not known. The phone received
+an empty list and could not say "refused".
+
+#### Requirements
+
+Slice G's R46 to R57 stay, with one change: **R48 is relaxed.** It read "no
+advice, score or prediction". It now reads: no score and no prediction; an
+action is allowed only as R62 defines it.
+
+| # | Requirement |
+|---|---|
+| R58 | **Every buy and sale the broker sent has exactly one status**: counted, still open, or left out with one reason from a closed list. The statuses add up to the number read. Nothing is skipped without a count. |
+| R59 | **The range chooses what is reported, never what is matched.** A sale is matched against the whole history the broker gives. A sale is "bought before your broker's history starts" only when that is true. |
+| R60 | **An option contract is its own instrument.** It is never matched against shares of the stock under it, in either direction. Its dollars use the contract multiplier. |
+| R61 | **The screen leads with the answer**: the dates, the realised result, how many trades it rests on, and how many buys and sales were left out. Detail comes after and is collapsed. |
+| R62 | **An action is one step that exists in the app, attached to one measured habit.** It shows the count, the dollars and the trades behind the habit. It is never a prediction, a score or a target return. A habit with no step in the app shows no action. At most three items, ordered by dollars; fewer when fewer are material; none is padded in. |
+| R63 | **A refusal is said as a refusal.** An account that could not be read, or a figure the broker refused, is named on screen. An empty answer is never shown for a failed read. |
+| R64 | **The screen says when the record was read and where it starts**: the time of the read, the first date in the broker's history, and that the broker refreshes its feed once a day. |
+| R65 | **Speed.** Switching range sends no new request to the broker within the hour. The answer block does not wait for timing. |
+
+#### H1 — backend: count every trade
+
+**H1a, the reading (one PR; changes numbers on the website's panel too, see below).**
+
+- **Whole history, read once, kept an hour.** One per-user store of the
+  broker's activities, in process, following the `_CACHE` pattern in
+  `routes/mirror.py` (TTL one hour, bounded). `/api/snaptrade/behavior`,
+  `/api/mirror/timing` and the new routes below read from it. It is dropped
+  when the user links or unlinks a broker. The response carries `fetched_at`.
+- **`/api/snaptrade/behavior` keeps `start_date` and `end_date`**, and they now
+  mean: report the round trips whose closing trade falls in the range, the
+  buys and sales dated in the range, and the exit and fill measurements on the
+  range's trades. Matching always runs over the whole history.
+- **`BrokerActivity` carries the option fields**: the contract's ticker,
+  call or put, strike, expiry, the underlying's symbol, `is_mini_option`, and
+  the row's `option_type` (open or close). The instrument key for matching is
+  the contract's ticker when the row has an option symbol, else the stock
+  symbol. This holds whichever way the broker fills `symbol` on an option row.
+- **Multiplier**: 100 per contract, 10 for a mini option.
+- **Long and short.** `SELL_TO_OPEN` and `SELL_SHORT` open a short lot;
+  `BUY_TO_CLOSE` and `BUY_TO_COVER` close it, oldest first, same account.
+  A plain stock sale with no open lot is not assumed to be a short: it is
+  "bought before your broker's history starts".
+- **Expiry** closes the open lots of that contract at a price of zero, long or
+  short. **Exercise and assignment** close the option lot with no round trip
+  and the reason `exercised_or_assigned`; the premium is not moved into the
+  shares' cost.
+- **Dividend reinvestment (`REI`)** with a price and units is a purchase.
+  **Shares that arrive with no price** (transfer in, stock dividend) open a lot
+  with no cost; a sale that draws on it is left out with `transfer_no_basis`.
+- **Timing covers shares only.** Option rows are left out of `/mirror/timing`
+  and counted in its coverage.
+- **A new `coverage` block on the behaviour answer**: trades read, counted,
+  still open, left out per reason, accounts that could not be read,
+  `history_start` (first date in the broker's history), `fetched_at`.
+- **Reasons, closed list**: `before_history`, `no_price`, `no_units`,
+  `split_unreconciled`, `transfer_no_basis`, `exercised_or_assigned`,
+  `unknown_instrument`.
+- **One log line per fresh read, shapes and counts only**: per account, how
+  many rows of each `type`, how many carry `option_symbol`, how many carry
+  `symbol`, how many carry both, how many `option_type` of each kind, the
+  first and last date. No symbols, no amounts, no account numbers. This is
+  how the option handling gets checked against Jimmy's real rows.
+- **Phase timings in the log** for `/mirror/timing`: broker read, analysis.
+
+**H1b, two new routes (one PR; additive, the website's routes are untouched).**
+
+- `GET /api/snaptrade/trades?start_date&end_date`: each buy, sale and option
+  event in the range with its date, account, instrument (and the contract's
+  parts for an option), side, units, price, fee, status, reason, units
+  matched, and the realised result on a counted closing row. Read from the
+  hour's store; no broker call of its own within the hour.
+- `GET /api/snaptrade/broker-figures`: the returns and the account values in
+  one answer, plus `refused`: per account and per figure, the status the
+  broker gave. The existing `/performance` and `/balance-history` keep their
+  shape for the website.
+
+**Tests H1 must add** (hand-built ledgers, no broker): a sale in the range of
+shares bought before it is counted; an option bought and sold at ×100; an
+option that expires is a loss of its premium; a short option; a short stock
+sale and its cover; a reinvested dividend; a transfer with no cost; an option
+row never matches shares, with `symbol` empty and with `symbol` set to the
+underlying; one account failing is named; **the statuses add up to the rows
+read** as an invariant on every fixture. An existing test that pins the old
+range behaviour is changed openly, in its docstring and in the commit.
+
+**Effect on the website, stated plainly:** the trading panel calls
+`/api/snaptrade/behavior` with a twelve-month range. Its numbers will change
+to the corrected ones (older purchases matched, options no longer mixed with
+shares). No website file changes in this slice.
+
+#### H2 — the phone: answer first, then what to change
+
+The screen, top to bottom:
+
+1. **Range**: 1M, 6M, 1Y. Opens on 1Y.
+2. **The answer**: the two dates; realised profit and loss; how many closed
+   trades; win rate with average win and average loss beside it (R47); then
+   one line, "214 buys and sales read from your broker, 6 left out", which
+   opens the list at the ones left out. Under it, small: "Read at 5:06pm.
+   Your broker's history starts Mar 3, 2024. Today's trades can be a day
+   late: the broker refreshes once a day."
+3. **What to change** (R62): up to three items. Each has a title that states
+   the measured fact, the count, the dollars with its label when it is a
+   what-if (R51), the dates, a row that opens the trades behind it, and one
+   action row. Items come from what the backend already marks as material:
+   the exit gap (`exit_rule`), buy fills (`entry_timing`), and the timing
+   habits that carry dollars. When nothing is material: one line saying so
+   and what was measured. Items from timing arrive after the rest and are
+   added below; nothing already on screen moves.
+4. **Every trade**: a row that opens the list. The list loads on tap, has
+   All and Left out, and each row reads date, bought or sold, instrument,
+   units, price, and its status in words.
+5. **Details, collapsed**: the record in full; timing; your broker's figures;
+   what was left out, by reason with counts.
+
+**H2a (one PR):** the answer block, the coverage line, the read-time line, the
+trade list, left out by reason, broker's figures from the new route with
+refusals in words, sample-account fixtures for all of it (R57).
+**H2b (one PR):** what to change, the collapsed details, the default range.
+
+The builder proposes the action for each habit from controls the app has
+today and sends the list before building H2b; a habit with no control gets no
+action.
+
+#### Left out on purpose
+
+- **Storing trades in Livermore's database.** It would keep history older
+  than the broker gives; it is a separate decision.
+- **Moving an option's premium into the shares' cost on exercise or
+  assignment.** Named as left out instead.
+- **The website.** Its panel and page are not edited; they belong to the
+  website revamp.
+
+#### Not known
+
+- Which way Jimmy's broker fills `symbol` on an option row, and what an
+  expiry row carries. The H1a log line answers it on his next visit.
+- Why the broker refused return figures (403).
+
+#### Defaults set without asking
+
+- The screen opens on 1Y, because a habit needs trades to rest on.
+- A stock sale with no purchase is never assumed to be a short.
+- Returning to the screen within the hour shows the same read, with its time.
+
+#### Who merges
+
+Jimmy, 2026-12-11: "Yes, build Slice H", answering "same arrangement as G
+(IOS: Livermore builds, I approve and merge)". The planning session reviews
+and merges the PRs of Slice H only, and that authority ends with the last of
+them.
+
 ---
 
 ## 7. What the backend has today
