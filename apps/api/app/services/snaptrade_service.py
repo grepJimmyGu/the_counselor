@@ -502,6 +502,46 @@ class BrokerActivity:
     trade_date: Optional[str]
     settlement_date: Optional[str]
     description: Optional[str]
+    # The option contract, when the row is one (Slice H, R60). From the SDK's
+    # UniversalActivity.option_symbol (OptionsSymbol, 13.0.3): `ticker` is the
+    # OCC symbol, `option_type` CALL or PUT, plus strike, expiry, the
+    # underlying and `is_mini_option`. `option_action` is the ROW's
+    # `option_type` — BUY_TO_OPEN / BUY_TO_CLOSE / SELL_TO_OPEN /
+    # SELL_TO_CLOSE — renamed so it is never confused with CALL/PUT.
+    option_ticker: Optional[str] = None
+    option_kind: Optional[str] = None
+    strike: Optional[float] = None
+    expiry: Optional[str] = None
+    underlying: Optional[str] = None
+    is_mini_option: Optional[bool] = None
+    option_action: Optional[str] = None
+
+
+def _option_fields(a: Dict[str, Any]) -> Dict[str, Any]:
+    """The contract's parts from an activity row; all None for a stock row."""
+    opt = a.get("option_symbol")
+    action = a.get("option_type")
+    out: Dict[str, Any] = {
+        "option_action": str(action).strip().upper() if action else None,
+    }
+    if not isinstance(opt, dict) or not opt.get("ticker"):
+        return out
+    under = opt.get("underlying_symbol")
+    under_sym = None
+    if isinstance(under, dict):
+        under_sym = under.get("symbol") or under.get("raw_symbol")
+    elif isinstance(under, str):
+        under_sym = under
+    kind = opt.get("option_type")
+    out.update({
+        "option_ticker": str(opt.get("ticker")),
+        "option_kind": str(kind).upper() if kind else None,
+        "strike": _maybe_float(opt.get("strike_price")),
+        "expiry": _iso(opt.get("expiration_date")),
+        "underlying": str(under_sym).strip().upper() if under_sym else None,
+        "is_mini_option": bool(opt.get("is_mini_option")) if opt.get("is_mini_option") is not None else None,
+    })
+    return out
 
 
 def _each_account(db: Session, user_id: str, client: Any):
@@ -560,6 +600,75 @@ def _activities_page(
     return rows, total
 
 
+def _activity_of(a: Dict[str, Any], account_id: str, act_id: Optional[str]) -> BrokerActivity:
+    return BrokerActivity(
+        account_id=account_id,
+        activity_id=act_id,
+        type=a.get("type"),
+        symbol=_symbol_of(a),
+        units=_maybe_float(a.get("units")),
+        price=_maybe_float(a.get("price")),
+        amount=_maybe_float(a.get("amount")),
+        fee=_maybe_float(a.get("fee")),
+        currency=(a.get("currency") or {}).get("code")
+        if isinstance(a.get("currency"), dict) else a.get("currency"),
+        trade_date=_iso(a.get("trade_date")),
+        settlement_date=_iso(a.get("settlement_date")),
+        description=a.get("description"),
+        **_option_fields(a),
+    )
+
+
+def _account_activities(
+    api: Any, st_user: str, secret: str, account_id: str, *,
+    start_date: Optional[str], end_date: Optional[str], limit: int,
+    raw_rows: Optional[List[Dict[str, Any]]] = None,
+) -> List[BrokerActivity]:
+    """Every page of one account's activities. Raises on a failed read.
+
+    `raw_rows`, when given, collects the broker's rows as sent, for the shape
+    log line (never logged themselves).
+    """
+    out: List[BrokerActivity] = []
+    seen: set = set()
+    offset = 0
+    for _page_no in range(_MAX_ACTIVITY_PAGES):
+        rows, total = _activities_page(
+            api, st_user, secret, account_id,
+            start_date=start_date, end_date=end_date,
+            limit=limit, offset=offset,
+        )
+        for a in rows:
+            act_id = str(a.get("id")) if a.get("id") else None
+            # Offset paging over a feed still being written can hand
+            # the same row back twice. Counting it twice would double
+            # a buy, and everything downstream reads these as
+            # decisions the user made.
+            if act_id is not None:
+                if act_id in seen:
+                    continue
+                seen.add(act_id)
+            if raw_rows is not None:
+                raw_rows.append(a)
+            out.append(_activity_of(a, account_id, act_id))
+        offset += len(rows)
+        # Three ways to be finished, in order of how much we trust
+        # them: the broker told us the total, the page came back
+        # short, or the page was empty.
+        if total is not None and offset >= total:
+            break
+        if len(rows) < limit:
+            break
+    else:
+        _log.warning(
+            "snaptrade: activities hit _MAX_ACTIVITY_PAGES (%s) for "
+            "account=%s — history is TRUNCATED at %s rows and any "
+            "figure derived from it understates the account",
+            _MAX_ACTIVITY_PAGES, account_id, len(out),
+        )
+    return out
+
+
 def list_activities(
     db: Session, user_id: str, *, start_date: Optional[str] = None,
     end_date: Optional[str] = None, limit: int = 250, client: Any = None,
@@ -582,56 +691,12 @@ def list_activities(
     out: List[BrokerActivity] = []
     attempted = failed = 0
     for api, st_user, secret, account_id in _each_account(db, user_id, client):
-        seen: set = set()
         attempted += 1
         try:
-            offset = 0
-            for page_no in range(_MAX_ACTIVITY_PAGES):
-                rows, total = _activities_page(
-                    api, st_user, secret, account_id,
-                    start_date=start_date, end_date=end_date,
-                    limit=limit, offset=offset,
-                )
-                for a in rows:
-                    act_id = str(a.get("id")) if a.get("id") else None
-                    # Offset paging over a feed still being written can hand
-                    # the same row back twice. Counting it twice would double
-                    # a buy, and everything downstream reads these as
-                    # decisions the user made.
-                    if act_id is not None:
-                        if act_id in seen:
-                            continue
-                        seen.add(act_id)
-                    out.append(BrokerActivity(
-                        account_id=account_id,
-                        activity_id=act_id,
-                        type=a.get("type"),
-                        symbol=_symbol_of(a),
-                        units=_maybe_float(a.get("units")),
-                        price=_maybe_float(a.get("price")),
-                        amount=_maybe_float(a.get("amount")),
-                        fee=_maybe_float(a.get("fee")),
-                        currency=(a.get("currency") or {}).get("code")
-                        if isinstance(a.get("currency"), dict) else a.get("currency"),
-                        trade_date=a.get("trade_date"),
-                        settlement_date=a.get("settlement_date"),
-                        description=a.get("description"),
-                    ))
-                offset += len(rows)
-                # Three ways to be finished, in order of how much we trust
-                # them: the broker told us the total, the page came back
-                # short, or the page was empty.
-                if total is not None and offset >= total:
-                    break
-                if len(rows) < limit:
-                    break
-            else:
-                _log.warning(
-                    "snaptrade: activities hit _MAX_ACTIVITY_PAGES (%s) for "
-                    "account=%s — history is TRUNCATED at %s rows and any "
-                    "figure derived from it understates the account",
-                    _MAX_ACTIVITY_PAGES, account_id, len(out),
-                )
+            out.extend(_account_activities(
+                api, st_user, secret, account_id,
+                start_date=start_date, end_date=end_date, limit=limit,
+            ))
         except Exception:  # noqa: BLE001
             failed += 1
             _log.exception("snaptrade: activities read failed for %s", account_id)
@@ -644,6 +709,116 @@ def list_activities(
 
     out.sort(key=lambda a: a.trade_date or "", reverse=True)
     return out
+
+
+@dataclass
+class UnreadAccount:
+    """An account whose history could not be read. Named on screen (R63)."""
+    account_id: str
+    name: Optional[str]
+    institution_name: Optional[str]
+
+
+@dataclass
+class ActivityHistory:
+    """The whole history the broker gives, from every account that answered."""
+    activities: List[BrokerActivity]
+    accounts_read: int
+    unread: List[UnreadAccount]
+
+
+def _date_text(value: Any) -> str:
+    iso = _iso(value)
+    return iso[:10] if iso else ""
+
+
+def _log_activity_shape(ordinal: int, rows: List[Dict[str, Any]]) -> None:
+    """Shapes and counts only (Slice H): how many rows of each `type`, which of
+    `symbol` / `option_symbol` they carry, the `option_type` markers, and the
+    first and last date. NO symbols, NO amounts, NO account numbers — the
+    account is named by its position in the list. This is how the option
+    handling is checked against a real record."""
+    types: Dict[str, int] = {}
+    actions: Dict[str, int] = {}
+    with_symbol = with_option = with_both = 0
+    marker_no_contract = no_marker = 0
+    events = {"units": 0, "price": 0, "option_symbol": 0}
+    dates: List[str] = []
+    for a in rows:
+        t = str(a.get("type") or "NONE").upper()
+        types[t] = types.get(t, 0) + 1
+        has_sym = bool(a.get("symbol"))
+        has_opt = bool(a.get("option_symbol"))
+        with_symbol += has_sym
+        with_option += has_opt
+        with_both += has_sym and has_opt
+        if a.get("option_type"):
+            k = str(a.get("option_type")).upper()
+            actions[k] = actions.get(k, 0) + 1
+            marker_no_contract += not has_opt
+        elif has_opt and t in ("BUY", "SELL"):
+            no_marker += 1          # the side will be inferred
+        if t in ("OPTIONEXPIRATION", "OPTIONASSIGNMENT", "OPTIONEXERCISE"):
+            events["units"] += a.get("units") is not None
+            events["price"] += a.get("price") is not None
+            events["option_symbol"] += has_opt
+        d = _date_text(a.get("trade_date"))
+        if d:
+            dates.append(d)
+    _log.info(
+        "snaptrade: activity_shape account=#%d rows=%d types=%s symbol=%d "
+        "option_symbol=%d both=%d option_type=%s option_type_no_contract=%d "
+        "option_no_marker=%d option_events_with=%s first=%s last=%s",
+        ordinal, len(rows), dict(sorted(types.items())), with_symbol,
+        with_option, with_both, dict(sorted(actions.items())),
+        marker_no_contract, no_marker, events,
+        min(dates) if dates else None, max(dates) if dates else None,
+    )
+
+
+def read_activity_history(
+    db: Session, user_id: str, *, client: Any = None, limit: int = 250,
+) -> ActivityHistory:
+    """The WHOLE history, every account, with the ones that failed named.
+
+    Slice H: the range never goes to the broker any more (R59) — a sale in a
+    one-month view of shares bought a year ago needs that year's purchase.
+    One account failing is reported in `unread` rather than only logged (R63);
+    every account failing raises `SnapTradeReadFailed`.
+    """
+    reg = get_registration(db, user_id)
+    if reg is None:
+        return ActivityHistory(activities=[], accounts_read=0, unread=[])
+    api = client or _client()
+    secret = decrypt_secret(reg.user_secret_encrypted)
+    out: List[BrokerActivity] = []
+    unread: List[UnreadAccount] = []
+    attempted = 0
+    for account in list_accounts(db, user_id, client=api):
+        account_id = str(account.get("id") or "")
+        if not account_id:
+            continue
+        attempted += 1
+        raw: List[Dict[str, Any]] = []
+        try:
+            out.extend(_account_activities(
+                api, reg.user_id, secret, account_id,
+                start_date=None, end_date=None, limit=limit, raw_rows=raw,
+            ))
+            _log_activity_shape(attempted, raw)
+        except Exception:  # noqa: BLE001
+            _log.exception("snaptrade: activities read failed for %s", account_id)
+            unread.append(UnreadAccount(
+                account_id=account_id,
+                name=account.get("name"),
+                institution_name=account.get("institution_name"),
+            ))
+    if attempted and len(unread) == attempted:
+        raise SnapTradeReadFailed(f"all {attempted} account activity read(s) failed")
+    out.sort(key=lambda a: a.trade_date or "", reverse=True)
+    return ActivityHistory(
+        activities=out, accounts_read=attempted - len(unread), unread=unread,
+    )
 
 
 def list_recent_orders(

@@ -4468,6 +4468,25 @@
     "title": "LeakView",
     "type": "object"
    },
+   "LeftOutCountView": {
+    "description": "How many trade rows were left out for one reason.",
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason",
+     "count"
+    ],
+    "title": "LeftOutCountView",
+    "type": "object"
+   },
    "LivePerformanceResponse": {
     "properties": {
      "computed_at": {
@@ -11588,6 +11607,11 @@
       "title": "Excluded",
       "type": "array"
      },
+     "options_left_out": {
+      "default": 0,
+      "title": "Options Left Out",
+      "type": "integer"
+     },
      "symbols_measured": {
       "default": 0,
       "title": "Symbols Measured",
@@ -11631,6 +11655,7 @@
        "episodes_analysed": 0,
        "episodes_total": 0,
        "excluded": [],
+       "options_left_out": 0,
        "symbols_measured": 0,
        "unclassified_entries": 0
       }
@@ -11852,6 +11877,90 @@
      "reason"
     ],
     "title": "TradeClose",
+    "type": "object"
+   },
+   "TradeCoverageView": {
+    "description": "What the range's figures rest on (Slice H, R58/R64).\n\ncounted + still_open + left_out == trades_read, always. Every buy, sale,\noption expiry/exercise/assignment, reinvested dividend and share transfer\ndated in the range is one of the three; cash rows are `other_rows`.",
+    "properties": {
+     "accounts_read": {
+      "default": 0,
+      "title": "Accounts Read",
+      "type": "integer"
+     },
+     "accounts_unread": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/UnreadAccountView"
+      },
+      "title": "Accounts Unread",
+      "type": "array"
+     },
+     "counted": {
+      "default": 0,
+      "title": "Counted",
+      "type": "integer"
+     },
+     "fetched_at": {
+      "title": "Fetched At",
+      "type": "string"
+     },
+     "history_start": {
+      "title": "History Start",
+      "type": "string"
+     },
+     "left_out": {
+      "default": 0,
+      "title": "Left Out",
+      "type": "integer"
+     },
+     "left_out_by_reason": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/LeftOutCountView"
+      },
+      "title": "Left Out By Reason",
+      "type": "array"
+     },
+     "option_rows": {
+      "default": 0,
+      "title": "Option Rows",
+      "type": "integer"
+     },
+     "other_rows": {
+      "default": 0,
+      "title": "Other Rows",
+      "type": "integer"
+     },
+     "partly_matched": {
+      "default": 0,
+      "title": "Partly Matched",
+      "type": "integer"
+     },
+     "range_end": {
+      "title": "Range End",
+      "type": "string"
+     },
+     "range_start": {
+      "title": "Range Start",
+      "type": "string"
+     },
+     "side_inferred": {
+      "default": 0,
+      "title": "Side Inferred",
+      "type": "integer"
+     },
+     "still_open": {
+      "default": 0,
+      "title": "Still Open",
+      "type": "integer"
+     },
+     "trades_read": {
+      "default": 0,
+      "title": "Trades Read",
+      "type": "integer"
+     }
+    },
+    "title": "TradeCoverageView",
     "type": "object"
    },
    "TradeEntered": {
@@ -12353,6 +12462,9 @@
      "avg_win": {
       "title": "Avg Win",
       "type": "number"
+     },
+     "coverage": {
+      "$ref": "#/components/schemas/TradeCoverageView"
      },
      "excluded": {
       "default": [],
@@ -12876,6 +12988,28 @@
      "source"
     ],
     "title": "UniverseSymbolState",
+    "type": "object"
+   },
+   "UnreadAccountView": {
+    "description": "An account whose history could not be read (R63). Named, never empty.",
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "string"
+     },
+     "institution_name": {
+      "title": "Institution Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "account_id"
+    ],
+    "title": "UnreadAccountView",
     "type": "object"
    },
    "UnresolvedExit": {
@@ -21183,7 +21317,7 @@
   },
   "/api/snaptrade/behavior": {
    "get": {
-    "description": "Read the user's own trading record back to them.\n\nComputed here rather than in the browser: FIFO lot matching is real logic\nthat deserves tests, and the same summary will feed strategy\nrecommendations later. Two consumers, one implementation.",
+    "description": "Read the user's own trading record back to them.\n\nComputed here rather than in the browser: FIFO lot matching is real logic\nthat deserves tests, and the same summary will feed strategy\nrecommendations later. Two consumers, one implementation.\n\nSLICE H (2026-12-11): `start_date` / `end_date` no longer go to the broker.\nThe whole history is read once an hour (`trade_history_store`) and matched\nwhole; the range chooses what is REPORTED \u2014 round trips closed in it, the\nbuys and sales dated in it, and the exit and fill measurements on its\ntrades (R59). This changes the website panel's twelve-month numbers too:\nolder purchases are now matched and options are no longer mixed with\nshares.",
     "operationId": "snaptrade_behavior_api_snaptrade_behavior_get",
     "parameters": [
      {

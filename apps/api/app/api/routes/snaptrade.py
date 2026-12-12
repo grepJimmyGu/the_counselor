@@ -86,6 +86,24 @@ def _require_configured() -> None:
         )
 
 
+def _drop_history(user_id: str) -> None:
+    """Forget the hour's trading history (and the timing view built on it)."""
+    from app.api.routes import mirror as mirror_routes
+    from app.services import trade_history_store
+
+    trade_history_store.drop(user_id)
+    mirror_routes._CACHE.pop(f"timing:{user_id}", None)
+
+
+def _drop_history_if_accounts_changed(user_id: str, accounts: int) -> None:
+    """A broker linked or unlinked since the hour's read: read again next time."""
+    from app.services import trade_history_store
+
+    stored = trade_history_store.peek(user_id)
+    if stored is not None and stored.accounts_total != accounts:
+        _drop_history(user_id)
+
+
 @router.get("/status", response_model=SnapTradeStatus)
 def snaptrade_status(
     current_user: User = Depends(get_current_user),
@@ -104,6 +122,7 @@ def snaptrade_status(
     if reg is not None:
         try:
             accounts = len(st.list_accounts(db, current_user.id))
+            _drop_history_if_accounts_changed(current_user.id, accounts)
         except Exception:  # noqa: BLE001
             # An upstream hiccup must not make the page unrenderable; the
             # user is still registered and the count is cosmetic.
@@ -134,6 +153,8 @@ def snaptrade_connect(
     whole reason for going through an aggregator rather than asking.
     """
     _require_configured()
+    # Linking (or relinking) a broker changes the history: the next read is fresh.
+    _drop_history(current_user.id)
     try:
         return ConnectResponse(
             redirect_uri=st.connection_portal_url(
@@ -449,6 +470,50 @@ class RollUpView(BaseModel):
     components: List[str] = []
 
 
+class LeftOutCountView(BaseModel):
+    """How many trade rows were left out for one reason."""
+    # before_history | no_price | no_units | no_date | split_unreconciled |
+    # transfer_no_basis | transferred_out | exercised_or_assigned |
+    # expired_no_record | unknown_instrument
+    reason: str
+    count: int
+
+
+class UnreadAccountView(BaseModel):
+    """An account whose history could not be read (R63). Named, never empty."""
+    account_id: str
+    name: Optional[str] = None
+    institution_name: Optional[str] = None
+
+
+class TradeCoverageView(BaseModel):
+    """What the range's figures rest on (Slice H, R58/R64).
+
+    counted + still_open + left_out == trades_read, always. Every buy, sale,
+    option expiry/exercise/assignment, reinvested dividend and share transfer
+    dated in the range is one of the three; cash rows are `other_rows`.
+    """
+    trades_read: int = 0
+    counted: int = 0
+    still_open: int = 0
+    left_out: int = 0
+    left_out_by_reason: List[LeftOutCountView] = []
+    # Counted sales where some of the units had no purchase in the history.
+    partly_matched: int = 0
+    option_rows: int = 0
+    # Option rows with no open/close marker whose side was inferred from
+    # what was open; counted so the guess is visible.
+    side_inferred: int = 0
+    other_rows: int = 0
+    accounts_read: int = 0
+    accounts_unread: List[UnreadAccountView] = []
+    # The first date in the broker's history, and when Livermore read it.
+    history_start: Optional[str] = None
+    fetched_at: Optional[str] = None
+    range_start: Optional[str] = None
+    range_end: Optional[str] = None
+
+
 class TradingBehaviorView(BaseModel):
     """What the user's own record says about how they trade.
 
@@ -508,6 +573,65 @@ class TradingBehaviorView(BaseModel):
     # Remedy keys, in the order the surface should offer them. A finding that
     # names no remedy is a verdict, and we do not ship verdicts.
     remedies: List[str] = []
+    # Every trade's status over the range (Slice H). Optional so an older
+    # client that never reads it is unaffected.
+    coverage: Optional[TradeCoverageView] = None
+
+
+def _range_dates(start_date: Optional[str], end_date: Optional[str]):
+    """The range as dates. A malformed one is a 400, never a silent "all"."""
+    from app.services.trading_behavior import _parse_date
+
+    out = []
+    for name, value in (("start_date", start_date), ("end_date", end_date)):
+        if not value:
+            out.append(None)
+            continue
+        parsed = _parse_date(value)
+        if parsed is None:
+            raise HTTPException(status_code=400, detail=f"{name} must be a date like 2026-01-31.")
+        out.append(parsed)
+    return out[0], out[1]
+
+
+def _history_or_raise(db: Session, user_id: str, what: str):
+    """The hour's stored history, or the HTTP error a failed read deserves."""
+    from app.services import trade_history_store
+
+    try:
+        return trade_history_store.get(db, user_id)
+    except st.SnapTradeNotConfigured:
+        raise HTTPException(status_code=503, detail="Brokerage connections aren't available right now.")
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("snaptrade: %s read failed user=%s", what, user_id)
+        raise HTTPException(status_code=502, detail="Couldn't read your trading history.") from exc
+
+
+def _coverage_view(cov, history, start, end) -> TradeCoverageView:
+    from app.services.trading_behavior import REASONS
+
+    order = {r: i for i, r in enumerate(REASONS)}
+    return TradeCoverageView(
+        trades_read=cov.trades_read, counted=cov.counted,
+        still_open=cov.still_open, left_out=cov.left_out,
+        left_out_by_reason=[
+            LeftOutCountView(reason=r, count=n)
+            for r, n in sorted(cov.left_out_by_reason.items(), key=lambda kv: order.get(kv[0], 99))
+        ],
+        partly_matched=cov.partly_matched, option_rows=cov.option_rows,
+        side_inferred=cov.side_inferred,
+        other_rows=cov.other_rows,
+        accounts_read=history.accounts_read,
+        accounts_unread=[
+            UnreadAccountView(
+                account_id=u.account_id, name=u.name, institution_name=u.institution_name,
+            ) for u in history.unread
+        ],
+        history_start=cov.history_start.isoformat() if cov.history_start else None,
+        fetched_at=history.fetched_at.isoformat(),
+        range_start=start.isoformat() if start else None,
+        range_end=end.isoformat() if end else None,
+    )
 
 
 @router.get("/behavior", response_model=TradingBehaviorView)
@@ -522,85 +646,88 @@ def snaptrade_behavior(
     Computed here rather than in the browser: FIFO lot matching is real logic
     that deserves tests, and the same summary will feed strategy
     recommendations later. Two consumers, one implementation.
+
+    SLICE H (2026-12-11): `start_date` / `end_date` no longer go to the broker.
+    The whole history is read once an hour (`trade_history_store`) and matched
+    whole; the range chooses what is REPORTED — round trips closed in it, the
+    buys and sales dated in it, and the exit and fill measurements on its
+    trades (R59). This changes the website panel's twelve-month numbers too:
+    older purchases are now matched and options are no longer mixed with
+    shares.
     """
     _require_configured()
     from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
-    from app.services.trading_behavior import summarize
+    from app.services.trading_behavior import _in_range, _parse_date, _side, is_option_like, summarize
 
     # Trap #17: snapshot before anything can commit and expire the instance.
     user_id: str = current_user.id
+    start, end = _range_dates(start_date, end_date)
 
-    try:
-        activities = st.list_activities(
-            db, user_id,
-            start_date=start_date, end_date=end_date, limit=250,
-        )
-    except st.SnapTradeNotConfigured:
-        raise HTTPException(status_code=503, detail="Brokerage connections aren't available right now.")
-    except Exception as exc:  # noqa: BLE001
-        _log.exception("snaptrade: behavior read failed user=%s", user_id)
-        raise HTTPException(status_code=502, detail="Couldn't read your trading history.") from exc
+    history = _history_or_raise(db, user_id, "behavior")
+    rows = history.rows
 
-    rows = [vars(a) for a in activities]
-
-    # The broker round-trip above is the slow part of this request, and it is
-    # a BLOCKING SDK call — this handler is `def` on purpose so FastAPI runs
-    # it in a worker thread rather than on the event loop. `close()` hands the
-    # pool connection back now instead of at the end of the request; the
-    # session is still usable and checks out a fresh one for the price read
-    # below. That is the #126 lesson in its synchronous form: never hold a
-    # pool slot across a third party.
+    # The broker read above is the slow part and it is a BLOCKING SDK call —
+    # this handler is `def` on purpose so FastAPI runs it in a worker thread.
+    # `close()` hands the pool connection back now; the session is still
+    # usable and checks out a fresh one for the price reads below (#126).
     db.close()
 
-    symbols = {str(r.get("symbol") or "").upper() for r in rows}
+    symbols = {
+        str(r.get("symbol") or "").upper() for r in rows if not is_option_like(r)
+    }
     symbols.discard("")
     ledger = build_ledger(rows, {})
     if symbols:
         try:
-            # NOT bounded on the start side, deliberately. A user's window
-            # routinely begins after a position was opened, and the split
-            # that makes their sell unmatchable happened before the first row
-            # we can see. Bounding by `window_start` hides exactly the split
-            # that explains the problem. Loading earlier ones is free —
+            # NOT bounded on the start side, deliberately. The split that
+            # makes a sale unmatchable can predate the first row we see.
             # `_apply_splits` only applies splits AFTER a trade date, so a
             # split nobody traded across changes nothing.
             splits = load_splits(db, symbols, end=ledger.coverage.window_end)
             ledger = build_ledger(rows, splits)
         except Exception:  # noqa: BLE001
-            # Losing the split data degrades honesty, not availability: we
-            # fall back to raw matching, which is what shipped before this.
-            # Logged loudly (trap #20) rather than warned, because a silent
-            # fallback here means a split position reports a loss that never
-            # happened — and that reads exactly like a real finding.
+            # Losing the split data degrades honesty, not availability.
+            # Logged loudly (trap #20): a silent fallback here means a split
+            # position reports a loss that never happened.
             _log.exception("snaptrade: split lookup failed user=%s", user_id)
 
-    b = summarize(ledger.transactions)
+    b = summarize(
+        ledger.transactions, start=start, end=end,
+        excluded_rows=ledger.excluded_rows,
+        as_of=history.fetched_at.date(),
+    )
 
-    # M1 and M4. Two more bounded reads on the same session — the symbols the
-    # user traded, never the universe.
+    # M1 and M4 on the RANGE's trades, shares only: an option contract has
+    # no daily bar of its own, and its underlying's bar would price it wrong.
     from app.services.mirror.measurements import (
         exit_gap, execution_quality, load_bars_on, load_latest_closes, recoverable,
     )
-    from app.services.trading_behavior import _parse_date, _side
 
+    in_range = [
+        t for t in ledger.transactions
+        if not is_option_like(t) and _in_range(_parse_date(t.get("trade_date")), start, end)
+        # A short sale and its cover are not an exit and an entry.
+        and str(t.get("type") or "").upper() not in ("SELL_SHORT", "BUY_TO_COVER")
+    ]
     skip = {sym for sym, _ in ledger.coverage.excluded}
-    gap = exit_gap(ledger.transactions, {}, skip_symbols=skip)
-    xq = execution_quality(ledger.transactions, {})
+    gap = exit_gap(in_range, {}, skip_symbols=skip)
+    xq = execution_quality(in_range, {})
     try:
-        if symbols:
+        range_symbols = {str(t.get("symbol") or "").upper() for t in in_range} - {""}
+        if range_symbols:
             gap = exit_gap(
-                ledger.transactions,
-                load_latest_closes(db, symbols),
+                in_range,
+                load_latest_closes(db, range_symbols),
                 skip_symbols=skip,
             )
         pairs = [
             (str(t.get("symbol") or "").upper(), _parse_date(t.get("trade_date")))
-            for t in ledger.transactions
+            for t in in_range
             if _side(t) in ("BUY", "SELL")
         ]
         pairs = [(sym, when) for sym, when in pairs if sym and when]
         if pairs:
-            xq = execution_quality(ledger.transactions, load_bars_on(db, pairs))
+            xq = execution_quality(in_range, load_bars_on(db, pairs))
     except Exception:  # noqa: BLE001
         # Same posture as the split lookup: the description of what they did
         # still stands without the pricing of it. Logged with a traceback
@@ -683,6 +810,7 @@ def snaptrade_behavior(
             components=roll.components,
         ),
         remedies=remedies,
+        coverage=_coverage_view(b.coverage, history, start, end),
     )
 
 

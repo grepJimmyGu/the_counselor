@@ -60,7 +60,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.price_bar import PriceBar
-from app.services.trading_behavior import _parse_date, _side
+from app.services.trading_behavior import _kind, _parse_date, _side, is_option_row
 
 __all__ = [
     "SplitEvent",
@@ -135,6 +135,9 @@ class Ledger:
     transactions: List[Dict[str, Any]] = field(default_factory=list)
     coverage: LedgerCoverage = field(default_factory=LedgerCoverage)
     resolutions: List[SplitResolution] = field(default_factory=list)
+    # Rows dropped above, each with its reason, so the trade record can give
+    # them a status and the count still adds up (Slice H, R58).
+    excluded_rows: List[Tuple[Dict[str, Any], str]] = field(default_factory=list)
 
 
 # ── loading ─────────────────────────────────────────────────────────────────
@@ -187,25 +190,38 @@ def _unmatched_sell_units(rows: List[Dict[str, Any]]) -> float:
     Deliberately not `summarize()`: this counts UNITS rather than events, and
     a hundred orphaned shares from one sell is the signal a split leaves.
     Accounts never cross — the same ticker at two brokers is two positions.
+
+    Shares that arrive without a BUY (a reinvested dividend, a transfer in)
+    are units available to sell, and a transfer out is units leaving. Until
+    Slice H review they were not seen here, so a restated history with one
+    reinvested half share read as 0.5 orphaned units and a split was wrongly
+    "applied" to explain it.
     """
-    by_account: Dict[str, List[Tuple[date, str, float]]] = defaultdict(list)
+    by_account: Dict[str, List[Tuple[date, int, str, float]]] = defaultdict(list)
     for r in rows:
         side = _side(r)
         if side not in ("BUY", "SELL"):
-            continue
+            kind = _kind(r)
+            if kind in ("open_long", "transfer_in"):
+                side = "BUY"
+            elif kind == "transfer_out":
+                side = "OUT"
+            else:
+                continue
         units = r.get("units")
         if units is None:
             continue
         when = _parse_date(r.get("trade_date")) or date.min
+        # Same day: arrivals before departures, as the matcher orders them.
         by_account[str(r.get("account_id") or "")].append(
-            (when, side, abs(float(units)))
+            (when, 0 if side == "BUY" else 1, side, abs(float(units)))
         )
 
     orphaned = 0.0
     for rows_for_account in by_account.values():
-        rows_for_account.sort(key=lambda t: t[0])
+        rows_for_account.sort(key=lambda t: (t[0], t[1]))
         lots: List[float] = []
-        for _, side, units in rows_for_account:
+        for _, _, side, units in rows_for_account:
             if side == "BUY":
                 lots.append(units)
                 continue
@@ -216,7 +232,8 @@ def _unmatched_sell_units(rows: List[Dict[str, Any]]) -> float:
                 lots[0] -= take
                 if lots[0] <= 1e-9:
                     lots.pop(0)
-            orphaned += remaining
+            if side == "SELL":
+                orphaned += remaining
     return orphaned
 
 
@@ -308,11 +325,22 @@ def build_ledger(
         when = _parse_date(a.get("trade_date"))
         if when is not None:
             dates.append(when)
-        if side not in ("BUY", "SELL"):
+        if is_option_row(a) or _kind(a) == "unknown_option":
+            # An option contract is its own instrument (Slice H, R60). It has
+            # no split history of its own, and grouping it under the stock
+            # symbol would let it decide whether the SHARES reconcile. An
+            # option row with no contract ticker is kept out the same way.
+            passthrough.append(a)
+            continue
+        if side not in ("BUY", "SELL") and _kind(a) is None:
             # Dividends and fees are not decisions and never matched, but the
             # fee total is real money and `summarize()` still wants them.
             passthrough.append(a)
             continue
+        # Plain buys and sales, and the rows that move shares without one
+        # (REI, transfers): restated together, so a reinvested dividend before
+        # a split lines up with the sale after it. Only BUY/SELL rows decide
+        # whether a symbol reconciles (`_unmatched_sell_units`).
         sym = str(a.get("symbol") or "").strip().upper()
         by_symbol[sym].append(a)
 
@@ -336,6 +364,7 @@ def build_ledger(
             # real finding — which is what makes it worth excluding rather
             # than flagging in a footnote.
             ledger.coverage.excluded.append((sym, "split_unreconciled"))
+            ledger.excluded_rows.extend((r, "split_unreconciled") for r in rows)
             continue
         ledger.coverage.symbols_included += 1
         kept.extend(resolved)

@@ -177,6 +177,9 @@ class TimingCoverageView(BaseModel):
     unclassified_share: Optional[float] = None
     window_start: Optional[str] = None
     window_end: Optional[str] = None
+    # Option rows in the history: timing measures shares only (Slice H), so
+    # these are counted here rather than silently dropped.
+    options_left_out: int = 0
 
 
 class TimingView(BaseModel):
@@ -244,9 +247,10 @@ def mirror_timing(
     running it on the event loop is the trap #21 failure that cost 14
     consecutive deploys. FastAPI runs this in a worker thread instead.
     """
+    from app.services import trade_history_store
     from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
     from app.services.timing.service import analyse_record
-    from app.services.trading_behavior import _parse_date
+    from app.services.trading_behavior import is_option_like
 
     # Trap #17: snapshot before anything can commit and expire the instance.
     user_id: str = current_user.id
@@ -256,8 +260,11 @@ def mirror_timing(
     if cached is not None:
         return cached
 
+    started = time.monotonic()
     try:
-        activities = st.list_activities(db, user_id, limit=250)
+        # The hour's whole history, shared with /api/snaptrade/behavior
+        # (Slice H): no second broker read when the screen opens.
+        history = trade_history_store.get(db, user_id)
         positions = st.list_positions(db, user_id)
     except st.SnapTradeNotConfigured:
         raise HTTPException(
@@ -269,8 +276,12 @@ def mirror_timing(
         raise HTTPException(
             status_code=502, detail="Couldn't read your trading history.",
         ) from exc
+    read_done = time.monotonic()
 
-    rows = [vars(a) for a in activities]
+    # Timing covers SHARES only (Slice H): an option contract has no daily bar
+    # of its own. Its rows are counted, never silently dropped.
+    rows = [r for r in history.rows if not is_option_like(r)]
+    options_left_out = len(history.rows) - len(rows)
     # The broker round-trip above is the slow part and it is a BLOCKING call.
     # Hand the pool connection back now rather than holding it across a third
     # party; the session stays usable and checks out a fresh one below.
@@ -288,6 +299,7 @@ def mirror_timing(
             ledger = build_ledger(rows, splits)
         except Exception:  # noqa: BLE001
             _log.exception("mirror: split lookup failed user=%s", user_id)
+    ledger_done = time.monotonic()
 
     try:
         analysis = analyse_record(
@@ -299,6 +311,13 @@ def mirror_timing(
         raise HTTPException(
             status_code=500, detail="Couldn't measure your trade timing.",
         ) from exc
+    _log.info(
+        "mirror: timing phases user=%s read=%.2fs (broker %.2fs) ledger=%.2fs "
+        "analysis=%.2fs rows=%d options_left_out=%d",
+        user_id, read_done - started, history.read_seconds,
+        ledger_done - read_done, time.monotonic() - ledger_done,
+        len(rows), options_left_out,
+    )
 
     rep = analysis.report
     view = TimingView(
@@ -336,6 +355,7 @@ def mirror_timing(
             unclassified_share=rep.coverage.unclassified_share,
             window_start=str(analysis.window_start) if analysis.window_start else None,
             window_end=str(analysis.window_end) if analysis.window_end else None,
+            options_left_out=options_left_out,
         ),
     )
     _cache_put(f"timing:{user_id}", view)
