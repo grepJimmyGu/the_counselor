@@ -240,86 +240,8 @@ public enum TimingText {
         return line
     }
 
-    /// One costly habit, with the trades behind it.
-    public struct Habit: Equatable, Sendable {
-        public let key: String
-        public let title: String
-        public let dollars: String
-        /// "4 trades".
-        public let count: String
-        /// What the dollars are, and that they are a counterfactual (R51).
-        public let meaning: String
-        /// Column headers that name each number.
-        public let columns: [String]
-        public let rows: [Row]
-        /// "The 5 costliest of 9." when not every trade is shown.
-        public let shown: String?
-
-        public struct Row: Equatable, Sendable {
-            public let symbol: String
-            /// "40 shares", when the backend sent the units.
-            public let units: String?
-            /// "Feb 3, 2026": the day the position was opened.
-            public let opened: String
-            public let values: [String]
-        }
-    }
-
-    /// Each title says what `timing_outcome` tests (timing/classify.py),
-    /// not a reading of it.
-    static let titles: [String: String] = [
-        "giveback": "You get well ahead, then keep less than half of it",
-        "panic_exit": "You sell at a loss after a fall, and the stock rises in the days after",
-        "premature_exit": "You sell at a gain, and the stock keeps rising in the days after",
-        "early_entry": "You buy, the stock falls in the days after, and is higher 20 days on",
-        "chased": "You buy after a run, and the stock falls in the days after",
-    ]
-
     /// Under the timing block's dates: the two blocks overlap.
     public static let notAdditive = "The figures here and \"The most it could come to\" above price some of the same sales in different ways and over different periods, so they are not to be added together."
-
-    static func meaning(_ key: String) -> String {
-        switch key {
-        case "premature_exit", "panic_exit":
-            "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held."
-        case "giveback":
-            "The gain from each trade's best point while you held down to where you sold. A counterfactual: no one sells at the top."
-        case "early_entry", "chased":
-            "How far each stock fell, on average over the 1, 3 and 5 trading days after your first buy of each position. A counterfactual: it assumes a later buy at the lower price."
-        default:
-            "A counterfactual figure from these trades: what a different decision would have been worth."
-        }
-    }
-
-    /// The two costliest habits with dollars above zero (R51, R52). A habit
-    /// whose trades the server did not send has no rows.
-    public static func habits(_ timing: TradingTimingView, locale: Locale = .current) -> [Habit] {
-        (timing.leaks ?? []).filter { $0.dollars > 0 }.prefix(2).map { leak in
-            let giveback = leak.key == "giveback"
-            let columns = giveback
-                ? ["Best while held", "When sold", "20 days after sale"]
-                : ["When sold", "5 days after sale", "20 days after sale"]
-            let trades = leak.trades ?? []
-            let rows = trades.prefix(5).map { t in
-                let values = giveback
-                    ? [pct(t.mfe), pct(t.realisedReturn), pct(t.afterExit20d)]
-                    : [pct(t.realisedReturn), pct(t.afterExit5d), pct(t.afterExit20d)]
-                let opened = TradingRecordText.day(t.openedOn, locale: locale) ?? t.openedOn
-                let units = t.units.map { "\(Int($0.rounded())) shares" }
-                return Habit.Row(symbol: t.symbol, units: units, opened: opened, values: values)
-            }
-            return Habit(
-                key: leak.key,
-                title: titles[leak.key] ?? leak.key.replacingOccurrences(of: "_", with: " "),
-                dollars: MoneyText.plain(leak.dollars),
-                count: "\(leak.n) \(leak.n == 1 ? "trade" : "trades")",
-                meaning: meaning(leak.key),
-                columns: columns,
-                rows: Array(rows),
-                shown: trades.count > rows.count ? "The \(rows.count) costliest of \(trades.count)." : nil
-            )
-        }
-    }
 
     /// How far trades went against the user while held, each with its count.
     public struct AgainstYou: Equatable, Sendable {

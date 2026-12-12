@@ -225,10 +225,14 @@ struct TradingRecordTests {
         }
         let states: [TradingRecordState] = [.noTrades, .brokerUnreadable, .tooManyReads]
         sentences += states.compactMap(\.line)
-        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
+        // The page and the two blocks drawn in I2 and I3.
+        let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/LivermoreUI/Plans/YourTradingView.swift"), encoding: .utf8)
-        let literals = source.matches(of: /"([^"\\]|\\.)*"/).map { String($0.output.0) }
+        var literals: [String] = []
+        for file in ["YourTradingView.swift", "CeilingSection.swift", "TimingBlockSection.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent("Sources/LivermoreUI/Plans/\(file)"), encoding: .utf8)
+            literals += source.matches(of: /"([^"\\]|\\.)*"/).map { String($0.output.0) }
+        }
         // G2's sentences too: worth changing and timing.
         for json in [DemoTrading.year, DemoTrading.recent] {
             let record = try await decoded(json)
@@ -238,8 +242,13 @@ struct TradingRecordTests {
         }
         let timing = try await decodeTiming(DemoTrading.timing)
         sentences += [TimingText.dates(timing), TimingText.coverage(timing), TimingText.notAdditive]
-        sentences += TimingText.titles.values
-        sentences += TimingText.habits(timing).flatMap { [$0.title, $0.meaning] + $0.columns }
+        // I3: the timing block's own words.
+        sentences += Array(TimingBlock.outcomeTitles.values) + Array(TimingBlock.setupTests.values) + TimingBlock.setupColumns
+        sentences += [TimingBlock.positionsKey, TimingBlock.sameDayWhy, TimingBlock.noPattern,
+                      TimingBlock.outcomesNote, TimingBlock.setupsNote, CeilingBlock.byStockNote]
+        sentences += ["premature_exit", "giveback", "chased", "other"].map(TimingBlock.whatIf)
+        sentences += [TimingBlock.afterBuy(timing)?.spoken, TimingBlock.afterSell(timing)?.spoken,
+                      TimingBlock.kept(timing)?.line].compactMap { $0 }
         sentences += [TimingText.againstYou(timing)?.note].compactMap { $0 }
         sentences += [TradingTimingState.brokerUnreadable, .tooManyReads].compactMap(\.line)
         // Whole words, so "an expectation" (the ceiling's required words) is

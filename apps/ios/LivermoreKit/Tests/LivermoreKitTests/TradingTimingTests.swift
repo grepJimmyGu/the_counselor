@@ -211,38 +211,6 @@ struct TradingTimingTests {
         #expect(TimingText.coverage(timing) == "Measured on 31 of 38 closed positions across 10 stocks. The rest are in stocks Livermore holds no price history for.")
     }
 
-    @Test("the two costliest habits, up to five trades each, with headers that name the number")
-    func habits() async throws {
-        let timing = try await decodeTiming(DemoTrading.timing)
-        let habits = TimingText.habits(timing, locale: en)
-        #expect(habits.map(\.key) == ["giveback", "panic_exit"])
-        let giveback = habits[0]
-        #expect(giveback.dollars == "$1,840.50" && giveback.count == "4 trades")
-        #expect(giveback.columns == ["Best while held", "When sold", "20 days after sale"])
-        #expect(giveback.title == "You get well ahead, then keep less than half of it")
-        #expect(giveback.rows.first == .init(symbol: "NVDA", units: "40 shares", opened: "Feb 3, 2026", values: ["+18.4%", "+1.2%", "+6.4%"]))
-        #expect(giveback.meaning.contains("A counterfactual"))
-        #expect(giveback.shown == nil)
-        let panic = habits[1]
-        #expect(panic.title == "You sell at a loss after a fall, and the stock rises in the days after")
-        #expect(panic.meaning == "What the shares in each position's last sale gained in the 5 trading days after it. A counterfactual: it assumes you would have held.")
-        #expect(panic.columns == ["When sold", "5 days after sale", "20 days after sale"])
-        #expect(panic.rows.count == 5 && panic.count == "7 trades")
-        #expect(panic.shown == "The 5 costliest of 7.")
-    }
-
-    @Test("a habit with no trades draws no table, and one at zero dollars is not shown")
-    func habitWithoutTrades() async throws {
-        let json = #"{"leaks":[{"key":"chased","n":3,"dollars":310.0},{"key":"giveback","n":2,"dollars":0.0,"trades":[]}],"coverage":{"episodes_total":5,"episodes_analysed":5,"symbols_measured":2}}"#
-        let habits = TimingText.habits(try await decodeTiming(json))
-        #expect(habits.count == 1)
-        #expect(habits[0].rows.isEmpty && habits[0].shown == nil)
-        #expect(habits[0].title == "You buy after a run, and the stock falls in the days after")
-        #expect(habits[0].meaning.contains("after your first buy of each position"))
-        #expect(TimingText.titles["early_entry"] == "You buy, the stock falls in the days after, and is higher 20 days on")
-        #expect(TimingText.titles["premature_exit"] == "You sell at a gain, and the stock keeps rising in the days after")
-    }
-
     @Test("how far trades went against you carries both counts and the same-day note")
     func againstYou() async throws {
         let against = try #require(TimingText.againstYou(try await decodeTiming(DemoTrading.timing)))

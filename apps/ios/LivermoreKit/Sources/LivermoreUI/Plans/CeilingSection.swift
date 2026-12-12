@@ -91,6 +91,9 @@ struct CeilingSection: View {
                                 .font(.subheadline)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("ceiling-by-stock-all")
+                // Borderless: inside a List row a default button takes a tap
+                // anywhere in the row (it toggled when a position was opened).
+                .buttonStyle(.borderless)
                             }
                         }
                         .accessibilityIdentifier("ceiling-by-stock")

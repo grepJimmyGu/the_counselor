@@ -8,6 +8,34 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-12 — Slice I3: Timing, drawn; "What to change" removed (phone)
+
+- Page order: answer → H3 row (its own section) → "The most it could come
+  to" → **Timing** (open, whole record, own dates, loads on its own with a
+  skeleton) → every trade → collapsed details (record in full, broker's
+  figures, what was left out).
+- Timing: every closed position as one line from entry (deepest fall to best
+  point, dot at the sale, ring 20 trading days after, one shared scale), 12
+  then "Show all N", a tap opens the position's own figures; same-day
+  positions listed apart with why. The stock after you buy and after you
+  sell (opening buys, final sales; the exit profile turned back on the phone:
+  median → −median, q1 → −q3, q3 → −q1), band only and "No consistent
+  pattern" when so. How each position ended: a square per position, a row
+  per `timing_outcome` test plus "None of the tests", the costly five with
+  their what-if dollars, opening their trades. Kept of the best gain; how far
+  it went against you. By setup, each worded as `setup_type`'s test.
+- Removed: "What to change" (section, `WhatToChangeText`, the store's
+  ordering, its tests); the collapsed timing detail and its habit tables.
+  Every fact it showed has a home (listed in the PR).
+- Found on screen and fixed: several taps in one List row (buttons +
+  page-level destinations; borderless "Show all"); one-row block blank at the
+  largest text (each card its own row); axis labels and row headers at large
+  sizes.
+- Sample: a full timing answer with episodes, profiles, setups and outcome
+  counts that match; `-demoTimingNoPattern`. Strips in `docs/ios-polish/i3/`.
+- Verified: iOS 513 passed (10 new; What to change's and the habit tables'
+  tests removed).
+
 ## 2026-12-12 — Slice I2: "The most it could come to", drawn (phone)
 
 The ceiling moves from a collapsed detail to an open block under "What to
