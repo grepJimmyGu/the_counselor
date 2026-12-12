@@ -58,9 +58,10 @@ filter:
     - /api/snaptrade/orders/option
     # Your trading: the record read back (revamp G1)
     - /api/snaptrade/behavior
-    # Your trading: the broker's own figures (revamp G3b)
-    - /api/snaptrade/performance
-    - /api/snaptrade/balance-history
+    # Your trading: every trade with its status, and the broker's figures
+    # with refusals named (revamp H2a)
+    - /api/snaptrade/trades
+    - /api/snaptrade/broker-figures
     # Your trading: timing over the whole record (revamp G2)
     - /api/mirror/timing
     # Market strip and sparklines; daily history for the price chart

@@ -1,39 +1,13 @@
 import Foundation
 import LivermoreAPI
 
-/// The broker's own figures (revamp G3b): `GET /api/snaptrade/performance`
-/// and `GET /api/snaptrade/balance-history`. Both are passed through from the
+/// The broker's own figures (revamp G3b; read since H2a through
+/// `GET /api/snaptrade/broker-figures`, which also names every refusal —
+/// `BrokerageService.brokerFigures()`). Both are passed through from the
 /// broker: Livermore sees no deposits or withdrawals and computes no return of
 /// its own (R53). The app groups and formats; it never adds accounts together.
 public typealias BrokerReturnRate = Components.Schemas.ReturnRateView
 public typealias BrokerBalancePoint = Components.Schemas.BalancePointView
-
-extension BrokerageService {
-    /// The broker's return figures, per account and timeframe. One provider
-    /// read per account on the backend; nothing is written.
-    public func performance() async throws(APIFailure) -> [BrokerReturnRate] {
-        let output = try await APIFailure.perform { try await client.snaptradePerformanceApiSnaptradePerformanceGet() }
-        switch output {
-        case .ok(let ok):
-            guard case .json(let rows) = ok.body else { throw .server(status: 200) }
-            return rows
-        case .undocumented(let status, let payload):
-            throw await APIFailure.from(status: status, payload: payload)
-        }
-    }
-
-    /// Each account's value on each day the broker keeps.
-    public func balanceHistory() async throws(APIFailure) -> [BrokerBalancePoint] {
-        let output = try await APIFailure.perform { try await client.snaptradeBalanceHistoryApiSnaptradeBalanceHistoryGet() }
-        switch output {
-        case .ok(let ok):
-            guard case .json(let rows) = ok.body else { throw .server(status: 200) }
-            return rows
-        case .undocumented(let status, let payload):
-            throw await APIFailure.from(status: status, payload: payload)
-        }
-    }
-}
 
 /// One broker block's states (R54, R55). The two blocks load and fail apart.
 public enum BrokerFigureState<Rows: Equatable & Sendable>: Equatable, Sendable {
@@ -41,6 +15,9 @@ public enum BrokerFigureState<Rows: Equatable & Sendable>: Equatable, Sendable {
     case loaded(Rows)
     /// The broker answered with nothing to show.
     case noneReported
+    /// Nothing to show because the broker refused, or failed to give, this
+    /// figure for every account; the refusals are named under the block (R63).
+    case refused
     /// 502 or 503.
     case brokerUnreadable
     case tooManyReads
@@ -56,7 +33,7 @@ public enum BrokerFigureState<Rows: Equatable & Sendable>: Equatable, Sendable {
 
     public var canRetry: Bool {
         switch self {
-        case .brokerUnreadable, .tooManyReads, .failed: true
+        case .brokerUnreadable, .tooManyReads, .failed, .refused: true
         default: false
         }
     }
@@ -68,11 +45,13 @@ public enum BrokerFigureState<Rows: Equatable & Sendable>: Equatable, Sendable {
 }
 
 extension BrokerFigureState where Rows == [BrokerReturnRate] {
-    init(rates: [BrokerReturnRate]) { self = rates.isEmpty ? .noneReported : .loaded(rates) }
+    init(rates: [BrokerReturnRate], refused: Bool = false) {
+        self = !rates.isEmpty ? .loaded(rates) : refused ? .refused : .noneReported
+    }
 
     public var line: String? {
         switch self {
-        case .loading, .loaded: nil
+        case .loading, .loaded, .refused: nil
         case .noneReported: "Your broker reported no return figures."
         case .brokerUnreadable: "Your broker's return figures couldn't be read just now."
         case .tooManyReads: "Your broker has been read too many times in the last hour. Try again later."
@@ -82,11 +61,13 @@ extension BrokerFigureState where Rows == [BrokerReturnRate] {
 }
 
 extension BrokerFigureState where Rows == [BrokerBalancePoint] {
-    init(points: [BrokerBalancePoint]) { self = points.isEmpty ? .noneReported : .loaded(points) }
+    init(points: [BrokerBalancePoint], refused: Bool = false) {
+        self = !points.isEmpty ? .loaded(points) : refused ? .refused : .noneReported
+    }
 
     public var line: String? {
         switch self {
-        case .loading, .loaded: nil
+        case .loading, .loaded, .refused: nil
         case .noneReported: "Your broker reported no account value history."
         case .brokerUnreadable: "Your broker's account values couldn't be read just now."
         case .tooManyReads: "Your broker has been read too many times in the last hour. Try again later."
@@ -106,6 +87,31 @@ public typealias BrokerValuesState = BrokerFigureState<[BrokerBalancePoint]>
 public enum BrokerFiguresText {
     /// R53, said once above both blocks.
     public static let whose = "These figures are your broker's, as it reports them. Livermore does not see your deposits and withdrawals, so it shows no return of its own."
+
+    /// Each account `figure` ("returns" or "values") was refused or failed
+    /// for, in words (R63). A refusal is never shown as "none reported".
+    /// Whether Try again can help: only a failure, never a refusal, which
+    /// does not change on retry (H2a review).
+    public static func canRetry(_ refused: [BrokerFigureRefusal]) -> Bool {
+        refused.contains { $0.kind != "refused" }
+    }
+
+    public static func refusals(
+        _ refused: [BrokerFigureRefusal], figure: String, names: [String: String]
+    ) -> [String] {
+        let what = figure == "returns" ? "return figures" : "account values"
+        return refused.filter { $0.figure == figure }.map { refusal in
+            let account = names[refusal.accountId]
+                ?? [refusal.institutionName, refusal.name].compactMap { $0 }.joined(separator: " ")
+            let label = account.isEmpty ? "one account" : account
+            // Not "your broker": the refusal comes from the service between
+            // Livermore and the broker (H2a review), and naming the broker
+            // would send the user to the wrong party.
+            return refusal.kind == "refused"
+                ? "Livermore was refused the \(what) for \(label)."
+                : "The \(what) for \(label) couldn't be read just now."
+        }
+    }
 
     /// The broker's timeframes, shortest first; anything else follows in the
     /// order it was sent.

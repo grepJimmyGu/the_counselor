@@ -4,13 +4,14 @@ import Testing
 
 @testable import LivermoreKit
 
-// Revamp G3b: the broker's own figures on "Your trading"
-// (`GET /api/snaptrade/performance`, `GET /api/snaptrade/balance-history`).
-// Fixtures are the sample account's, run through the generated client.
+// Revamp G3b: the broker's own figures on "Your trading". Since H2a both come
+// from one read, `GET /api/snaptrade/broker-figures`, which also names each
+// figure the broker refused (R63); the G3b tests below that read the two old
+// routes were moved onto it openly. Fixtures are the sample account's, run
+// through the generated client.
 
 private let server = URL(string: "https://api.test")!
-private let returnsOp = "snaptrade_performance_api_snaptrade_performance_get"
-private let valuesOp = "snaptrade_balance_history_api_snaptrade_balance_history_get"
+private let figuresOp = "snaptrade_broker_figures_api_snaptrade_broker_figures_get"
 private let accountsOp = "snaptrade_accounts_api_snaptrade_accounts_get"
 private let en = Locale(identifier: "en_US")
 private let names = ["acct-1": "Sample Brokerage ···4821"]
@@ -25,12 +26,14 @@ private func service(_ stubs: [String: MockTransport.Reply]) -> (BrokerageServic
 
 @MainActor
 private func rates(_ json: String) async throws -> [BrokerReturnRate] {
-    try await service([returnsOp: .json(status: 200, json)]).0.performance()
+    let answer = try await service([figuresOp: .json(status: 200, DemoBrokerFigures.figures(returns: json, values: "[]"))]).0.brokerFigures()
+    return answer.returns ?? []
 }
 
 @MainActor
 private func points(_ json: String) async throws -> [BrokerBalancePoint] {
-    try await service([valuesOp: .json(status: 200, json)]).0.balanceHistory()
+    let answer = try await service([figuresOp: .json(status: 200, DemoBrokerFigures.figures(returns: "[]", values: json))]).0.brokerFigures()
+    return answer.values ?? []
 }
 
 @MainActor
@@ -133,48 +136,77 @@ struct BrokerFiguresTests {
 
     // MARK: Reads (R54) and states (R55)
 
-    @Test("each block is read once per visit, fails alone, retries on its own, and sign-out clears it")
+    @Test("the figures are read once per visit, one answer feeds both blocks, a retry reads again, and sign-out clears them")
     func readsAndStates() async throws {
         let transport = MockTransport()
-        transport.stub(returnsOp, .json(status: 502, #"{"detail":"Couldn't read your performance."}"#))
-        transport.stub(valuesOp, .json(status: 200, DemoBrokerFigures.values))
+        transport.stub(figuresOp, .json(status: 502, #"{"detail":"Couldn't read your broker's figures."}"#))
         let session = AppSession(serverURL: server, store: InMemorySessionStore(DemoData.session), transport: transport)
         let store = session.tradingRecord
         #expect(store.returns == nil && store.values == nil)
 
-        await store.loadReturns()
-        await store.loadValues()
-        await store.loadReturns()
-        await store.loadValues()
-        #expect(transport.requests.filter { $0.operationID == returnsOp }.count == 1)
-        #expect(transport.requests.filter { $0.operationID == valuesOp }.count == 1)
-        #expect(store.returns == .brokerUnreadable)
+        await store.loadFigures()
+        await store.loadFigures()
+        #expect(transport.requests.filter { $0.operationID == figuresOp }.count == 1)
+        #expect(store.returns == .brokerUnreadable && store.values == .brokerUnreadable)
         #expect(store.returns?.line == "Your broker's return figures couldn't be read just now.")
         #expect(store.returns?.canRetry == true)
-        #expect(store.values?.rows?.count == 53)
 
-        transport.stub(returnsOp, .json(status: 200, DemoBrokerFigures.returns))
-        await store.loadReturns(force: true)
+        transport.stub(figuresOp, .json(status: 200, DemoBrokerFigures.figures(returns: DemoBrokerFigures.returns, values: DemoBrokerFigures.values)))
+        await store.loadFigures(force: true)
         #expect(store.returns?.rows?.count == 6)
-        #expect(transport.requests.filter { $0.operationID == valuesOp }.count == 1)
+        #expect(store.values?.rows?.count == 53)
+        #expect(store.refusals.isEmpty)
+        #expect(transport.requests.filter { $0.operationID == figuresOp }.count == 2)
 
         session.signOut()
-        #expect(store.returns == nil && store.values == nil && store.accountNames.isEmpty)
+        #expect(store.returns == nil && store.values == nil && store.accountNames.isEmpty && store.refusals.isEmpty)
+    }
+
+    @Test("REGRESSION: a refused figure is said as a refusal, never as none reported (R63)")
+    func refusalsInWords() async throws {
+        // On 2026-12-11 Jimmy's broker answered 403 for both figures and the
+        // phone showed "Your broker reported no return figures."
+        let transport = MockTransport()
+        let refused = [
+            DemoBrokerFigures.refusal("returns", status: "403", kind: "refused"),
+            DemoBrokerFigures.refusal("values", status: "null", kind: "failed"),
+        ]
+        transport.stub(figuresOp, .json(status: 200, DemoBrokerFigures.figures(returns: "[]", values: "[]", refused: refused)))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(DemoData.session), transport: transport)
+        let store = session.tradingRecord
+        await store.loadFigures()
+        #expect(store.returns == .refused && store.values == .refused)
+        #expect(store.returns?.line == nil && store.values?.line == nil)
+        #expect(store.returns?.canRetry == true)
+        #expect(BrokerFiguresText.refusals(store.refusals, figure: "returns", names: names)
+            == ["Livermore was refused the return figures for Sample Brokerage ···4821."])
+        #expect(BrokerFiguresText.refusals(store.refusals, figure: "values", names: [:])
+            == ["The account values for Sample Brokerage Individual couldn't be read just now."])
+        // Not "your broker": the refusal comes from the service in between.
+        #expect(!BrokerFiguresText.refusals(store.refusals, figure: "returns", names: names)[0].contains("broker refused"))
+        // Try again only when something failed; a refusal does not change on retry.
+        #expect(BrokerFiguresText.canRetry(store.refusals))
+        #expect(!BrokerFiguresText.canRetry(store.refusals.filter { $0.kind == "refused" }))
+
+        // One account refused while figures came back: the figures and the refusal both show.
+        transport.stub(figuresOp, .json(status: 200, DemoBrokerFigures.figures(
+            returns: "[]", values: DemoBrokerFigures.values, refused: [refused[0]])))
+        await store.loadFigures(force: true)
+        #expect(store.returns == .refused)
+        #expect(store.values?.rows?.count == 53)
     }
 
     @Test("each failure and an empty answer has its own line", arguments: [
-        (MockTransport.Reply.json(status: 200, "[]"), "Your broker reported no return figures.", "Your broker reported no account value history."),
+        (MockTransport.Reply.json(status: 200, #"{"returns":[],"values":[],"refused":[],"accounts":1}"#), "Your broker reported no return figures.", "Your broker reported no account value history."),
         (.json(status: 502, #"{"detail":"x"}"#), "Your broker's return figures couldn't be read just now.", "Your broker's account values couldn't be read just now."),
         (.json(status: 503, #"{"detail":"Brokerage connections aren't available right now."}"#), "Your broker's return figures couldn't be read just now.", "Your broker's account values couldn't be read just now."),
         (.json(status: 429, #"{"detail":"Too many requests."}"#), "Your broker has been read too many times in the last hour. Try again later.", "Your broker has been read too many times in the last hour. Try again later."),
     ])
     func lines(reply: MockTransport.Reply, returnsLine: String, valuesLine: String) async throws {
         let transport = MockTransport()
-        transport.stub(returnsOp, reply)
-        transport.stub(valuesOp, reply)
+        transport.stub(figuresOp, reply)
         let session = AppSession(serverURL: server, store: InMemorySessionStore(DemoData.session), transport: transport)
-        await session.tradingRecord.loadReturns()
-        await session.tradingRecord.loadValues()
+        await session.tradingRecord.loadFigures()
         #expect(session.tradingRecord.returns?.line == returnsLine)
         #expect(session.tradingRecord.values?.line == valuesLine)
     }
@@ -211,9 +243,9 @@ struct BrokerFiguresTests {
         let screen = try String(contentsOf: ui.appendingPathComponent("YourTradingView.swift"), encoding: .utf8)
         let row = try #require(screen.components(separatedBy: "struct YourTradingRow").last?
             .components(separatedBy: "// MARK: - The screen").first)
-        for call in ["loadReturns", "loadValues", "nameAccounts"] { #expect(!row.contains(call)) }
+        for call in ["loadFigures", "loadTrades", "nameAccounts"] { #expect(!row.contains(call)) }
         let tab = try String(contentsOf: ui.appendingPathComponent("PlansTab.swift"), encoding: .utf8)
-        #expect(!tab.contains("loadReturns") && !tab.contains("loadValues"))
+        #expect(!tab.contains("loadFigures") && !tab.contains("loadTrades"))
     }
 
     @Test("no sentence in the block advises, scores or predicts")
@@ -225,6 +257,12 @@ struct BrokerFiguresTests {
         sentences += BrokerFiguresText.values(values, names: names, locale: en).flatMap { [$0.dates, $0.skipped, $0.currency].compactMap { $0 } }
         sentences += [BrokerReturnsState.noneReported, .brokerUnreadable, .tooManyReads].compactMap(\.line)
         sentences += [BrokerValuesState.noneReported, .brokerUnreadable, .tooManyReads].compactMap(\.line)
+        let refusals = try await service([figuresOp: .json(status: 200, DemoBrokerFigures.figures(returns: "[]", values: "[]", refused: [
+            DemoBrokerFigures.refusal("returns", status: "403", kind: "refused"),
+            DemoBrokerFigures.refusal("values", status: "null", kind: "failed"),
+        ]))]).0.brokerFigures().refused ?? []
+        sentences += BrokerFiguresText.refusals(refusals, figure: "returns", names: names)
+        sentences += BrokerFiguresText.refusals(refusals, figure: "values", names: names)
         let banned = ["should", "you need", "try to", "consider", "recommend", "score", "predict", "will",
                       "expect", "better", "worse", "good", "bad", "beat", "outperform"]
         for text in sentences {
