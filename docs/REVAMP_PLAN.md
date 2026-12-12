@@ -1149,6 +1149,29 @@ holding and still refused for a considered trade; a move keeps R67; no cost
 from the broker; the 50-trade limit still applies; an existing considered
 trade reads exactly as before.
 
+**Settled with the builder before H3a (2026-12-11):**
+
+- The column is `origin`, `considered` or `holding`; an empty value reads as
+  considered, so every existing row is unchanged.
+- For a holding, `entry` holds **the price now when the two prices are set**,
+  and moves to the price now each time one of them is moved (the phone sends
+  `price_now` with the move). So give-up < `entry` < target stays true for
+  every stored row, and for a holding that rule is R67. The cost lives in
+  `entered_price` and may be empty. `price_at_save` stays the price at
+  creation.
+- The monitor never asks a holding for an entry reminder (it reads only
+  give-up and target for a trade in progress).
+- The reminder e-mail for a holding reads "Your plan for the 120 shares you
+  recorded as held (average cost $100.00 at your broker): giving up at
+  $140.00, with a target of $180.00."
+- **A bug found on the way, fixed in the same PR as its own commit:** for a
+  considered trade already in progress the reminder e-mail printed the
+  planned entry as "entered at", not the price the user recorded. The monitor
+  is switched off in production.
+- On the phone, the Plans row, the trade's detail and the "Move prices" sheet
+  must treat a holding as one: the price labelled as the price when set, the
+  broker's cost shown, no Entry field.
+
 **H3b, phone (one PR).**
 
 - On the Target and Give-up items of "What to change", after the facts and
