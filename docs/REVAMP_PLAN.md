@@ -1270,6 +1270,67 @@ is `agent-system/REVAMP_BUILD_WATCH.md`, "Slice H".
 
 ---
 
+### Slice I — Your trading, third pass: the ceiling and timing, drawn (asked 2026-12-12)
+
+**Status: proposed. Not handed to the builder; waits for Jimmy's go.**
+
+Jimmy: "on you trading page, I think what to change can be removed, instead,
+we should feature: the most it could come to, timing with a more innovative
+graphical and summary chart and tables, let's not bound by what's built on
+website".
+
+**The page, top to bottom.** Range picker and the answer (as built) → **The
+most it could come to** (open, follows the range) → **Timing** (open, whole
+record, its own dates) → "Every trade in this range" (as built) → three
+collapsed details: "The record in full", "Your broker's figures", "What was
+left out".
+
+| # | Requirement |
+|---|---|
+| R74 | "What to change" is removed: the section, its steps and its ordering. Each fact it showed is shown in the block it came from (exits and fills in the ceiling block, the timing habits in Timing). |
+| R75 | The H3 row ("N of your M share holdings have no kept trade") lived inside "What to change". It stays on the page as its own row under the answer. |
+| R76 | **The ceiling, drawn.** The headline; one bar split into its three parts (when you sold, the prices you filled at, fees), each with its dollars and "N of M"; the parts add to the headline as they do today. |
+| R77 | **Sales, two sides.** One bar from a centre line: dollars of sales that look early one way, dollars that look well timed the other, with the close date they were priced at. Shown only when the backend sends both sides. |
+| R78 | **Fills in the day's range.** A low-to-high strip with a mark for the average buy and one for the average sale, the midpoint ticked, "N of M fills". |
+| R79 | **By stock.** A table of the exit figure per stock, both signs, largest first, with the number of sales. Needs the backend (I1). |
+| R80 | **Every closed position, one line each.** From entry: a bar from the deepest fall to the best point while held, a mark where it was sold, a ring where the stock was 20 trading days after the sale. Newest first, twelve shown, "Show all N". A tap opens the trade's evidence view (as built). Needs the backend (I1). |
+| R81 | **The stock after you buy, and after you sell.** Two small charts at 1, 3, 5, 10 and 20 trading days: the median as a line, the middle half as a band, each with its count. The sale chart shows the stock's own move (the API's exit figures are negated; the phone turns them back). When every horizon's middle half straddles zero the chart says "No consistent pattern" and draws the band only. |
+| R82 | **How each position ended.** One square per measured position, in rows by which test it met, each row worded as what the test checks, with its count; the five costly tests carry their what-if dollars. The tests that went the user's way and "none of the tests" are rows too. |
+| R83 | **Kept of the best gain; how far it went against you.** The median share of the best gain kept, as a bar with its count. The median deepest fall for trades that worked and trades that didn't, as two bars with counts, with the same-day note. |
+| R84 | **What the chart looked like when you bought.** A table by setup: positions, wins, median result, median deepest fall, median share kept. Each setup is worded as the test it applies at the moment of the buy. Rows keep their count however small; nothing is recommended. |
+| R85 | Every chart has its numbers beside or under it as text or a table, a spoken summary, a mark that does not depend on colour alone, and a layout that holds at the largest text size. |
+| R86 | The honesty rules of G and H hold: every what-if says so, every figure has its count and dates, the two blocks' dollars are not to be added together and the page says so once. |
+| R87 | The ceiling block paints with the record. Timing loads after it and on its own (R54): its place holds a skeleton of the same height, and nothing above it moves when it arrives. |
+
+**Backend, additive, no new broker or provider call (I1).**
+- `TimingView.episodes`: every measured position with `symbol`, `opened_on`,
+  `closed_on`, `units`, `entry_price`, `exit_price`, `realised_return`,
+  `mae`, `mfe`, `after_exit_5d`, `after_exit_20d`, `outcome`, `setup`, and a
+  same-day flag. Newest first, capped, with the total.
+- `exit_gap.by_symbol`: per stock, the dollars and the number of sales
+  measured.
+- `openapi.json` regenerated. The website reads neither field.
+
+**Order.** I1 backend → I2 the ceiling block → I3 Timing, with "What to
+change" removed and the H3 row moved in the same PR → I4 polish pass with
+the ui-ux-pro-max skill (as Jimmy asked for H).
+
+**Left out on purpose.** The website's trading panel is untouched. No new
+measure is invented: every figure drawn is one the backend already computes.
+No advice replaces "What to change".
+
+**Not known.** How the charts read on Jimmy's real record (the mock uses
+sample numbers). How many of his positions are measured: the line-per-trade
+chart is only as full as that count. Whether his exit profile has a
+consistent pattern at all.
+
+**Defaults taken, Jimmy can overrule.** The H3 row stays (R75). Twelve
+positions before "Show all". The sale chart shows the stock's own move, so
+"rose after you sold" reads upward. The page still opens on 1Y.
+
+**Who merges.** Not settled. Each PR merges only when Jimmy names it unless
+he appoints the planner as he did for G and H.
+
 ## 7. What the backend has today
 
 | Need | Today |
