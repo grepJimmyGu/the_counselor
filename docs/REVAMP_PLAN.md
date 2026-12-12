@@ -1238,7 +1238,7 @@ really holds the stock (the "I placed it" path does not check either).
 Jimmy, 2026-12-11: "Yes, build Slice H", answering "same arrangement as G
 (IOS: Livermore builds, I approve and merge)". The planning session reviews
 and merges the PRs of Slice H only, and that authority ends with the last of
-them. H4 was added by Jimmy to this slice on the same day and is its last PR. H3 was agreed after the slice closed ("yes, build H3"); who merges its PRs is Jimmy's to say and is not assumed.
+them. H4 was added by Jimmy to this slice on the same day and is its last PR. H3 was agreed after the slice closed ("yes, build H3"). Jimmy named #445 and #446 ("Merge both"), then said "merge the logging PR when it's ready and keep working and finishing up H": the planning session merges the logging PR and H3b after review, and nothing beyond Slice H.
 
 **Slice H is merged (2026-12-11):** H1a #440 and H1b #441 (backend, deployed),
 H2a #442, H2b #443, H4 #444; main `bd16ef0`. The planning session's merge
