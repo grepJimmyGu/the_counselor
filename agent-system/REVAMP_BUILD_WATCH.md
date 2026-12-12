@@ -1340,3 +1340,28 @@ Every PR went back once. H1a for three defects reproduced on the branch;
 the rest for words, small gaps, or a fix that did not hold on the simulator.
 Production `/health` 200 at close. No `activity_shape` line in production:
 the slice is unverified against a real account.
+
+## H3 (agreed 2026-12-11, "yes, build H3")
+
+A target and a give-up price on a stock already held. Plan §6, H3. Who merges
+H3's PRs was asked of Jimmy and is not assumed.
+
+### H3a, PR #445: reviewed, ready at 987265e, NOT merged
+
+`trade_plans.origin` (`considered` | `holding`, nullable, additive). For a
+holding `entry` is the price now when the two prices are set and moves with
+them (`price_now` on PATCH), so give-up < entry < target holds for every
+stored row and is the "judged against the price now" rule; the broker's cost
+is `entered_price` and may be empty. Run directly on the review checkout: a
+holding with the give-up above cost is accepted; the same prices as a
+considered trade are refused; no cost accepted; entry ≠ price now, watching,
+a call, give-up above the price now each refused. Suite 3,611 passed.
+
+Sent back once: the reminder e-mail said "the shares you hold" (now "you
+recorded as held"). Fixed alongside, with its own test: for a considered
+trade already in progress the e-mail printed the planned entry as "entered
+at" instead of the recorded price; the monitor is off in production.
+
+Limits the contract sets for H3b: `quantity` is a whole number, so a
+fractional holding is sent with no quantity and never rounded; `horizon` is
+required and must not be a silent default.
