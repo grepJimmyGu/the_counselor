@@ -96,6 +96,7 @@ def _view(row: TradePlan, reminders: Optional[List[TradeReminderNotice]] = None)
         option=row.option, price_at_save=row.price_at_save,
         state=row.state,  # type: ignore[arg-type]
         entered_price=row.entered_price, entered_at=row.entered_at,
+        origin=(row.origin or "considered"),  # type: ignore[arg-type]
         closed_at=row.closed_at, closed_reason=row.closed_reason,  # type: ignore[arg-type]
         closed_price=row.closed_price,
         fired=_fired(row), reminders=reminders or [],
@@ -139,6 +140,7 @@ def create_trade(
         option=payload.option.model_dump(mode="json") if payload.option else None,
         price_at_save=payload.price_at_save, state=payload.state,
         entered_price=payload.entered_price, entered_at=now if payload.state == "in_trade" else None,
+        origin=payload.origin,
         fired={}, created_at=now, updated_at=now,
     )
     db.add(row)
@@ -207,9 +209,22 @@ def update_trade(
     row = _own(db, user, trade_id)
     if row.state == "closed":
         raise _conflict("This trade is closed; its prices can't change.")
+    holding = row.origin == "holding"
+    if holding:
+        # R67: a holding's prices are judged against the price now, which
+        # becomes its `entry`; it has no entry of its own to move.
+        if payload.entry is not None:
+            raise HTTPException(status_code=422, detail="A holding has no entry to move.")
+        if payload.price_now is None:
+            raise HTTPException(status_code=422, detail="Send the price now to move a holding's prices.")
+    elif payload.price_now is not None:
+        raise HTTPException(status_code=422, detail="Only a holding takes the price now.")
     if payload.entry is not None and row.state != "watching":
         raise _conflict("The entry can't change once the trade is entered.")
-    entry = payload.entry if payload.entry is not None else row.entry
+    if holding:
+        entry = payload.price_now
+    else:
+        entry = payload.entry if payload.entry is not None else row.entry
     give_up = payload.give_up if payload.give_up is not None else row.give_up
     target = payload.target if payload.target is not None else row.target
     problem = order_problem(row.instrument, entry, give_up, target)

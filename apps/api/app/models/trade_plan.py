@@ -43,6 +43,13 @@ class TradePlan(Base):
     option: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     # The price the user saw when saving.
     price_at_save: Mapped[float] = mapped_column(Float, nullable=False)
+    # Where the trade came from (revamp H3): considered (from the trade
+    # screen) | holding (two prices set on shares already held at the
+    # broker). Null on rows made before H3; read as considered. For a
+    # holding, `entry` is the price when the two prices were set (it moves
+    # with them) and `entered_price` is the broker's average cost or null:
+    # never a planned entry (R66, R67).
+    origin: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # watching | in_trade | closed. Closed is final.
     state: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     entered_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
