@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #442 (`7dd3ac9`). The iOS revamp is built, Slice E included.**
+**`main` is at #443 (`b4c77fb`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -40,9 +40,10 @@ options as their own instruments, and a screen that leads with the answer and
 "What to change" ([`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6, Slice H:
 H1a, H1b backend; H2a, H2b phone). Builder: "IOS: Livermore". The planning
 session reviews and merges Slice H's PRs only; that ends with the last one.
-**H1a, H1b and H2a are merged (#440, #441 deployed; #442 phone; main
-`7dd3ac9`).** H2b ("What to change", the step as one sentence, details
-collapsed) is built locally by the builder and opens next. H3 (a
+**H1a, H1b, H2a and H2b are merged (#440, #441 deployed; #442, #443 phone;
+main `b4c77fb`).** Jimmy added **H4** the same evening: a polish pass on the
+page with the `ui-ux-pro-max` skill under Slice F's rules; the builder has
+the brief and it is the slice's last PR. H3 (a
 target and give-up price on a stock already held) is proposed to Jimmy, not
 agreed. After Jimmy next opens the screen, read Railway's log for
 `snaptrade: activity_shape` and `mirror: timing phases`.

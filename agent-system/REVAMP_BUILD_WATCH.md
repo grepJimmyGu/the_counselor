@@ -1277,3 +1277,37 @@ refused figures. Four required checks green on b1716c1; the two iOS jobs
 waited about 25 minutes for a macOS runner.
 
 Not verified: a real linked account; a physical device.
+
+### H2b, PR #443: merged at b4c77fb (2026-12-11, 8:00pm PST)
+
+"What to change": up to three items by price (Target, Give-up price, Entry
+price); each habit its own fact with count, dollars, a what-if label and its
+dates, and a row that opens the trades behind it; the step is one sentence
+with no control. Below it "Every trade in this range", then five collapsed
+details. The screen opens on 1Y.
+
+Checked against the backend: the exit gap shows only when `is_material` (1%
+of gross sold, `measurements.py`) and its dollars are above zero; buy fills
+when `remedies` holds `entry_timing`, priced as `(fill − mid) × units`; each
+timing habit by its own `n` and `dollars`. Dollars inside an item are never
+added (test `notAdded`).
+
+Sent back once at b634b6e for five points, fixed in d5e31c3: a timing habit
+was offered on any amount over $1 (now needs three or more trades, a default
+set in review); the step's arrow was in the accent colour of controls; the
+sample gave two history start dates (2024 and 2025); "What to change" and
+"Worth changing" read as the same thing (the detail is now "The most it could
+come to"); one what-if missed "on average". 491 package tests on the review
+checkout; driven on the review simulator from the rebuilt `dd-h2b` (stored
+timing, timing held 60 s, nothing material, the Entry item, the renamed
+detail). Checks that ran on d5e31c3 were green; the API-agreement check did
+not run (no API file in the PR).
+
+### H4, polish pass (asked by Jimmy 2026-12-11, briefed 8:00pm PST)
+
+"you should also apply ui-ux-promax skill on this page once finished to polish
+it". Written into the plan as H4 under Slice F's rules R39 to R44; the builder
+has the brief. Two things seen while driving and passed on for the audit: the
+floating tab bar covers the last lines of the answer block at the default
+scroll position, and an item's title scrolls under the navigation bar while
+its card is still on screen.
