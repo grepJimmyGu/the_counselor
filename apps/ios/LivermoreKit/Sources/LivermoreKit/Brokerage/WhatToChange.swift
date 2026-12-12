@@ -82,7 +82,7 @@ public enum WhatToChangeText {
 
     /// What a timing habit's dollars are, as a what-if (R51). Its own words,
     /// not the timing block's: no "would have" on this list.
-    static func timingWhatIf(_ key: String) -> String {
+    public static func timingWhatIf(_ key: String) -> String {
         switch key {
         case "premature_exit", "panic_exit":
             "A what-if: what the shares in each position's last sale gained in the 5 trading days after it, as if you had held them."
@@ -197,11 +197,6 @@ public enum WhatToChangeText {
         let ordered = order.compactMap { byPrice[$0] }
         return ordered + items.filter { !order.contains($0.price) }
     }
-}
-
-extension TimingText {
-    /// What a timing habit's dollars are (public for the trades view).
-    public static func meaningOf(_ key: String) -> String { meaning(key) }
 }
 
 /// One trade behind a timing habit, in words.
