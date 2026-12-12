@@ -2,7 +2,8 @@ import LivermoreKit
 import SwiftUI
 
 // Two prices on shares already held (revamp H3b, R66–R73). Opened from the
-// Target and Give-up items of "What to change". Livermore places no order and
+// holdings line under the answer on "Your trading" (I3; it was on "What to
+// change" before that section was removed). Livermore places no order and
 // names no stock to act on: the list is the user's own holdings.
 
 struct UncoveredHoldingsRoute: Hashable {}

@@ -8,6 +8,56 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-12 — Slice I3: Timing, drawn; "What to change" removed (phone)
+
+- Page order: answer → H3 row (its own section) → "The most it could come
+  to" → **Timing** (open, whole record, own dates, loads on its own with a
+  skeleton) → every trade → collapsed details (record in full, broker's
+  figures, what was left out).
+- Timing: every closed position as one line from entry (deepest fall to best
+  point, dot at the sale, ring 20 trading days after, one shared scale), 12
+  then "Show all N", a tap opens the position's own figures; same-day
+  positions listed apart with why. The stock after you buy and after you
+  sell (opening buys, final sales; the exit profile turned back on the phone:
+  median → −median, q1 → −q3, q3 → −q1), band only and "No consistent
+  pattern" when so. How each position ended: a square per position, a row
+  per `timing_outcome` test plus "None of the tests", the costly five with
+  their what-if dollars, opening their trades. Kept of the best gain; how far
+  it went against you. By setup, each worded as `setup_type`'s test.
+- Removed: "What to change" (section, `WhatToChangeText`, the store's
+  ordering, its tests); the collapsed timing detail and its habit tables.
+  Every fact it showed has a home (listed in the PR).
+- Found on screen and fixed: several taps in one List row (buttons +
+  page-level destinations; borderless "Show all"); one-row block blank at the
+  largest text (each card its own row); axis labels and row headers at large
+  sizes.
+- Sample: a full timing answer with episodes, profiles, setups and outcome
+  counts that match; `-demoTimingNoPattern`. Strips in `docs/ios-polish/i3/`.
+- Verified: iOS 513 passed (10 new; What to change's and the habit tables'
+  tests removed).
+
+## 2026-12-12 — Slice I2: "The most it could come to", drawn (phone)
+
+The ceiling moves from a collapsed detail to an open block under "What to
+change" (which goes in I3), following the range.
+
+- Headline with "A ceiling, not an expectation" directly under it (the
+  sentence below no longer repeats it; its tests changed openly).
+- One bar in three numbered parts (when you sold, the prices you filled at,
+  fees), each row with dollars and its count ("34 of 39 sales", "80 of 87
+  fills"; fees "paid, not measured": the API has no count for them). The
+  existing notes stay.
+- Sales, two sides: a bar from a centre line, well timed left, early right
+  (hatched), each labelled, with the close they were priced at; only when
+  both sides exist.
+- Fills: a low-to-high strip, the midpoint ticked, ▲ the average buy and
+  ▼ the average sale at their exact percentiles.
+- By stock: `exit_gap.by_symbol` as a table, both signs, eight then "Show all".
+- Every chart has its numbers as text, a spoken summary, and marks that are
+  not colour alone; holds at the largest text size and in dark. Strips in
+  `docs/ios-polish/i2/`.
+- Verified: iOS 513 passed (7 new).
+
 ## 2026-12-12 — Slice I1: every measured position, and the exit figure per stock (backend)
 
 Revamp Slice I ("Your trading", third pass), the backend part. Additive; no
