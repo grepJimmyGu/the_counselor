@@ -1379,3 +1379,27 @@ so `kind` is passed through with no mapping. Suite 3,596 passed.
 Counted as a share holding in H3b: stock, equity, etf, adr, cef. Not counted:
 option, crypto, future, mutualfund, cfd, other. Any other or missing kind on
 a non-cash holding: no count shown.
+
+### H3a #445 and the positions PR #446: merged 2026-12-11, 10:44pm PST
+
+Jimmy: "Merge both". #445 at 123a78e, then #446 at 1334a98, each at the head
+reviewed with the four required checks green. Before the second merge, main
+plus #446 was built on the review checkout: the API-file check printed the
+same 15 lines with and without it (those lines are this machine's older
+libraries, and appear on main alone too), and 151 tests in the three affected
+files passed.
+
+Production: Railway SUCCESS on 1334a98, `/health` 200, `openapi.json`
+declares `TradePlanView.origin`, `TradePlanUpdate.price_now`, and `kind` and
+`as_of` on `BrokerPositionView`. No database error in the log since the
+deploy.
+
+**Not confirmed: that `trade_plans.origin` exists in the production
+database.** The startup step that adds it swallows its own failure and logs
+nothing, and no `/api/trades` request has come in since the deploy. If the
+column were missing, every `/api/trades` read would fail (the model selects
+it), which the phone makes at launch. Evidence it is there: CI's Postgres
+smoke test ran the same statement on real Postgres for #445. A direct
+read-only look at the database from the planning session was refused by the
+permission guard and was not retried. **To settle it:** read the HTTP log
+for the status of the first `GET /api/trades` after 2026-12-12 06:44 UTC.

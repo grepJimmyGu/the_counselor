@@ -17,7 +17,7 @@
 
 ## Current state — 2026-12-11
 
-**`main` is at #444 (`bd16ef0`). The iOS revamp is built, Slice E included.**
+**`main` is at #446 (`1334a98`). The iOS revamp is built, Slice E included.**
 All fifteen rows of [`docs/REVAMP_PLAN.md`](../docs/REVAMP_PLAN.md) §6 merged
 between 2026-12-05 and 2026-12-06 (#400 to #416), then Slice E (#417 to #427).
 The only open PR is #399, which carries the
@@ -47,9 +47,14 @@ The planning session's merge authority for Slice H has ended.
 screen signed in, read Railway's log for `snaptrade: activity_shape` (rows per
 type, how many carry an option symbol, REI count) and `mirror: timing phases`.
 **H3 is being built (agreed 2026-12-11, "yes, build H3"):** a target and a
-give-up price on a stock already held, so "What to change" gets a real count
-and a row (plan §6, H3: H3a backend, H3b phone; R66 to R73). Builder: "IOS:
-Livermore". Who merges H3's PRs has been asked of Jimmy and is not assumed.
+give-up price on a stock already held (plan §6, H3, R66 to R73). The two
+backend PRs are merged and deployed, named by Jimmy ("Merge both"): #445
+(`trade_plans.origin`; a holding's prices judged against the price now) and
+#446 (positions carry `kind` and `as_of`); main `1334a98`. The phone PR
+(H3b) is with the builder and waits for Jimmy's word when reviewed.
+**To check:** the status of the first `GET /api/trades` after 2026-12-12
+06:44 UTC in Railway's HTTP log. A 200 confirms the new column is in the
+production database; the startup step that adds it fails silently.
 **Open with Jimmy:** whether a reinvested-dividend lot counts as its own
 closed trade.
 
