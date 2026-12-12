@@ -126,8 +126,8 @@ public enum PricesYouCareAbout {
     ///
     /// Level rows: nearest to their level first (the distance the row shows),
     /// rows with no price last. Plain rows: every followed stock without a
-    /// level row, most unusual move first (|ratio|), unknown last, then by
-    /// symbol.
+    /// level row, most unusual move first (|ratio|), then those whose normal
+    /// day is under the floor, unknown last, then by symbol.
     public static func rows(
         trades: [LevelRow], watchlist: [String], holdings: [String],
         watched: [String: WatchedPrice], moves: [String: TodayMove]
@@ -156,13 +156,18 @@ public enum PricesYouCareAbout {
         let withLevel = Set(levels.map(\.symbol))
         let plain = followed.filter { !withLevel.contains($0.0) }.map { PlainRow(symbol: $0.0, follow: $0.1) }
             .sorted { a, b in
-                let x = moves[a.symbol]?.ratio.map(abs), y = moves[b.symbol]?.ratio.map(abs)
-                switch (x, y) {
-                case let (x?, y?): return x == y ? a.symbol < b.symbol : x > y
-                case (_?, nil): return true
-                case (nil, _?): return false
-                case (nil, nil): return a.symbol < b.symbol
+                // Rated first (largest |ratio|), then a normal day under the
+                // floor, then no reading.
+                func rank(_ symbol: String) -> Int {
+                    guard let move = moves[symbol] else { return 2 }
+                    if move.rangeBelowFloor == true { return 1 }
+                    return move.ratio == nil ? 2 : 0
                 }
+                let (ra, rb) = (rank(a.symbol), rank(b.symbol))
+                if ra != rb { return ra < rb }
+                let x = moves[a.symbol]?.ratio.map(abs), y = moves[b.symbol]?.ratio.map(abs)
+                if let x, let y, x != y { return x > y }
+                return a.symbol < b.symbol
             }
         return Rows(levels: levels, plain: plain)
     }

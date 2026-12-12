@@ -28,9 +28,15 @@ public struct TileStyle: Equatable, Sendable {
     /// The normal day is older than the market's last session: drawn at the
     /// minimum weight with a dashed border, whatever its ratio.
     public let isStale: Bool
+    /// The normal day is under the floor (`TodayFloor`), so the move is not
+    /// rated: the smallest tile, its plain move, no dashed border. Not
+    /// missing data.
+    public let isBelowFloor: Bool
 
     public init(move: TodayMove) {
-        let stale = move.rangeBehind ?? false
+        let below = move.rangeBelowFloor ?? false
+        isBelowFloor = below
+        let stale = (move.rangeBehind ?? false) && !below
         isStale = stale
         guard let ratio = move.ratio, ratio.isFinite else {
             weight = Self.minimumWeight
@@ -48,6 +54,53 @@ public struct TileStyle: Equatable, Sendable {
     public static func ratioText(_ ratio: Double?) -> String? {
         guard let ratio, ratio.isFinite else { return nil }
         return String(format: "%.1f× a normal day", abs(ratio))
+    }
+
+    /// Under a tile whose normal day is under the floor: a fact about the
+    /// stock, not a judgement of what kind of fund it is.
+    public static let belowFloorText = "normal day under \(TodayFloor.percentText)"
+
+    /// "1.4× a normal day", or "normal day under 0.25%"; nil when neither.
+    public static func caption(_ move: TodayMove) -> String? {
+        if move.rangeBelowFloor == true { return belowFloorText }
+        return ratioText(move.ratio)
+    }
+
+    /// "ex-dividend, $0.40 a share added back".
+    public static func exDividendText(_ amount: Double?) -> String? {
+        guard let amount, amount > 0 else { return nil }
+        return "ex-dividend, \(MoneyText.plain(amount)) a share added back"
+    }
+}
+
+/// The smallest normal day a move is rated against. The backend's
+/// `today_service.MIN_RANGE_PCT`; it decides, the phone only words it.
+public enum TodayFloor {
+    public static let fraction = 0.0025
+    public static let percentText = "0.25%"
+}
+
+/// The order of moves wherever the most unusual come first: rated moves by
+/// how unusual (largest first), then those whose normal day is out of date,
+/// then those under the floor, then those with no reading; by symbol within
+/// each group after the first.
+public enum TodayOrder {
+    public static func rank(_ moves: [TodayMove]) -> [TodayMove] {
+        func group(_ m: TodayMove) -> Int {
+            let style = m.style
+            if style.isBelowFloor { return 2 }
+            guard let ratio = m.ratio, ratio.isFinite else { return 3 }
+            return style.isStale ? 1 : 0
+        }
+        return moves.sorted { a, b in
+            let (ga, gb) = (group(a), group(b))
+            if ga != gb { return ga < gb }
+            if ga == 0 {
+                let (x, y) = (abs(a.ratio ?? 0), abs(b.ratio ?? 0))
+                if x != y { return x > y }
+            }
+            return a.symbol < b.symbol
+        }
     }
 }
 
@@ -405,7 +458,7 @@ extension MethodNote {
     public static let unusualToday = MethodNote(
         term: "Unusual today",
         meaning: "How far a stock's move is from its own normal day. 1× is an ordinary day for that stock; 2× is twice as far as usual.",
-        method: "The session's % move (the price against the previous close) ÷ the average daily range as a share of the last close. The average daily range is the plain average of the true ranges of the last 14 completed sessions; a session under way is never in it. A true range is the day's high minus its low, or the gap from the previous close when that is wider.",
+        method: "The session's % move (the price against the previous close) ÷ the average daily range as a share of the last close. The average daily range is the plain average of the true ranges of the last 14 completed sessions; a session under way is never in it. A true range is the day's high minus its low, or the gap from the previous close when that is wider. A stock whose average daily range is under 0.25% of its price is not rated: its move is shown, and it is listed after the rated ones. On a session the stock went ex-dividend, once that session's prices are stored, the dividend is added back to the move; during the session itself it is not.",
         source: "True range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (Trend Research, 1978). The plain 14-session average over completed days, and the ratio, are Livermore's own."
     )
 

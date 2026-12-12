@@ -5362,6 +5362,10 @@
       "title": "Checked At",
       "type": "string"
      },
+     "ex_dividend": {
+      "title": "Ex Dividend",
+      "type": "number"
+     },
      "move_pct": {
       "title": "Move Pct",
       "type": "number"
@@ -5386,6 +5390,11 @@
      "range_behind": {
       "default": false,
       "title": "Range Behind",
+      "type": "boolean"
+     },
+     "range_below_floor": {
+      "default": false,
+      "title": "Range Below Floor",
       "type": "boolean"
      },
      "range_pct": {
