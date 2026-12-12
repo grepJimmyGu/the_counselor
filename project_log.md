@@ -8,6 +8,42 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — H3b: two prices on shares already held (phone)
+
+Revamp H3's phone half, on #445 (H3a) and #446 (positions carry `kind` and
+`as_of`). One PR.
+
+- **The count.** On the Target and Give-up items of "What to change", after
+  the facts and evidence and before the step: "2 of your 3 share holdings
+  have no kept trade." It opens the list. All covered: "Each of your 3 share
+  holdings has a kept trade.", no link. No count at all when either list is
+  unread, or any non-cash holding has no kind or a kind on neither list.
+- **Share holdings** = kind in {stock, equity, etf, adr, cef}, units > 0, not
+  cash; not counted {option, crypto, future, mutualfund, cfd, other}. Both sets
+  in `ShareKinds`, with a test. The same stock in two accounts counts once.
+  An open share trade covers it; a call or put on it does not.
+- **The holding screen**: what is held per account as the broker gave it, with
+  the broker's time; the price now with its time and source (live quote, else
+  the broker's last price); "Give up at" and "Target" boxes styled as the trade
+  screen's, started from `TradeIdea.starting` with the key level each sits on
+  named; what each comes to on the shares held, and against cost when one cost
+  is known; a visible Short/Long choice pre-set from the Price tab, whose line
+  names the signals it is stored as; one "Keep these two prices" button. No
+  Enter at, Watch or Trade now.
+- **Saved** per H3a: `origin: holding`, `in_trade`, `entry` = `price_at_save`
+  = price now; `entered_price` only with one account (no blended cost);
+  `quantity` only for a whole total.
+- **Plans**: row "Price when set …"; detail "Held", "Price when set", "Your
+  broker's cost"; Move-prices has no Entry field, shows the price now and sends
+  `price_now` (judged against it, R67).
+- **Sample account**: holdings carry kind and as_of; `-demoHoldingTwoAccounts`,
+  `-demoHoldingUnknownKind`; `-demoHoldings` / `-demoHolding <SYM>` (with
+  `-demoYourTrading`) open the screens for screenshots; the sample PATCH takes
+  `price_now`.
+- Verified: iOS `swift test` 505 passed (14 new); the app in the simulator
+  saved MSFT end to end (count 2 → 1, Plans row, detail, Move sheet); strips in
+  light, dark and the largest text size.
+
 ## 2026-12-11 — H3a: two prices on shares already held (backend)
 
 - **New column.** `trade_plans.origin` (`considered` | `holding`) is additive
