@@ -1305,6 +1305,49 @@ def test_positions_carry_the_brokers_own_cash_equivalent_flag(
     assert [p.symbol for p in out if not p.cash_equivalent] == ["NVDA"]
 
 
+def test_positions_carry_the_instrument_kind_and_the_brokers_time(
+    make_user, db: Session, configured,
+) -> None:
+    """Revamp H3: counting share holdings needs what the broker says each
+    instrument is, and R68 needs when the broker read them. Both are on the
+    live envelope (SDK 13.0.3: `AccountPosition.instrument.kind`,
+    `AllAccountPositionsResponse.data_freshness.as_of`); passed through as
+    sent, no mapping."""
+    user = make_user(email="pos-kind@test.com")
+    api = _api()
+    api.account_information.get_all_account_positions.return_value = (
+        _REAL_POSITIONS_BODY()
+    )
+    st.register_user(db, user.id, client=api)
+
+    out = {p.symbol: p for p in st.list_positions(db, user.id, client=api)}
+    assert (out["NVDA"].kind, out["SWVXX"].kind) == ("equity", "mutualfund")
+    assert out["NVDA"].as_of == out["SWVXX"].as_of == "2026-08-27T10:00:05Z"
+
+
+def test_the_positions_route_serialises_kind_and_as_of(
+    make_user, db: Session, configured,
+) -> None:
+    from unittest.mock import patch as _patch
+    from app.api.routes.snaptrade import snaptrade_positions
+
+    user = make_user(email="pos-kind-route@test.com")
+    api = _api()
+    api.account_information.get_all_account_positions.return_value = {
+        "results": [{"instrument": {"kind": "Stock", "symbol": "AAPL", "raw_symbol": "AAPL"},
+                     "units": "5", "price": "200", "cost_basis": "150", "cash_equivalent": False},
+                    {"instrument": {"kind": "option", "symbol": "AAPL  270115C00200000"},
+                     "units": "1", "price": "12", "cost_basis": "10", "cash_equivalent": False}],
+        "data_freshness": {"as_of": "2026-12-11T21:00:00Z"},
+    }
+    st.register_user(db, user.id, client=api)
+    with _patch.object(st, "_client", return_value=api):
+        rows = snaptrade_positions(current_user=user, db=db)
+    assert [(r.kind, r.as_of) for r in rows] == [
+        ("stock", "2026-12-11T21:00:00Z"), ("option", "2026-12-11T21:00:00Z"),
+    ]
+
+
 def test_positions_still_accept_a_bare_list_body(
     make_user, db: Session, configured,
 ) -> None:
@@ -1322,6 +1365,8 @@ def test_positions_still_accept_a_bare_list_body(
     assert [p.symbol for p in out] == ["MSFT"]
     assert out[0].average_purchase_price == 400.0
     assert out[0].open_pnl == 100.0
+    # The older flat shape names no instrument kind and no broker time.
+    assert out[0].kind is None and out[0].as_of is None
 
 
 def test_a_position_with_no_resolvable_ticker_is_skipped_not_raised(

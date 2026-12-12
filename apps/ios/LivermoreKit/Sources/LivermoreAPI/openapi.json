@@ -1233,6 +1233,10 @@
       "title": "Account Id",
       "type": "string"
      },
+     "as_of": {
+      "title": "As Of",
+      "type": "string"
+     },
      "average_purchase_price": {
       "title": "Average Purchase Price",
       "type": "number"
@@ -1241,6 +1245,10 @@
       "default": false,
       "title": "Cash Equivalent",
       "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
      },
      "last_price": {
       "title": "Last Price",
@@ -12272,6 +12280,15 @@
      "option": {
       "$ref": "#/components/schemas/TradeOption"
      },
+     "origin": {
+      "default": "considered",
+      "enum": [
+       "considered",
+       "holding"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
      "price_at_save": {
       "exclusiveMinimum": 0.0,
       "maximum": 1000000.0,
@@ -12335,6 +12352,12 @@
       "exclusiveMinimum": 0.0,
       "maximum": 1000000.0,
       "title": "Give Up",
+      "type": "number"
+     },
+     "price_now": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Price Now",
       "type": "number"
      },
      "target": {
@@ -12420,6 +12443,15 @@
      },
      "option": {
       "$ref": "#/components/schemas/TradeOption"
+     },
+     "origin": {
+      "default": "considered",
+      "enum": [
+       "considered",
+       "holding"
+      ],
+      "title": "Origin",
+      "type": "string"
      },
      "price_at_save": {
       "title": "Price At Save",

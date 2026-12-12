@@ -52,6 +52,11 @@ class TradeReminder:
     instrument: str            # shares | call | put
     option_label: Optional[str]  # "$125 put, Jan 15"
     entered: bool
+    # H3: shares already held. Then `entry` is only the price when the two
+    # prices were set and is never shown as an entry (R66); `entered_price`
+    # is the broker's average cost, or None.
+    holding: bool = False
+    entered_price: Optional[float] = None
     # signals_against only: the horizon ("short" | "long"), how many of the
     # three lean against, and those signals as (Price tab title, value).
     horizon: Optional[str] = None
@@ -91,11 +96,28 @@ def body(r: TradeReminder) -> str:
         size += ", "
     elif r.option_label:
         size = f"the {r.option_label}, "
-    plan = (
-        f"Your plan: {size}entered at ${r.entry:,.2f}" if r.entered
-        else f"Your plan: {size}entering at ${r.entry:,.2f}"
-    )
-    plan += f", giving up at ${r.give_up:,.2f}, with a target of ${r.target:,.2f}."
+    if r.holding:
+        # R66: a holding's `entry` is the price when the prices were set, not
+        # an entry; its cost is the broker's, and is said only when known.
+        # "recorded as held": by the time a reminder goes out some may have
+        # been sold; Livermore knows what was recorded, not what is held now.
+        held = (
+            f"the {r.quantity:,} share{'s' if r.quantity != 1 else ''} you recorded as held" if r.quantity
+            else "the shares you recorded as held"
+        )
+        cost = (
+            f" (average cost ${r.entered_price:,.2f} at your broker)" if r.entered_price is not None else ""
+        )
+        plan = f"Your plan for {held}{cost}: giving up at ${r.give_up:,.2f}, with a target of ${r.target:,.2f}."
+    else:
+        # The price the user recorded as entered, when there is one: it can
+        # differ from the planned entry (fixed with H3; it printed `entry`).
+        entered_at = r.entered_price if r.entered_price is not None else r.entry
+        plan = (
+            f"Your plan: {size}entered at ${entered_at:,.2f}" if r.entered
+            else f"Your plan: {size}entering at ${r.entry:,.2f}"
+        )
+        plan += f", giving up at ${r.give_up:,.2f}, with a target of ${r.target:,.2f}."
     # The monitor's own figure, so the email and the app state one delay.
     from app.jobs.trade_monitor_job import PRICE_DELAY_MINUTES
     delay = (

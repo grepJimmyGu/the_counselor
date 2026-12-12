@@ -8,6 +8,26 @@ Natural-language investment strategy research tool. Users describe trading strat
 
 ---
 
+## 2026-12-11 — H3a: two prices on shares already held (backend)
+
+- **New column.** `trade_plans.origin` (`considered` | `holding`) is additive
+  and nullable; existing rows read as considered.
+- **What a holding stores.** It is kept as a trade in progress. `entry` is
+  the price now when its two prices are set, and it moves with them.
+  `entered_price` is the broker's average cost, or null. The order rule is
+  therefore judged against the price now, so a give-up above cost is
+  accepted for a holding (R67) and still refused for a considered trade.
+- **Moving a holding's prices.** PATCH needs `price_now`, which becomes the
+  entry. A holding has no entry of its own to move.
+- **Reminder e-mail.** For a holding it says "Your plan for the 120 shares
+  you recorded as held (average cost $100.00 at your broker): …" and never "entered
+  at" (R66).
+- **Bug fixed alongside.** For a considered trade recorded as placed, the
+  e-mail printed the planned entry instead of the price the user entered at.
+  It now prints the entered price, with a regression test.
+
+---
+
 ## 2026-12-11 — Slice H4: polish pass on "Your trading" (phone)
 
 One pass with the repo's `ui-ux-pro-max` skill (SwiftUI set) as the

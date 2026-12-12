@@ -356,3 +356,105 @@ def test_the_reminder_status_needs_a_signed_in_user() -> None:
     from fastapi.testclient import TestClient as _Client
 
     assert _Client(app).get("/api/trades/reminders").status_code == 401
+
+
+# ── H3: two prices on shares already held ──────────────────────────────────
+#
+# A holding bought at $100, now $150: a give-up at $140 is above the cost and
+# is exactly what the holder would set. The prices are judged against the
+# price now, which is the holding's `entry` (R66, R67).
+
+
+def holding(**overrides: Any) -> Dict[str, Any]:
+    body = {"symbol": "msft", "instrument": "shares", "origin": "holding", "state": "in_trade",
+            "entry": 150.0, "price_at_save": 150.0, "give_up": 140.0, "target": 180.0,
+            "quantity": 120, "horizon": "long", "entered_price": 100.0}
+    body.update(overrides)
+    return body
+
+
+def test_a_holding_takes_a_give_up_above_its_cost(api) -> None:
+    r = api.client.post("/api/trades", json=holding())
+    assert r.status_code == 201, r.text
+    saved = r.json()
+    assert saved["origin"] == "holding" and saved["state"] == "in_trade"
+    assert (saved["entry"], saved["entered_price"], saved["give_up"], saved["quantity"]) == (150.0, 100.0, 140.0, 120)
+    assert saved["entered_at"] is not None
+
+
+def test_a_considered_trade_still_refuses_a_give_up_above_its_entry(api) -> None:
+    r = api.client.post("/api/trades", json=shares(entry=100.0, price_at_save=150.0, give_up=140.0, target=180.0))
+    assert r.status_code == 422
+    assert "give-up price must be below the entry" in r.text
+
+
+def test_a_holding_needs_no_cost_from_the_broker(api) -> None:
+    r = api.client.post("/api/trades", json=holding(entered_price=None))
+    assert r.status_code == 201, r.text
+    assert r.json()["entered_price"] is None
+    # A considered trade recorded as placed still needs its entered price.
+    r = api.client.post("/api/trades", json=shares(state="in_trade"))
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("overrides, says", [
+    ({"give_up": 155.0}, "give-up price must be below"),          # above the price now
+    ({"target": 149.0}, "target above it"),                         # below the price now
+    ({"instrument": "call", "option": CALL}, "shares only"),
+    ({"state": "watching", "entered_price": None}, "trade in progress"),
+    ({"price_at_save": 151.0}, "price now"),                        # entry is the price now
+])
+def test_a_holding_is_refused_with_a_reason(api, overrides, says) -> None:
+    r = api.client.post("/api/trades", json=holding(**overrides))
+    assert r.status_code == 422, r.text
+    assert says in r.text
+
+
+def test_moving_a_holdings_prices_is_judged_against_the_price_now(api) -> None:
+    tid = api.client.post("/api/trades", json=holding()).json()["id"]
+    # No price now: refused.
+    r = api.client.patch(f"/api/trades/{tid}", json={"give_up": 160.0})
+    assert r.status_code == 422 and "price now" in r.text
+    # The stock went to $170: a give-up of $160 (above the cost) is fine, and
+    # the entry becomes the price now.
+    moved = api.client.patch(f"/api/trades/{tid}", json={"give_up": 160.0, "price_now": 170.0})
+    assert moved.status_code == 200, moved.text
+    assert (moved.json()["entry"], moved.json()["give_up"]) == (170.0, 160.0)
+    # A give-up above the price now is refused.
+    r = api.client.patch(f"/api/trades/{tid}", json={"give_up": 175.0, "price_now": 170.0})
+    assert r.status_code == 422
+    # A holding has no entry to move.
+    r = api.client.patch(f"/api/trades/{tid}", json={"entry": 171.0, "price_now": 170.0})
+    assert r.status_code == 422 and "no entry" in r.text
+
+
+def test_a_considered_trade_moves_exactly_as_before(api) -> None:
+    tid = _create(api)["id"]
+    # The price now is a holding's alone.
+    r = api.client.patch(f"/api/trades/{tid}", json={"target": 180.0, "price_now": 140.0})
+    assert r.status_code == 422 and "Only a holding" in r.text
+    moved = api.client.patch(f"/api/trades/{tid}", json={"target": 180.0})
+    assert moved.status_code == 200 and moved.json()["target"] == 180.0
+    assert moved.json()["entry"] == 138.81 and moved.json()["origin"] == "considered"
+
+
+def test_a_trade_saved_before_h3_reads_as_considered(api, db: Session) -> None:
+    tid = _create(api)["id"]
+    db.query(TradePlan).filter(TradePlan.id == tid).update({"origin": None})
+    db.commit()
+    got = api.client.get(f"/api/trades/{tid}").json()
+    assert got["origin"] == "considered"
+    assert (got["entry"], got["give_up"], got["target"], got["state"]) == (138.81, 124.30, 171.22, "watching")
+
+
+def test_holdings_count_toward_the_open_trade_limit(api, monkeypatch) -> None:
+    monkeypatch.setattr(routes, "MAX_OPEN_TRADES_PER_USER", 2)
+    _create(api)
+    assert api.client.post("/api/trades", json=holding()).status_code == 201
+    r = api.client.post("/api/trades", json=holding(symbol="aapl"))
+    assert r.status_code == 409
+
+
+def test_the_origin_column_is_additive_and_nullable(db: Session) -> None:
+    cols = {c["name"]: c for c in sa_inspect(db.get_bind()).get_columns("trade_plans")}
+    assert "origin" in cols and cols["origin"]["nullable"] is True
