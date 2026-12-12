@@ -1618,3 +1618,26 @@ Sent back, four small things:
 2. The "look early" side was drawn in the loss red. A what-if is not a loss.
 3. Fees: "paid, not measured" → "what you paid; not a what-if".
 4. At the largest text the headline shrank below its caption; it wraps.
+
+### Slice I3, PR #452: reviewed at e6c5539, sent back (2026-12-12)
+
+Timing open and drawn; "What to change" removed (section, text, ordering,
+tests); the H3 row its own section under the answer. Sits on #450 and #451.
+513 package tests pass on the review checkout. Outcome order, the two new
+titles and the five setup tests checked against classify.py: all match.
+Driven on the planner's simulator (`dd-i3`), including the new view of one
+position's own figures (accepted in place of an evidence view that did not
+exist per position).
+
+The builder built I3 before the I1 and I2 reviews reached it. Sent back:
+- From the I1 finding: say how many positions are still held and not drawn;
+  reword the two coverage lines that call every counted position "closed";
+  say that "None of the tests" includes positions still held; setups show
+  how many positions have a result.
+- New: the numbers under each profile chart are unlabelled (a headed table);
+  the positions chart's scale labels do not grow at the largest text; stale
+  comments naming "What to change".
+- For I4: a legend drawn with the marks; spacing of the two top notes.
+
+Also on #451: a commit cherry-picked from I3 removed `WhatToChange.swift`
+by mistake (04f0352); dc465c8 restores it. Net change is one button style.
