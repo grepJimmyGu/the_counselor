@@ -944,8 +944,25 @@ action is allowed only as R62 defines it.
   still open, left out per reason, accounts that could not be read,
   `history_start` (first date in the broker's history), `fetched_at`.
 - **Reasons, closed list**: `before_history`, `no_price`, `no_units`,
-  `split_unreconciled`, `transfer_no_basis`, `exercised_or_assigned`,
-  `unknown_instrument`.
+  `no_date`, `split_unreconciled`, `transfer_no_basis`, `transferred_out`,
+  `exercised_or_assigned`, `expired_no_record`, `unknown_instrument`.
+- **Settled with the builder before H1a (2026-12-11):**
+  - Shares transferred out are `transferred_out`, with the purchases they use
+    up; direction comes from the sign of `units` only.
+  - A partly matched sale is counted, carries `units_matched`, and adds to a
+    `partly_matched` count; its result covers the matched units only.
+  - "Trades read" counts buys, sales, option expiry, exercise and assignment
+    rows, reinvested dividends and share transfers. Cash rows are counted
+    apart (`other_rows`).
+  - An undated closing row is `no_date` and adds to no range's result. An
+    undated buy is matched first, as before.
+  - An option sale with no open lot and no open/close marker is read as
+    opening a short, and counted in `side_inferred` so the guess is visible.
+  - An option lot still open after its contract's expiry date, with no closing
+    row from the broker, is `expired_no_record`: not counted, and not closed
+    at zero on a guess.
+  - The hour's store is dropped on POST `/connect`, and on `/status` when the
+    account count differs from the one it read.
 - **One log line per fresh read, shapes and counts only**: per account, how
   many rows of each `type`, how many carry `option_symbol`, how many carry
   `symbol`, how many carry both, how many `option_type` of each kind, the
