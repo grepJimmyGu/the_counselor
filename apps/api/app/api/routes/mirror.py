@@ -250,7 +250,7 @@ def mirror_timing(
     from app.services import trade_history_store
     from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
     from app.services.timing.service import analyse_record
-    from app.services.trading_behavior import is_option_row
+    from app.services.trading_behavior import is_option_like
 
     # Trap #17: snapshot before anything can commit and expire the instance.
     user_id: str = current_user.id
@@ -280,7 +280,7 @@ def mirror_timing(
 
     # Timing covers SHARES only (Slice H): an option contract has no daily bar
     # of its own. Its rows are counted, never silently dropped.
-    rows = [r for r in history.rows if not is_option_row(r)]
+    rows = [r for r in history.rows if not is_option_like(r)]
     options_left_out = len(history.rows) - len(rows)
     # The broker round-trip above is the slow part and it is a BLOCKING call.
     # Hand the pool connection back now rather than holding it across a third

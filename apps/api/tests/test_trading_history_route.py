@@ -201,6 +201,8 @@ def test_the_shape_line_has_counts_and_dates_only(
     assert "rows=3" in line and "option_symbol=2" in line and "both=1" in line
     assert "'OPTIONEXPIRATION': 1" in line and "'SELL_TO_OPEN': 1" in line
     assert "first=2026-01-02" in line and "last=2026-01-16" in line
+    assert "option_type_no_contract=0" in line and "option_no_marker=0" in line
+    assert "option_events_with={'units': 0, 'price': 0, 'option_symbol': 1}" in line
     for secret in ("NVDA", "AAPL", "123.45", "acct-1", "260116"):
         assert secret not in line
 

@@ -190,25 +190,38 @@ def _unmatched_sell_units(rows: List[Dict[str, Any]]) -> float:
     Deliberately not `summarize()`: this counts UNITS rather than events, and
     a hundred orphaned shares from one sell is the signal a split leaves.
     Accounts never cross — the same ticker at two brokers is two positions.
+
+    Shares that arrive without a BUY (a reinvested dividend, a transfer in)
+    are units available to sell, and a transfer out is units leaving. Until
+    Slice H review they were not seen here, so a restated history with one
+    reinvested half share read as 0.5 orphaned units and a split was wrongly
+    "applied" to explain it.
     """
-    by_account: Dict[str, List[Tuple[date, str, float]]] = defaultdict(list)
+    by_account: Dict[str, List[Tuple[date, int, str, float]]] = defaultdict(list)
     for r in rows:
         side = _side(r)
         if side not in ("BUY", "SELL"):
-            continue
+            kind = _kind(r)
+            if kind in ("open_long", "transfer_in"):
+                side = "BUY"
+            elif kind == "transfer_out":
+                side = "OUT"
+            else:
+                continue
         units = r.get("units")
         if units is None:
             continue
         when = _parse_date(r.get("trade_date")) or date.min
+        # Same day: arrivals before departures, as the matcher orders them.
         by_account[str(r.get("account_id") or "")].append(
-            (when, side, abs(float(units)))
+            (when, 0 if side == "BUY" else 1, side, abs(float(units)))
         )
 
     orphaned = 0.0
     for rows_for_account in by_account.values():
-        rows_for_account.sort(key=lambda t: t[0])
+        rows_for_account.sort(key=lambda t: (t[0], t[1]))
         lots: List[float] = []
-        for _, side, units in rows_for_account:
+        for _, _, side, units in rows_for_account:
             if side == "BUY":
                 lots.append(units)
                 continue
@@ -219,7 +232,8 @@ def _unmatched_sell_units(rows: List[Dict[str, Any]]) -> float:
                 lots[0] -= take
                 if lots[0] <= 1e-9:
                     lots.pop(0)
-            orphaned += remaining
+            if side == "SELL":
+                orphaned += remaining
     return orphaned
 
 
@@ -311,10 +325,11 @@ def build_ledger(
         when = _parse_date(a.get("trade_date"))
         if when is not None:
             dates.append(when)
-        if is_option_row(a):
+        if is_option_row(a) or _kind(a) == "unknown_option":
             # An option contract is its own instrument (Slice H, R60). It has
             # no split history of its own, and grouping it under the stock
-            # symbol would let it decide whether the SHARES reconcile.
+            # symbol would let it decide whether the SHARES reconcile. An
+            # option row with no contract ticker is kept out the same way.
             passthrough.append(a)
             continue
         if side not in ("BUY", "SELL") and _kind(a) is None:

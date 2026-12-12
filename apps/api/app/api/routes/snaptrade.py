@@ -472,7 +472,10 @@ class RollUpView(BaseModel):
 
 class LeftOutCountView(BaseModel):
     """How many trade rows were left out for one reason."""
-    reason: str     # before_history | no_price | no_units | split_unreconciled | transfer_no_basis | exercised_or_assigned | unknown_instrument | transferred_out
+    # before_history | no_price | no_units | no_date | split_unreconciled |
+    # transfer_no_basis | transferred_out | exercised_or_assigned |
+    # expired_no_record | unknown_instrument
+    reason: str
     count: int
 
 
@@ -498,6 +501,9 @@ class TradeCoverageView(BaseModel):
     # Counted sales where some of the units had no purchase in the history.
     partly_matched: int = 0
     option_rows: int = 0
+    # Option rows with no open/close marker whose side was inferred from
+    # what was open; counted so the guess is visible.
+    side_inferred: int = 0
     other_rows: int = 0
     accounts_read: int = 0
     accounts_unread: List[UnreadAccountView] = []
@@ -613,6 +619,7 @@ def _coverage_view(cov, history, start, end) -> TradeCoverageView:
             for r, n in sorted(cov.left_out_by_reason.items(), key=lambda kv: order.get(kv[0], 99))
         ],
         partly_matched=cov.partly_matched, option_rows=cov.option_rows,
+        side_inferred=cov.side_inferred,
         other_rows=cov.other_rows,
         accounts_read=history.accounts_read,
         accounts_unread=[
@@ -650,7 +657,7 @@ def snaptrade_behavior(
     """
     _require_configured()
     from app.services.mirror.portfolio_ledger_service import build_ledger, load_splits
-    from app.services.trading_behavior import _in_range, _parse_date, _side, is_option_row, summarize
+    from app.services.trading_behavior import _in_range, _parse_date, _side, is_option_like, summarize
 
     # Trap #17: snapshot before anything can commit and expire the instance.
     user_id: str = current_user.id
@@ -666,7 +673,7 @@ def snaptrade_behavior(
     db.close()
 
     symbols = {
-        str(r.get("symbol") or "").upper() for r in rows if not is_option_row(r)
+        str(r.get("symbol") or "").upper() for r in rows if not is_option_like(r)
     }
     symbols.discard("")
     ledger = build_ledger(rows, {})
@@ -687,6 +694,7 @@ def snaptrade_behavior(
     b = summarize(
         ledger.transactions, start=start, end=end,
         excluded_rows=ledger.excluded_rows,
+        as_of=history.fetched_at.date(),
     )
 
     # M1 and M4 on the RANGE's trades, shares only: an option contract has
@@ -697,7 +705,9 @@ def snaptrade_behavior(
 
     in_range = [
         t for t in ledger.transactions
-        if not is_option_row(t) and _in_range(_parse_date(t.get("trade_date")), start, end)
+        if not is_option_like(t) and _in_range(_parse_date(t.get("trade_date")), start, end)
+        # A short sale and its cover are not an exit and an entry.
+        and str(t.get("type") or "").upper() not in ("SELL_SHORT", "BUY_TO_COVER")
     ]
     skip = {sym for sym, _ in ledger.coverage.excluded}
     gap = exit_gap(in_range, {}, skip_symbols=skip)

@@ -741,6 +741,8 @@ def _log_activity_shape(ordinal: int, rows: List[Dict[str, Any]]) -> None:
     types: Dict[str, int] = {}
     actions: Dict[str, int] = {}
     with_symbol = with_option = with_both = 0
+    marker_no_contract = no_marker = 0
+    events = {"units": 0, "price": 0, "option_symbol": 0}
     dates: List[str] = []
     for a in rows:
         t = str(a.get("type") or "NONE").upper()
@@ -753,14 +755,23 @@ def _log_activity_shape(ordinal: int, rows: List[Dict[str, Any]]) -> None:
         if a.get("option_type"):
             k = str(a.get("option_type")).upper()
             actions[k] = actions.get(k, 0) + 1
+            marker_no_contract += not has_opt
+        elif has_opt and t in ("BUY", "SELL"):
+            no_marker += 1          # the side will be inferred
+        if t in ("OPTIONEXPIRATION", "OPTIONASSIGNMENT", "OPTIONEXERCISE"):
+            events["units"] += a.get("units") is not None
+            events["price"] += a.get("price") is not None
+            events["option_symbol"] += has_opt
         d = _date_text(a.get("trade_date"))
         if d:
             dates.append(d)
     _log.info(
         "snaptrade: activity_shape account=#%d rows=%d types=%s symbol=%d "
-        "option_symbol=%d both=%d option_type=%s first=%s last=%s",
+        "option_symbol=%d both=%d option_type=%s option_type_no_contract=%d "
+        "option_no_marker=%d option_events_with=%s first=%s last=%s",
         ordinal, len(rows), dict(sorted(types.items())), with_symbol,
         with_option, with_both, dict(sorted(actions.items())),
+        marker_no_contract, no_marker, events,
         min(dates) if dates else None, max(dates) if dates else None,
     )
 

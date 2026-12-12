@@ -298,6 +298,113 @@ def test_history_start_is_the_first_date_of_any_row():
     assert rec.history_start == date(2024, 3, 3)
 
 
+# ── review of #440 (planner, 2026-12-11): the cases it ran ─────────────────
+
+
+def test_REVIEW_an_option_marker_with_no_contract_never_touches_the_shares():
+    """Ran on a90e2d6: the option sale was matched to the 100 shares at $150
+    and reported a $146 loss. A marker with no contract is an option we
+    cannot identify."""
+    out = summarize([
+        _t("BUY", "AAPL", 100, 150.0, "2026-01-02"),
+        _t("BUY", "AAPL", 1, 2.5, "2026-01-05", option_action="BUY_TO_OPEN"),
+        _t("SELL", "AAPL", 1, 4.0, "2026-01-09", option_action="SELL_TO_CLOSE"),
+    ])
+    assert out.round_trips == 0
+    assert [(r.status, r.reason) for r in out.record.rows] == [
+        ("open", None), ("left_out", "unknown_instrument"), ("left_out", "unknown_instrument"),
+    ]
+    assert out.record.rows[0].units_matched == 0
+
+
+@pytest.mark.parametrize("kind", ["OPTIONEXERCISE", "OPTIONASSIGNMENT", "OPTIONEXPIRATION"])
+def test_REVIEW_an_option_event_with_no_contract_never_touches_the_shares(kind):
+    out = summarize([
+        _t("BUY", "AAPL", 100, 150.0, "2026-01-02"),
+        _t(kind, "AAPL", 1, None, "2026-01-16"),
+    ])
+    assert [(r.status, r.reason) for r in out.record.rows] == [
+        ("open", None), ("left_out", "unknown_instrument"),
+    ]
+
+
+def test_REVIEW_a_departure_with_no_units_touches_nothing():
+    """Ran on a90e2d6: both purchases were used up as transferred out."""
+    out = summarize([
+        _t("BUY", "MSFT", 50, 300.0, "2026-01-02"),
+        _t("BUY", "MSFT", 50, 310.0, "2026-01-03"),
+        _t("TRANSFER_OUT", "MSFT", None, None, "2026-02-01"),
+    ])
+    assert [(r.status, r.reason) for r in out.record.rows] == [
+        ("open", None), ("open", None), ("left_out", "no_units"),
+    ]
+    assert out.open_lots == 2
+
+
+def test_transfer_direction_is_the_sign_of_units_only():
+    """A type named "..._IN" with negative units is shares leaving."""
+    out = summarize([
+        _t("BUY", "MSFT", 10, 300.0, "2026-01-02"),
+        _t("EXTERNAL_ASSET_TRANSFER_IN", "MSFT", -10, None, "2026-02-01"),
+    ])
+    assert out.record.rows[1].reason == "transferred_out"
+    assert out.open_lots == 0
+
+
+def test_an_undated_sale_is_no_date_and_adds_to_no_range():
+    """An undated sale cannot fall in "Jan 1 to Dec 31": it runs after every
+    dated row, uses up what is left so nothing later is matched to it, and
+    adds nothing to any range's result."""
+    out = summarize([
+        _t("BUY", "NVDA", 10, 100.0, "2026-01-05"),
+        _t("SELL", "NVDA", 10, 120.0, None),
+        _t("SELL", "NVDA", 5, 130.0, "2026-03-01"),
+    ], start=date(2026, 1, 1), end=date(2026, 12, 31))
+    assert out.round_trips == 1                 # the dated sale only
+    assert out.realised_pnl == 150.0
+    undated = [r for r in out.record.rows if r.when is None][0]
+    assert (undated.status, undated.reason, undated.units_matched) == ("left_out", "no_date", 5)
+    assert out.open_lots == 0
+    assert out.coverage.left_out_by_reason == {"no_date": 1}
+    # Listed in every range as left out.
+    other = coverage_of(out.record, date(2020, 1, 1), date(2020, 12, 31))
+    assert other.left_out_by_reason == {"no_date": 1}
+    assert other.trades_read == 1
+
+
+def test_an_undated_buy_still_matches_first_with_no_holding_days():
+    out = summarize([
+        _t("BUY", "NVDA", 10, 100.0, None),
+        _t("SELL", "NVDA", 10, 120.0, "2026-02-05"),
+    ])
+    assert out.round_trips == 1 and out.avg_holding_days is None
+
+
+def test_a_contract_past_expiry_with_no_closing_row_is_expired_no_record():
+    rows = [_opt("BUY", 1, 2.0, "2026-01-02")]     # expiry 2026-01-16
+    still = read_record(rows, as_of=date(2026, 1, 16))
+    assert still.rows[0].status == "open" and still.open_lots == 1
+    grace = read_record(rows, as_of=date(2026, 1, 19))   # a weekend's grace for the daily feed
+    assert grace.rows[0].status == "open"
+    past = read_record(rows, as_of=date(2026, 2, 1))
+    assert (past.rows[0].status, past.rows[0].reason) == ("left_out", "expired_no_record")
+    assert past.open_lots == 0 and past.round_trips == []     # never closed at zero on a guess
+    short = read_record([_opt("SELL", 1, 4.0, "2025-12-01", ticker=_PUT, action="SELL_TO_OPEN")],
+                        as_of=date(2026, 6, 1))
+    assert short.rows[0].reason == "expired_no_record"
+    shares = read_record([_t("BUY", "AAPL", 1, 100.0, "2020-01-02")], as_of=date(2026, 6, 1))
+    assert shares.rows[0].status == "open"
+
+
+def test_an_inferred_option_side_is_counted():
+    out = summarize([
+        _opt("SELL", 1, 4.00, "2025-12-01", ticker=_PUT),
+        _opt("BUY", 1, 1.00, "2026-01-05", ticker=_PUT),
+        _opt("BUY", 1, 1.00, "2026-01-06", action="BUY_TO_OPEN"),
+    ])
+    assert out.coverage.side_inferred == 2
+
+
 # ── R58: the statuses add up to the rows read, on every fixture ────────────
 
 
@@ -330,6 +437,10 @@ _FIXTURES = {
         _t("SELL", "NVDA", 0, 100.0, "2026-01-03"),
         {"account_id": "a1", "type": "DIVIDEND", "symbol": "KO", "amount": 4.0,
          "trade_date": "2026-01-15"},
+        _t("SELL", "NVDA", 2, 100.0, None),
+        _t("BUY", "AAPL", 1, 2.5, "2026-01-05", option_action="BUY_TO_OPEN"),
+        _t("TRANSFER_OUT", "MSFT", None, None, "2026-02-01"),
+        _opt("BUY", 1, 2.0, "2025-11-02", ticker="QQQ   251121C00500000"),
     ],
     "accounts": [
         _t("BUY", "NVDA", 10, 100.0, "2026-01-05", account="a1"),
@@ -344,7 +455,7 @@ _FIXTURES = {
 ])
 def test_the_statuses_add_up_to_the_rows_read(name, window):
     rows = _FIXTURES[name]
-    rec = read_record(rows)
+    rec = read_record(rows, as_of=date(2026, 12, 11))
     start, end = window
     cov = coverage_of(rec, start, end)
     assert cov.counted + cov.still_open + cov.left_out == cov.trades_read

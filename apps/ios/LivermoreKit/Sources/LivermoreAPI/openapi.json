@@ -11944,6 +11944,11 @@
       "title": "Range Start",
       "type": "string"
      },
+     "side_inferred": {
+      "default": 0,
+      "title": "Side Inferred",
+      "type": "integer"
+     },
      "still_open": {
       "default": 0,
       "title": "Still Open",

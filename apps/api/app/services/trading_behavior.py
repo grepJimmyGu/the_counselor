@@ -66,7 +66,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 __all__ = [
@@ -82,6 +82,7 @@ __all__ = [
     "summarize",
     "instrument_of",
     "is_option_row",
+    "is_option_like",
 ]
 
 # The closed list of reasons a trade row is left out. The phone phrases each
@@ -89,15 +90,23 @@ __all__ = [
 REASONS = (
     "before_history",         # sold (or covered) with nothing open: bought before the broker's history starts
     "no_price",               # a buy or a sale with no price
-    "no_units",               # a buy or a sale with no units
+    "no_units",               # a buy, a sale or a transfer with no units
+    "no_date",                # a sale, cover or expiry with no date: it cannot fall in any range
     "split_unreconciled",     # a split in the window that reconciles neither way
     "transfer_no_basis",      # shares that arrived with no cost, and the sale that drew on them
-    "exercised_or_assigned",  # an option closed by exercise or assignment
-    "unknown_instrument",     # neither a stock symbol nor an option contract
     "transferred_out",        # shares that left the account with no sale
+    "exercised_or_assigned",  # an option closed by exercise or assignment
+    "expired_no_record",      # an option still open after its expiry with no closing row from the broker
+    "unknown_instrument",     # neither a stock symbol nor an option contract we can identify
 )
 
 STATUSES = ("counted", "open", "left_out")
+
+# The broker's feed is refreshed once a day, so an expiry, exercise or
+# assignment row can arrive a day or two after the contract's date (a Friday
+# expiry over a weekend). A contract is `expired_no_record` only once this
+# many days have passed after its expiry with nothing from the broker.
+EXPIRY_GRACE_DAYS = 3
 
 _EPS = 1e-9
 
@@ -166,6 +175,13 @@ def is_option_row(row: Dict[str, Any]) -> bool:
     return bool(_contract_key(row.get("option_ticker")))
 
 
+def is_option_like(row: Dict[str, Any]) -> bool:
+    """An option row, or a row that carries an option marker or event with
+    no contract ticker. Kept out of everything that prices shares (the exit
+    gap, fills, timing)."""
+    return is_option_row(row) or _kind(row) == _UNKNOWN_OPTION
+
+
 def instrument_of(row: Dict[str, Any]) -> str:
     """What a row is matched under: the contract for an option, else the
     stock symbol. Empty when the row names neither."""
@@ -187,11 +203,21 @@ _OPEN_LONG, _CLOSE_LONG, _OPEN_SHORT, _CLOSE_SHORT = "open_long", "close_long", 
 _BUY_AUTO, _SELL_AUTO = "buy_auto", "sell_auto"   # option rows with no open/close marker
 _EXPIRE, _EXERCISE, _ASSIGN = "expire", "exercise", "assign"
 _TRANSFER_IN, _TRANSFER_OUT = "transfer_in", "transfer_out"
+# An option row we cannot identify: an open/close marker, or an option event,
+# with no contract ticker. Never matched against the stock's lots (R60).
+_UNKNOWN_OPTION = "unknown_option"
+_CLOSING = (_CLOSE_LONG, _CLOSE_SHORT, _EXPIRE)
 
 _ACTIONS = {"BUY_TO_OPEN", "BUY_TO_CLOSE", "SELL_TO_OPEN", "SELL_TO_CLOSE"}
-_ARRIVAL_TYPES = {"STOCK_DIVIDEND", "TRANSFER_IN", "EXTERNAL_ASSET_TRANSFER_IN", "ACATS_IN"}
-_DEPARTURE_TYPES = {"TRANSFER_OUT", "EXTERNAL_ASSET_TRANSFER_OUT", "ACATS_OUT"}
-_SIGNED_TRANSFER_TYPES = {"TRANSFER", "JOURNAL", "EXTERNAL_ASSET_TRANSFER"}
+# Rows that move shares with no sale or purchase. Direction is read from the
+# sign of `units` ONLY, never from the type's name or the description; a row
+# with no units is `no_units` and touches nothing.
+_TRANSFER_TYPES = {
+    "STOCK_DIVIDEND", "TRANSFER", "JOURNAL", "TRANSFER_IN", "TRANSFER_OUT",
+    "EXTERNAL_ASSET_TRANSFER", "EXTERNAL_ASSET_TRANSFER_IN",
+    "EXTERNAL_ASSET_TRANSFER_OUT", "ACATS_IN", "ACATS_OUT",
+}
+_OPTION_EVENTS = {"OPTIONEXPIRATION", "OPTIONEXERCISE", "OPTIONASSIGNMENT"}
 
 
 def _action(row: Dict[str, Any]) -> str:
@@ -213,6 +239,13 @@ def _kind(row: Dict[str, Any]) -> Optional[str]:
     option = is_option_row(row)
     units = _num(row.get("units"))
 
+    if (action or t in _OPTION_EVENTS) and not option and t in (
+        {"BUY", "SELL"} | _ACTIONS | _OPTION_EVENTS
+    ):
+        # An option marker or event with no contract: an option we cannot
+        # identify. Matching it to the stock would price a contract as shares.
+        return _UNKNOWN_OPTION
+
     if t in {"BUY", "BUY_TO_OPEN", "BUY_TO_CLOSE", "BUY_TO_COVER"}:
         if t == "BUY_TO_COVER" or action == "BUY_TO_CLOSE":
             return _CLOSE_SHORT
@@ -233,15 +266,12 @@ def _kind(row: Dict[str, Any]) -> Optional[str]:
         return _EXERCISE
     if t == "OPTIONASSIGNMENT":
         return _ASSIGN
-    if t in _ARRIVAL_TYPES:
-        return _TRANSFER_IN
-    if t in _DEPARTURE_TYPES:
-        return _TRANSFER_OUT
-    if t in _SIGNED_TRANSFER_TYPES and units:
-        # A security moving in or out; a cash transfer has no units.
+    if t in _TRANSFER_TYPES:
+        # A cash transfer names no security: a cash row.
         if not instrument_of(row):
             return None
-        return _TRANSFER_IN if units > 0 else _TRANSFER_OUT
+        # No units: kept as a trade row so `_apply` names it `no_units`.
+        return _TRANSFER_OUT if (units is not None and units < 0) else _TRANSFER_IN
     return None
 
 
@@ -250,7 +280,7 @@ def _kind(row: Dict[str, Any]) -> Optional[str]:
 _PRIORITY = {
     _OPEN_LONG: 0, _OPEN_SHORT: 0, _TRANSFER_IN: 0,
     _BUY_AUTO: 1, _SELL_AUTO: 1, _CLOSE_LONG: 1, _CLOSE_SHORT: 1,
-    _EXPIRE: 2, _EXERCISE: 2, _ASSIGN: 2, _TRANSFER_OUT: 2,
+    _EXPIRE: 2, _EXERCISE: 2, _ASSIGN: 2, _TRANSFER_OUT: 2, _UNKNOWN_OPTION: 2,
 }
 
 
@@ -288,6 +318,14 @@ class TradeRow:
             return "bought"
         if self.kind in (_CLOSE_LONG, _OPEN_SHORT, _SELL_AUTO):
             return "sold"
+        if self.kind == _UNKNOWN_OPTION:
+            t = str(self.row.get("type") or "").strip().upper()
+            if t.startswith("BUY"):
+                return "bought"
+            if t.startswith("SELL"):
+                return "sold"
+            return {"OPTIONEXPIRATION": "expired", "OPTIONEXERCISE": "exercised",
+                    "OPTIONASSIGNMENT": "assigned"}.get(t, "unknown")
         return {
             _EXPIRE: "expired", _EXERCISE: "exercised", _ASSIGN: "assigned",
             _TRANSFER_IN: "transferred_in", _TRANSFER_OUT: "transferred_out",
@@ -368,12 +406,17 @@ def read_record(
     activities: Iterable[Dict[str, Any]],
     *,
     excluded_rows: Optional[Iterable[Tuple[Dict[str, Any], str]]] = None,
+    as_of: Optional[date] = None,
 ) -> TradeRecord:
     """Match the WHOLE history the broker gave, and give every trade a status.
 
     `excluded_rows` are rows the caller already left out for a reason it
     owns (the split reconciler's `split_unreconciled`); they get that status
     here so the count still adds up.
+
+    `as_of` is the day the history was read. An option lot still open after
+    its contract's expiry on that day is `expired_no_record`; with no `as_of`
+    nothing is assumed about expiry.
     """
     rec = TradeRecord()
     trades: List[TradeRow] = []
@@ -408,7 +451,14 @@ def read_record(
     # dated sale before an undated buy we DID see and report the sale as
     # bought before the history; first loses least — we know the basis, just
     # not when, and the round trip says so with `holding_days = None`.
+    #
+    # Only undated OPENINGS go first. An undated sale, cover or expiry cannot
+    # be said to fall in any range, so it adds to no range's result: it runs
+    # LAST, uses up what it closes so later sales are not matched to it, and
+    # is left out as `no_date` (settled with the planner, 2026-12-11).
     undated = [t for t in trades if t.when is None]
+    undated_first = [t for t in undated if t.kind in (_OPEN_LONG, _OPEN_SHORT, _TRANSFER_IN)]
+    undated_last = [t for t in undated if t not in undated_first]
     dated = sorted(
         (t for t in trades if t.when is not None),
         key=lambda t: (t.when, _time_key(t.row.get("trade_date")), _PRIORITY[t.kind]),
@@ -417,9 +467,21 @@ def read_record(
     longs: Dict[Tuple[str, str], List[_Lot]] = defaultdict(list)
     shorts: Dict[Tuple[str, str], List[_Lot]] = defaultdict(list)
 
-    for tr in undated + dated:
+    for tr in undated_first + dated + undated_last:
         rec.rows.append(tr)
         _apply(tr, longs, shorts, rec)
+
+    if as_of is not None:
+        # A contract past its expiry with no closing row: not "still open"
+        # for ever, and not closed at zero on a guess (an unreported exercise
+        # or assignment would read as a worthless expiry).
+        for book in (longs, shorts):
+            for key, queue in book.items():
+                if not queue or not queue[0].source.is_option:
+                    continue
+                expiry = _parse_date(queue[0].source.row.get("expiry"))
+                if expiry is not None and expiry + timedelta(days=EXPIRY_GRACE_DAYS) < as_of:
+                    _consume(_take(queue, None), "expired_no_record")
 
     # Opening rows: their status follows where their units went.
     for tr in rec.rows:
@@ -531,7 +593,7 @@ def _apply(
     rec: TradeRecord,
 ) -> None:
     key = (tr.account_id, tr.instrument)
-    if not tr.instrument:
+    if not tr.instrument or tr.kind == _UNKNOWN_OPTION:
         tr.status, tr.reason = "left_out", "unknown_instrument"
         return
 
@@ -544,6 +606,20 @@ def _apply(
         # never read this way (see _kind).
         kind = _CLOSE_LONG if longs[key] else _OPEN_SHORT
     tr.resolved = kind
+
+    if tr.when is None and kind in _CLOSING:
+        # No date: uses up what it closes, adds to no range's result.
+        if kind != _EXPIRE and tr.units <= _EPS:
+            tr.status, tr.reason = "left_out", "no_units"
+            return
+        if kind == _CLOSE_SHORT or (kind == _EXPIRE and not longs[key]):
+            queue = shorts[key]
+        else:
+            queue = longs[key]
+        want = tr.units if tr.units > _EPS else None
+        tr.units_matched = _consume(_take(queue, want), "no_date")
+        tr.status, tr.reason = "left_out", "no_date"
+        return
 
     if kind in (_OPEN_LONG, _OPEN_SHORT, _CLOSE_LONG, _CLOSE_SHORT):
         if tr.units <= _EPS:
@@ -569,7 +645,10 @@ def _apply(
             return
         _open(tr, longs, no_basis=True)
     elif kind == _TRANSFER_OUT:
-        tr.units_matched = _consume(_take(longs[key], tr.units or None), "transferred_out")
+        if tr.units <= _EPS:
+            tr.status, tr.reason = "left_out", "no_units"
+            return
+        tr.units_matched = _consume(_take(longs[key], tr.units), "transferred_out")
         tr.status, tr.reason = "left_out", "transferred_out"
     elif kind == _EXPIRE:
         if not tr.is_option:
@@ -581,6 +660,9 @@ def _apply(
         priced, no_basis = _close(tr, pieces, close_price=0.0, short=short, rec=rec)
         _settle_closing(tr, priced, no_basis)
     elif kind in (_EXERCISE, _ASSIGN):
+        if not tr.is_option:
+            tr.status, tr.reason = "left_out", "unknown_instrument"
+            return
         want = tr.units if tr.units > _EPS else None
         first, second = (longs, shorts) if kind == _EXERCISE else (shorts, longs)
         queue = first[key] if first[key] else second[key]
@@ -616,6 +698,9 @@ class Coverage:
     partly_matched: int = 0
     other_rows: int = 0
     option_rows: int = 0
+    # Option rows with no open/close marker whose side was read from what was
+    # open (settled with the planner): counted so the guess is visible.
+    side_inferred: int = 0
     history_start: Optional[date] = None
 
 
@@ -633,6 +718,8 @@ def coverage_of(
         cov.trades_read += 1
         if r.is_option:
             cov.option_rows += 1
+        if r.kind in (_BUY_AUTO, _SELL_AUTO):
+            cov.side_inferred += 1
         if r.status == "counted":
             cov.counted += 1
             if r.resolved in (_CLOSE_LONG, _CLOSE_SHORT) and r.units_matched < r.units - 1e-6:
@@ -760,6 +847,7 @@ def summarize(
     activities: List[Dict[str, Any]], *, top_n: int = 5,
     start: Optional[date] = None, end: Optional[date] = None,
     excluded_rows: Optional[Iterable[Tuple[Dict[str, Any], str]]] = None,
+    as_of: Optional[date] = None,
 ) -> TradingBehavior:
     """Turn a transaction log into a description of how someone trades.
 
@@ -768,7 +856,7 @@ def summarize(
     sales dated in it. `activities` are dicts as `snaptrade_service` produces
     them (or plain dicts in tests).
     """
-    record = read_record(activities, excluded_rows=excluded_rows)
+    record = read_record(activities, excluded_rows=excluded_rows, as_of=as_of)
     return summarize_record(record, top_n=top_n, start=start, end=end)
 
 
