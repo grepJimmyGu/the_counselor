@@ -1255,3 +1255,25 @@ trade cannot lack a price (`trade_plans.entry`, `give_up`, `target` are
 `nullable=False`), and the trade screen reads only as a purchase. H2b ships
 the step as one sentence. H3 (a target and give-up price on a stock already
 held) was put to Jimmy and is not agreed.
+
+### H2a, PR #442: merged at 7dd3ac9 (2026-12-11, 7:20pm PST)
+
+The phone now leads with the answer (dates, realised result, closed trades,
+win rate with average win and loss), then "N buys and sales read from your
+broker, N left out", which opens the list; the largest reason; any unread
+account; "Read at …, your broker's history starts …". The trade list loads on
+tap, with All and Left out, and each row's status in words. The broker's
+figures come from one read and a refusal is said as a refusal.
+
+Sent back once at bedee8b for six points of wording, all fixed in b1716c1:
+"Most of them" said when not most; the split reason unclear, and one line
+still saying "during this range"; the left-out section stating each fact
+twice; a partly matched sale reading as fully counted; "Your broker refused"
+naming the wrong party, with a Try again that cannot help; no account named
+on a list row when there are several. 483 package tests on the review
+checkout. Driven on the review simulator from the builder's `dd-h2a` build:
+the answer, the count line into "Trades left out", the left-out section, the
+refused figures. Four required checks green on b1716c1; the two iOS jobs
+waited about 25 minutes for a macOS runner.
+
+Not verified: a real linked account; a physical device.
