@@ -1603,3 +1603,18 @@ Found with a closed, an open and a same-day position built by hand:
 2. **On main today, phone copy:** "Measured on N of M closed positions"
    counts open ones. I3 rewords it; I1 adds the number still open, since
    `episodes` is capped and the phone cannot count it.
+
+### Slice I2, PR #451: reviewed at afe9835, sent back (2026-12-12)
+
+"The most it could come to" open and drawn: headline with "A ceiling, not an
+expectation" under it, a numbered three-part bar with dollars and counts, a
+two-sided sales bar, the fills strip, a by-stock table; each chart keeps its
+sentences. 513 package tests pass on the review checkout; four strips read;
+the builder's `dd-i2` build driven on the planner's simulator. Sits on #450.
+
+Sent back, four small things:
+1. By-stock rows showed "+$" in the loss colour and "-$" in the gain colour.
+   No sign; each row says "Looks early" or "Well timed" as the bar does.
+2. The "look early" side was drawn in the loss red. A what-if is not a loss.
+3. Fees: "paid, not measured" → "what you paid; not a what-if".
+4. At the largest text the headline shrank below its caption; it wraps.
