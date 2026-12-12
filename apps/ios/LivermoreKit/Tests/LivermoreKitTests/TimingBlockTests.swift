@@ -58,6 +58,21 @@ struct TimingBlockTests {
         #expect(sell.spoken.hasPrefix("The stock after you sell. 1 day: middle value"))
     }
 
+    @Test("REGRESSION: a still-held position filed under a buy test keeps the rows adding up to the measured total")
+    func REGRESSION_heldPositionUnderBuyTest() async throws {
+        // Symptom (da328c8): "None of the tests" was measured − still held −
+        // counted, but a held position can be filed under early_entry
+        // (classify.py reads entry markouts only), so the rows summed to
+        // less than the positions measured. Case built by the planner: bought
+        // at 100, 95 the next week, 110 twenty days on, never sold.
+        let json = #"{"leaks":[],"setups":[],"outcomes":{"early_entry":1,"panic_exit":1},"excursions":{"winner_n":0,"loser_n":0},"episodes_open":1,"coverage":{"episodes_total":4,"episodes_analysed":4,"symbols_measured":2,"excluded":[]}}"#
+        let timing = try await decodeTiming(json)
+        let rows = try #require(TimingBlock.outcomes(timing))
+        #expect(rows.map(\.count).reduce(0, +) == 4)
+        #expect(rows.first { $0.key == "early_entry" }?.count == 1 && rows.last?.count == 2)
+        #expect(TimingBlock.outcomesCounted(timing)?.hasPrefix("Every measured position is counted: 4, of which 1 is still held.") == true)
+    }
+
     @Test("the numbers under a profile chart: headed columns, or worded out")
     func profileTable() async throws {
         let timing = try await decodeTiming(DemoTrading.timing)
