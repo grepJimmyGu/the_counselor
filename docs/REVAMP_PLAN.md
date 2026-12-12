@@ -1101,6 +1101,75 @@ dark and the largest text size; up and down keep one colour pair).
 - **One PR**, base main, with the audit as a table in the PR body: finding,
   the skill rule it comes from, fixed or left with the reason.
 
+#### H3 — a target and a give-up price on a stock already held (agreed 2026-12-11)
+
+Jimmy, 2026-12-11, after Slice H closed: "yes, build H3". It gives "What to
+change" the control it lacks: the Target and Give-up items get a real count
+and a row that leads to setting those two prices on a holding.
+
+**What is true in the code today (main `bd16ef0`):**
+
+- A kept trade (`trade_plans`) needs `entry`, `give_up` and `target`, all
+  `nullable=False`, and `order_problem()` requires give-up < entry < target
+  for shares, on create and on every later move of a price
+  (`schemas/trade_plans.py`, `routes/trade_plans.py`).
+- A trade can already be created in the state `in_trade` with
+  `entered_price` ("Trade now → I placed it").
+- For a holding the rule is wrong: shares bought at $100 and now at $150 may
+  rightly take a give-up price of $140, which is above the cost.
+- Who reads `entry`: the monitor's entry reminder (watching only), the
+  reminder e-mail ("entered at $…"), and the views. The website calls none of
+  `/api/trades`.
+- A user may have 50 open or watched trades at most.
+- The trade screen (ConsiderTradeView) has "Enter at", "Watch" and "Trade
+  now"; nothing on it means "I already hold this".
+
+**Requirements**
+
+| # | Requirement |
+|---|---|
+| R66 | **A holding is kept as a holding, and reads as one everywhere.** Its kept trade is marked as coming from a holding; no screen, reminder or e-mail calls its cost a planned entry or says "entering at". |
+| R67 | **The two prices are judged against the price now, not the cost.** Give-up below the price now, target above it; the give-up may be above the cost. The same rule holds when a price is moved later. |
+| R68 | **What the broker said is shown as the broker's, with its time**: shares held and average cost. When the broker gives no cost, the screen says so and shows no gain or loss on cost. |
+| R69 | **The screen is not a purchase.** No "Enter at", no "Watch", no "Trade now", no way out to the broker to buy. One action: keep the two prices. |
+| R70 | **Livermore still chooses no stock.** The row states a count and opens the user's own holdings that have no kept trade; he picks. |
+| R71 | **The count is exact about what it counts**: share holdings at the broker (no options, no cash) with no open kept trade in the same stock. It shows only when both lists are known; a failed read shows no count. |
+| R72 | **No promise of a reminder** unless `/api/trades/reminders` says they are being sent. |
+| R73 | **Speed.** The answer block and the items do not wait for the holdings. Plans still sends no new request. |
+
+**H3a, backend (one PR).** An additive, nullable column on `trade_plans`
+marking where the trade came from (a considered trade, or a holding), with
+its migration. For a holding: created `in_trade`; `entered_price` is the
+broker's average cost, or null when the broker gave none; `quantity` is the
+shares held; the order rule is R67 on create and on move; the reminder e-mail
+and any text built from `entry` follow R66. The builder says in the PR what
+`entry` holds for a holding and names every reader it checked. `openapi.json`
+regenerated with the script. Tests: a give-up above cost is accepted for a
+holding and still refused for a considered trade; a move keeps R67; no cost
+from the broker; the 50-trade limit still applies; an existing considered
+trade reads exactly as before.
+
+**H3b, phone (one PR).**
+
+- On the Target and Give-up items of "What to change", after the facts and
+  evidence and before the step sentence: "5 of your 7 stock holdings have no
+  kept trade." It opens the list. With none uncovered: "Each of your 7 stock
+  holdings has a kept trade." and no row.
+- The list: each uncovered holding with shares, average cost and the price
+  now, each with its time and source.
+- The screen for one holding: what is held (R68); the price now with its
+  time; "Give up at" and "Target", using the trade screen's own price boxes
+  and any level it already offers, with its source; what each price comes to
+  in dollars on the shares held, and against cost when cost is known; one
+  button that keeps it. After saving it is in Plans with the other trades in
+  progress, and the count goes down.
+- Sample-account fixtures for all of it, and a strip in light, dark and the
+  largest text size.
+
+**Left out on purpose:** option positions held (shares only); an entry to
+this from Plans or the company page; checking on the server that the user
+really holds the stock (the "I placed it" path does not check either).
+
 #### Left out on purpose
 
 - **Storing trades in Livermore's database.** It would keep history older
@@ -1127,7 +1196,7 @@ dark and the largest text size; up and down keep one colour pair).
 Jimmy, 2026-12-11: "Yes, build Slice H", answering "same arrangement as G
 (IOS: Livermore builds, I approve and merge)". The planning session reviews
 and merges the PRs of Slice H only, and that authority ends with the last of
-them. H4 was added by Jimmy to this slice on the same day and is its last PR.
+them. H4 was added by Jimmy to this slice on the same day and is its last PR. H3 was agreed after the slice closed ("yes, build H3"); who merges its PRs is Jimmy's to say and is not assumed.
 
 **Slice H is merged (2026-12-11):** H1a #440 and H1b #441 (backend, deployed),
 H2a #442, H2b #443, H4 #444; main `bd16ef0`. The planning session's merge

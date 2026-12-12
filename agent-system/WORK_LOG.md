@@ -46,8 +46,12 @@ The planning session's merge authority for Slice H has ended.
 **Not verified by anyone:** a real linked account. After Jimmy next opens the
 screen signed in, read Railway's log for `snaptrade: activity_shape` (rows per
 type, how many carry an option symbol, REI count) and `mirror: timing phases`.
-**Open with Jimmy:** H3 (a target and give-up price on a stock already held);
-whether a reinvested-dividend lot counts as its own closed trade.
+**H3 is being built (agreed 2026-12-11, "yes, build H3"):** a target and a
+give-up price on a stock already held, so "What to change" gets a real count
+and a row (plan §6, H3: H3a backend, H3b phone; R66 to R73). Builder: "IOS:
+Livermore". Who merges H3's PRs has been asked of Jimmy and is not assumed.
+**Open with Jimmy:** whether a reinvested-dividend lot counts as its own
+closed trade.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the
