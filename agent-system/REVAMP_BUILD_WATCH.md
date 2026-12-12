@@ -1585,3 +1585,21 @@ sessions behind for them.
 
 Not verified by anyone: `dividend_amount` on production's ex-dividend bars.
 Merges only when Jimmy names it.
+
+### Slice I1, PR #450: reviewed at c51cfd4, sent back (2026-12-12)
+
+`TimingView.episodes` (200 newest, `episodes_count`),
+`after_exit_20d_from_entry`, `exit_gap.by_symbol`. 11 new tests and the full
+suite (3,630) pass on the review checkout. Hand-built: the ring equals
+compounding the result and the after-exit move (0.30 both ways). The sale
+profile's sign is turned back on the phone (the website reads it negated).
+
+Found with a closed, an open and a same-day position built by hand:
+`analysis.episodes` holds still-open positions. Two consequences:
+1. **On main today:** a setup row's win rate is `wins ÷ n` where `n` counts
+   open positions, so 2 closed winners and 1 open position read 67%. Sent
+   back: a count of positions with a result on the row, the win rate over
+   that.
+2. **On main today, phone copy:** "Measured on N of M closed positions"
+   counts open ones. I3 rewords it; I1 adds the number still open, since
+   `episodes` is capped and the phone cannot count it.
