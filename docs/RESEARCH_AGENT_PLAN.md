@@ -144,6 +144,34 @@ read-only and fast, and each objective is built only on sources that pass.
   tool descriptions and the grant screen must say needs a decision.
 - **Which assistants really work on a phone** (§3), tested on real devices.
 
+## 9a. A worked example that exposes a gap (2026-12-14)
+
+Jimmy's test question: "Can Salesforce successfully monetize its AI
+products". Checked against the code, not run on production (the company
+routes store what they fetch; sentiment costs money on a first view).
+
+What Livermore holds for it: quarterly revenue, margins, R&D, stock
+compensation and deferred revenue from 10-Q/10-K facts
+(`filing_financials.py`); product segments from the fundamentals provider
+(`revenue_segment_service.py`); the business, risk-factor and MD&A sections
+of filings (`filing_section_parser.py`); price trend, peers, news, sentiment.
+
+What it does not hold: the figures the question turns on. Agentforce and
+Data Cloud recurring revenue, paid deal counts and pricing changes are given
+in earnings releases and calls, not in the facts Livermore reads. Remaining
+performance obligation is not among the tags read either.
+
+Consequences for the plan:
+- A question of this kind is a **thesis question**. The engine cannot answer
+  "can it"; it breaks the question into tests and says what is not known.
+- Without the company's own disclosures the brief is honest but thin on the
+  central point, and a chatbot with web search could look better. **Proposed
+  addition to J0:** earnings releases (8-K exhibits, free from the SEC) as a
+  source, quoted with their date, and remaining performance obligation added
+  to the facts read.
+- The strongest answer is the two together: Livermore's dated brief, and the
+  user's model reasoning over it. That is the case for the connector.
+
 ## 10. Left out on purpose
 
 Placing orders. Running a model on the phone. A general chat box. Any
