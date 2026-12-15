@@ -172,6 +172,49 @@ Consequences for the plan:
 - The strongest answer is the two together: Livermore's dated brief, and the
   user's model reasoning over it. That is the case for the connector.
 
+## 9b. Where the "aha" comes from (2026-12-14, for discussion)
+
+Jimmy: "the noticable 'aha' difference from asking Chatgpt/claude vs. asking
+Livermore is valuable converting users; how do we have create the aha
+experience?"
+
+The planner's answer, which revises §7: sources, dates, visible steps and a
+"not known" list build trust, but a user does not feel them. The aha comes
+from an answer a chatbot cannot give at all, that the user can verify in
+seconds. Four moments, in the order a user would meet them:
+
+| Moment | What the user sees | Why a chatbot cannot | Built on |
+|---|---|---|---|
+| **Check an answer** | Pastes or shares any chatbot's answer; each number is marked confirmed, out of date (with the newer figure and its date), wrong, or not in Livermore's sources | It has no dated record to check itself against | `services/ask/check.py`, run the other way |
+| **It ran the numbers** | A figure nobody could write from text: "after its last 12 results days the stock moved…", "212 past cases of this setup, 58% higher 60 days on" | It recalls; it does not compute over stored prices | Backtester, robustness, asset behaviour, signal primitives |
+| **It is about you** | The answer applied to the user's own position and habits: share of the account, the price set, how their past sales of similar stocks turned out | It has no broker record | Holdings, Your trading (G, H, I), kept trades |
+| **It keeps watching** | The answer names what would change it and comes back when one of those happens | It answers once and forgets | Kept trades and reminders, the portfolio monitor, signal subscriptions |
+
+Rules that follow:
+- **Lead with one finding, not a framework.** The first line is the most
+  unusual fact the steps found (furthest from the stock's own history or
+  from its peers), as Today leads with the most unusual move.
+- **Say how much was checked.** "Checked 6 of 9 numbers; 3 are not in
+  Livermore's sources." A check that hides its coverage is worse than none.
+- **Personal moments run inside Livermore.** Nothing leaves, which is itself
+  the point: "your chatbot cannot see this, and does not need to."
+
+How they convert: *Check an answer* is the hook (thirty seconds, works with
+any model, needs no account for public figures, can be shared). *It ran the
+numbers* is the first session. *It is about you* is the reason to link a
+broker and to pay. *It keeps watching* is the reason to come back.
+
+**Proposed before anything is built:** a paper test. Five real questions;
+for each, a chatbot's answer beside a Livermore answer built by hand from
+production data, shown to Jimmy. If the four moments do not land on paper
+they will not land in the app. It needs a handful of production reads that
+store what they fetch, so it waits for Jimmy's go.
+
+**Effect on the order in §8 if agreed:** the paper test first; then *Check
+an answer* as the first thing built (the checker exists; it needs the
+facts to check against, including earnings releases, §9a); the engine and
+objectives after it.
+
 ## 10. Left out on purpose
 
 Placing orders. Running a model on the phone. A general chat box. Any
