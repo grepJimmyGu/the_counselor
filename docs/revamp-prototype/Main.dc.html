@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Livermore: today, momentum, consider a trade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F6F9FB; color: #10161A; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif; font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums">
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px 16px">
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ back }}" aria-label="Back" style="min-width: 44px; height: 44px; border: 0; background: transparent; color: #0063D7; font-size: 15px; padding: 0; text-align: left">Back</button>
+</sc-if>
+<h1 style="margin: 0; font-size: 22px; font-weight: 700; flex: 1">{{title}}</h1>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5A4300; background: #FBEFC9; border-radius: 6px; padding: 4px 8px">Sample data</span>
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ goAccount }}" aria-label="Account" style="width: 44px; height: 44px; border: 1px solid #D6DBE0; border-radius: 50%; background: #FFFFFF; color: #10161A; padding: 0; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="3.2"></circle><path d="M3.5 17c1-3.2 3.6-4.6 6.5-4.6s5.500 1.400 6.500 4.600"></path></svg>
+</button>
+</sc-if>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 4px 16px 14px 16px; display: flex; flex-direction: column; gap: 10px">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div>
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Market today · tap an index</span><button onClick="{{ openIdx }}" style="min-height: 44px; margin: -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Edit</button><button onClick="{{ iMarket }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 8px -16px 0 -16px; padding: 0 16px 4px 16px">
+<sc-for list="{{ idxCards }}" as="x" hint-placeholder-count="4">
+<button onClick="{{ x.pick }}" aria-label="{{x.aria}}" style="flex: 0 0 132px; box-sizing: border-box; min-height: 60px; scroll-snap-align: start; scroll-margin-left: 16px; background: {{x.bg}}; border: {{x.bd}}; border-radius: 12px; padding: 8px 10px; text-align: left; color: #10161A">
+<span style="display: flex; align-items: baseline; gap: 6px"><span style="flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #4A5158; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.name}}</span><span style="font-size: 13px; font-weight: 700; color: {{x.c}}">{{x.chg}}</span></span>
+<span style="display: block; font-size: 17px; font-weight: 700; margin-top: 2px">{{x.num}}</span>
+</button>
+</sc-for>
+<button onClick="{{ openIdx }}" style="flex: 0 0 96px; box-sizing: border-box; min-height: 60px; scroll-snap-align: start; border: 1px dashed #8A929A; border-radius: 12px; background: transparent; color: #0063D7; font-size: 13px; font-weight: 600; padding: 8px">Add an index</button>
+</div>
+<sc-if value="{{ hasClip }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #0063D7; border-radius: 14px; padding: 6px 14px 12px 14px; margin-top: 8px">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 17px; font-weight: 700">{{clipName}}</span><button onClick="{{ closeClip }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Close</button></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 24px; font-weight: 700">{{clipNum}}</span><span style="font-size: 16px; font-weight: 700; color: {{clipC}}">{{clipChg}}</span></div>
+<div style="font-size: 13px; color: #4A5158; min-height: 18px">{{clipWhen}}</div>
+<div style="position: relative; height: 150px; margin-top: 8px">
+<svg role="img" aria-label="{{clipAria}}" viewBox="0 0 328 150" width="100%" height="150" preserveAspectRatio="none" fill="none" style="display: block">
+<rect x="{{selX}}" y="0" width="{{selW}}" height="150" fill="#0063D7" opacity="0.16"></rect>
+<line x1="0" y1="{{clipBaseY}}" x2="328" y2="{{clipBaseY}}" stroke="#8A929A" stroke-width="1" stroke-dasharray="4 4"></line>
+<polygon points="{{clipArea}}" fill="{{clipLineC}}" opacity="0.10"></polygon>
+<polyline points="{{clipPts}}" stroke="{{clipLineC}}" stroke-width="2"></polyline>
+<g opacity="{{hovO}}"><line x1="{{hovX}}" y1="0" x2="{{hovX}}" y2="150" stroke="#10161A" stroke-width="1"></line><circle cx="{{hovX}}" cy="{{hovY}}" r="4" fill="#10161A"></circle></g>
+</svg>
+<div aria-hidden="true" onPointerDown="{{ cDown }}" onPointerMove="{{ cMove }}" onPointerUp="{{ cUp }}" onPointerCancel="{{ cUp }}" onPointerLeave="{{ cLeave }}" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair"></div>
+</div>
+<div style="display: flex; font-size: 11px; color: #636A71; margin-top: 2px"><span style="flex: 1">{{axL}}</span><span>{{axR}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; margin-top: 6px; background: #EFF2F4; border-radius: 10px; padding: 2px">
+<sc-for list="{{ rgTabs }}" as="g" hint-placeholder-count="9">
+<button onClick="{{ g.pick }}" style="min-height: 40px; border: 0; border-radius: 8px; background: {{g.bg}}; color: {{g.fg}}; font-size: 12px; font-weight: 700; padding: 0">{{g.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 8px; margin-top: 8px"><button onClick="{{ zoomIn }}" style="flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: #0063D7; color: #FFFFFF; font-weight: 700">Zoom in to this range</button><button onClick="{{ clearSel }}" style="min-height: 44px; border: 1px solid #8A929A; border-radius: 10px; background: #FFFFFF; color: #10161A; font-weight: 600; padding: 0 14px">Clear</button></div>
+</sc-if>
+<sc-if value="{{ isZoomed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px"><span style="flex: 1; color: #4A5158">{{zoomLine}}</span><button onClick="{{ resetZoom }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Reset zoom</button></div>
+</sc-if>
+<div style="font-size: 12px; color: #636A71; margin-top: 6px">Move across the chart to read a date. Press and drag to select a range.</div>
+<sc-if value="{{ clipHasStocks }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71; margin-top: 12px">{{moversLabel}}</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; margin-top: 6px">
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #4A5158">Top 3</div>
+<sc-for list="{{ clipUp }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" aria-label="{{k.aria}}" style="display: flex; width: 100%; min-height: 44px; align-items: center; gap: 6px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A"><span style="flex: 1; font-weight: 700">{{k.sym}}</span><span style="font-weight: 700; color: {{k.c}}">{{k.chg}}</span></button>
+</sc-for>
+</div>
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #4A5158">Bottom 3</div>
+<sc-for list="{{ clipDown }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" aria-label="{{k.aria}}" style="display: flex; width: 100%; min-height: 44px; align-items: center; gap: 6px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A"><span style="flex: 1; font-weight: 700">{{k.sym}}</span><span style="font-weight: 700; color: {{k.c}}">{{k.chg}}</span></button>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ clipNoStocks }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #4A5158; margin-top: 10px">{{clipNote}}</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+<button onClick="{{ goChat }}" style="display: flex; align-items: center; gap: 10px; min-height: 48px; border: 1px solid #0063D7; border-radius: 24px; background: #FFFFFF; padding: 0 16px; text-align: left; color: #636A71">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#0063D7" stroke-width="1.8"><path d="M3 4h12v8H8l-3 3v-3H3z"></path></svg>
+<span style="flex: 1">Ask about today's market and news</span>
+</button>
+<div style="display: flex; gap: 8px; overflow-x: auto; align-items: center">
+<span style="flex: 0 0 auto; font-size: 12px; font-weight: 600; color: #636A71">Trending on Reddit and X</span>
+<sc-for list="{{ trendChips }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.pick }}" style="flex: 0 0 auto; min-height: 44px; border: 1px solid #D6DBE0; border-radius: 22px; background: #FFFFFF; color: #10161A; padding: 0 14px; font-weight: 600">{{t.k}}</button>
+</sc-for>
+</div>
+
+<div>
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Your stocks today · bigger means further from a normal day</span><button onClick="{{ openAddStock }}" style="min-height: 44px; margin: -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Add</button><button onClick="{{ iUnusual }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="position: relative; height: 270px; margin-top: 8px; border-radius: 14px; overflow: hidden; background: #F6F9FB">
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="6">
+<button onClick="{{ t.open }}" aria-label="{{t.aria}}" style="position: absolute; left: {{t.x}}; top: {{t.y}}; width: {{t.w}}; height: {{t.h}}; box-sizing: border-box; border: 2px solid #F6F9FB; border-radius: 8px; background: {{t.bg}}; color: {{t.fg}}; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden">
+<span style="font-size: {{t.fs}}; font-weight: 700; line-height: 1.15">{{t.sym}}</span>
+<span style="font-size: {{t.fs2}}; font-weight: 600; line-height: 1.15">{{t.chg}}</span>
+</button>
+</sc-for>
+</div>
+<button onClick="{{ toggleAll }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0">{{allLabel}}</button>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="display: flex; align-items: center; padding: 10px 0 2px 0"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Prices you care about</span><button onClick="{{ openAddPrice }}" style="min-height: 44px; margin: -12px -12px -12px 0; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 12px">Add</button></div>
+<sc-for list="{{ care }}" as="w" hint-placeholder-count="3">
+<button onClick="{{ w.open }}" style="display: block; width: 100%; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 10px 0; text-align: left; color: #10161A">
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-weight: 700">{{w.sym}}</span><span style="flex: 1; font-size: 13px">{{w.note}}</span></span>
+<span style="display: block; position: relative; height: 6px; margin: 10px 6px 4px 6px; border-radius: 3px; background: #EFF2F4">
+<span style="position: absolute; left: 0; top: 0; height: 6px; width: {{w.pos}}; border-radius: 3px; background: #9CC3F2"></span>
+<span style="position: absolute; left: {{w.pos}}; top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #0063D7; border: 2px solid #FFFFFF; box-sizing: border-box"></span>
+<span style="position: absolute; right: -2px; top: -5px; width: 2px; height: 16px; background: #10161A"></span>
+</span>
+<span style="display: flex; font-size: 11px; color: #636A71"><span style="flex: 1">{{w.from}}</span><span>{{w.to}}</span></span>
+</button>
+</sc-for>
+<sc-for list="{{ follow }}" as="f" hint-placeholder-count="3">
+<button onClick="{{ f.open }}" style="display: flex; width: 100%; min-height: 52px; align-items: center; gap: 10px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 6px 0; text-align: left; color: #10161A">
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">{{f.sym}}</span><span style="display: block; font-size: 12px; color: #636A71; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.name}}</span></span>
+<svg aria-hidden="true" viewBox="0 0 64 24" width="64" height="24" fill="none"><polyline points="{{f.spark}}" stroke="#0063D7" stroke-width="1.5"></polyline></svg>
+<span style="width: 78px; text-align: right"><span style="display: block; font-weight: 600">{{f.price}}</span><span style="display: block; font-size: 12px; font-weight: 600; color: {{f.c}}">{{f.chg}}</span></span>
+</button>
+</sc-for>
+<button onClick="{{ toggleFollow }}" style="display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; color: #0063D7; font-weight: 600; padding: 0; text-align: left">{{followLabel}}</button>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 12px 14px 4px 14px">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Where money moved · tap a sector</span><button onClick="{{ iFlow }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="display: flex; align-items: center; gap: 4px; margin: 8px 0; font-size: 11px; color: #636A71">
+<span>Out</span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #C2630A"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #F0B47A"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #E3E8EC"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #6FA3E0"></span>
+<span style="width: 16px; height: 10px; border-radius: 2px; background: #0B4FA8"></span>
+<span style="flex: 1">In</span>
+<span>5-day return</span>
+</div>
+<sc-for list="{{ lanes }}" as="l" hint-placeholder-count="6">
+<div style="border-top: 1px solid #EFF2F4">
+<button onClick="{{ l.pick }}" style="display: flex; width: 100%; min-height: 48px; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; text-align: left; color: #10161A">
+<span style="width: 92px; font-weight: 600">{{l.name}}</span>
+<span style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{ l.cells }}" as="c" hint-placeholder-count="5">
+<span style="height: 22px; border-radius: 4px; background: {{c.bg}}"></span>
+</sc-for>
+</span>
+<span style="width: 50px; text-align: right; font-weight: 600; color: {{l.c5}}">{{l.d5}}</span>
+</button>
+<sc-if value="{{ l.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 0 12px 0">
+<div style="font-size: 13px">{{l.read}}</div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71; margin-top: 8px">Changing most today in {{l.name}}</div>
+<sc-for list="{{ l.stocks }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.open }}" style="display: flex; width: 100%; min-height: 48px; align-items: center; gap: 8px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; margin-top: 4px; text-align: left; color: #10161A">
+<span style="flex: 1"><span style="font-weight: 700">{{k.sym}}</span> <span style="font-size: 12px; color: #636A71">{{k.name}}</span><br><span style="font-size: 12px; color: #636A71">{{k.note}}</span></span>
+<span style="font-weight: 700; color: {{k.c}}">{{k.chg}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isChat }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="padding: 10px 0 2px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Trending on Reddit and X · last 24 hours</div>
+<sc-for list="{{ trendRows }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.pick }}" style="display: flex; width: 100%; min-height: 52px; align-items: center; gap: 8px; border: 0; border-top: 1px solid #EFF2F4; background: transparent; padding: 0; text-align: left; color: #10161A">
+<span style="flex: 1"><span style="font-weight: 700">{{t.k}}</span> <span style="font-size: 12px; color: #636A71">{{t.kind}}</span><br><span style="font-size: 12px; color: #636A71">{{t.n}}</span></span>
+<span style="font-weight: 600; color: #0063D7">{{t.chg}}</span>
+</button>
+</sc-for>
+</div>
+<sc-for list="{{ chatQs }}" as="q" hint-placeholder-count="3">
+<button onClick="{{ q.pick }}" style="min-height: 44px; border: 1px solid #0063D7; border-radius: 22px; background: {{q.bg}}; color: {{q.fg}}; font-weight: 600; text-align: left; padding: 0 16px">{{q.q}}</button>
+</sc-for>
+<sc-if value="{{ hasAnswer }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-weight: 700">{{ansQ}}</div>
+<div>{{ansText}}</div>
+<div>
+<sc-for list="{{ ansBars }}" as="m" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 28px">
+<span style="width: 92px; font-weight: 700; font-size: 13px">{{m.k}}</span>
+<span style="flex: 1; position: relative; height: 12px">
+<span style="position: absolute; left: 50%; top: -3px; width: 1px; height: 18px; background: #D6DBE0"></span>
+<span style="position: absolute; left: {{m.left}}; top: 0; width: {{m.w}}; height: 12px; border-radius: 3px; background: {{m.c}}"></span>
+</span>
+<span style="width: 58px; text-align: right; font-weight: 600; color: {{m.c}}">{{m.v}}</span>
+</div>
+</sc-for>
+</div>
+<div style="border-top: 1px solid #EFF2F4; padding-top: 8px">
+<div style="font-size: 12px; font-weight: 600; color: #636A71">What this used</div>
+<sc-for list="{{ ansUsed }}" as="u" hint-placeholder-count="2">
+<div style="font-size: 13px; padding-top: 4px">{{u.t}}</div>
+</sc-for>
+</div>
+<button onClick="{{ ansOpen }}" style="min-height: 44px; border: 1px solid #0063D7; border-radius: 10px; background: #FFFFFF; color: #0063D7; font-weight: 600">{{ansOpenLabel}}</button>
+</div>
+</sc-if>
+<div style="font-size: 12px; color: #636A71">In the app you type any question. This prototype has a fixed set.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCompany }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 0 4px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">NYSE · {{coSector}}</div>
+<div style="font-size: 20px; font-weight: 700">{{coName}}</div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="font-size: 34px; font-weight: 700">$49.10</span><span style="font-size: 13px; font-weight: 700; border-radius: 6px; padding: 2px 8px; background: {{coPillBg}}; color: {{coC}}">{{coChg}}</span></div>
+</div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ coTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ isFin }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; color: #636A71">The Financials tab is unchanged: the latest 10-Q, every metric by quarter, key stats, valuation, where sales came from, news and supply chain.</div>
+</sc-if>
+<sc-if value="{{ isPrice }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-size: 17px; font-weight: 700">Signals</span><span style="font-size: 12px; color: #636A71">I am trading</span></div>
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ hzTabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 38px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 20px; font-weight: 700">{{leanHead}}</div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Weigh these most for {{hzWord}}</div>
+<sc-for list="{{ topSignals }}" as="g" hint-placeholder-count="3">
+<div style="border: 1px solid #D6DBE0; border-radius: 12px">
+<button onClick="{{ g.pick }}" style="display: block; width: 100%; border: 0; background: transparent; padding: 10px 12px; text-align: left; color: #10161A">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-weight: 600">{{g.title}}</span><span style="font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 8px; background: {{g.bg}}; color: {{g.fg}}">{{g.lean}}</span></span>
+<span style="display: flex; align-items: center; gap: 10px; margin-top: 6px"><span style="font-size: 22px; font-weight: 700; width: 92px">{{g.value}}</span>
+<span style="flex: 1; position: relative; height: 10px; border-radius: 5px; background: linear-gradient(to right, #F7D3D8, #EFF2F4 45%, #EFF2F4 55%, #CFEBD8)">
+<span style="position: absolute; left: 50%; top: -3px; width: 1px; height: 16px; background: #8A929A"></span>
+<span style="position: absolute; left: {{g.pos}}; top: -4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #10161A; border: 2px solid #FFFFFF; box-sizing: border-box"></span>
+</span></span>
+</button>
+<sc-if value="{{ g.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px 12px"><span style="font-size: 12px; font-weight: 600; color: #636A71">How it is worked out</span><br>{{g.work}}</div>
+<div style="background: #F6F9FB; border: 1px solid #EFF2F4; border-radius: 10px; padding: 8px 10px">
+<svg aria-hidden="true" viewBox="0 0 320 80" width="100%" height="80" fill="none"><polyline points="{{chartLine}}" stroke="#0063D7" stroke-width="2"></polyline><polyline points="{{chartRef}}" stroke="#10161A" stroke-width="1.5" stroke-dasharray="5 4"></polyline></svg>
+<div style="font-size: 12px; color: #636A71">On the chart: the price in blue, and {{g.ref}} as the dashed line.</div>
+</div>
+<button onClick="{{ g.info }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0; text-align: left">Method and source</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Background for {{hzWord}}</div>
+<div>
+<sc-for list="{{ restSignals }}" as="g" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid #EFF2F4; color: #636A71"><span style="flex: 1; font-size: 14px">{{g.title}}</span><span style="font-weight: 600">{{g.value}}</span><span style="width: 56px; text-align: right; font-size: 12px; font-weight: 600">{{g.lean}}</span></div>
+</sc-for>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="font-size: 17px; font-weight: 700">Trend model</div>
+<svg aria-hidden="true" viewBox="0 0 320 90" width="100%" height="90" fill="none" style="margin-top: 6px"><polygon points="{{bandPts}}" fill="#0063D7" fill-opacity="0.10"></polygon><polyline points="{{fitPts}}" stroke="#10161A" stroke-width="1.5" stroke-dasharray="5 4"></polyline><polyline points="{{chartLine}}" stroke="#0063D7" stroke-width="2"></polyline></svg>
+<div style="font-size: 13px; color: #636A71">{{trendLine}}</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 17px; font-weight: 700">Key levels</span><button onClick="{{ iLevels }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #4A5158; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<div style="font-size: 13px; color: #636A71; margin-top: 2px">Prices where this stock has turned or stalled. They are what an entry, a give-up price or a target is usually set against.</div>
+<sc-for list="{{ ladder }}" as="z" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #EFF2F4; margin-top: 6px"><span style="width: 66px; font-weight: 700; color: {{z.c}}">{{z.v}}</span><span style="flex: 1"><span style="font-weight: 600">{{z.k}}</span><br><span style="font-size: 12px; color: #636A71">{{z.use}}</span></span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTrade }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="background: #10161A; border-radius: 16px; padding: 12px 16px; color: #FFFFFF">
+<div style="font-size: 12px; font-weight: 600; color: #B8C0C8">{{sym}} · $49.10 now · {{sizeNote}}</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px">
+<div><div style="font-size: 12px; color: #B8C0C8">{{loseLabel}}</div><div style="font-size: 30px; font-weight: 700; color: #FF9B9B">{{lose}}</div></div>
+<div><div style="font-size: 12px; color: #B8C0C8">{{makeLabel}}</div><div style="font-size: 30px; font-weight: 700; color: #6FD39A">{{make}}</div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 6px"><span style="font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 8px; background: {{readBg}}; color: #10161A">{{readTag}}</span><span style="flex: 1; font-size: 13px; color: #D6DBE0">{{readLine}}</span><button onClick="{{ iBreakeven }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #D6DBE0; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+</div>
+
+<div style="display: flex; background: #EFF2F4; border-radius: 10px; padding: 3px; gap: 3px">
+<sc-for list="{{ instTabs }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 36px; border: 0; border-radius: 8px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ fields }}" as="o" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 12px; padding: 6px; text-align: center">
+<label for="{{o.id}}" style="display: block; font-size: 12px; color: #636A71">{{o.k}}</label>
+<input id="{{o.id}}" value="{{ o.v }}" onChange="{{ o.change }}" onBlur="{{ o.blur }}" inputMode="decimal" style="width: 100%; height: 40px; box-sizing: border-box; border: 1px solid #D6DBE0; border-radius: 8px; background: #F6F9FB; text-align: center; font-size: 17px; font-weight: 700; color: {{o.c}}; padding: 0">
+<div style="display: flex; gap: 4px; margin-top: 4px">
+<button onClick="{{ o.dec }}" aria-label="Lower {{o.k}}" style="flex: 1; height: 44px; border: 1px solid #D6DBE0; border-radius: 8px; background: #FFFFFF; color: #10161A; font-size: 20px; font-weight: 600; padding: 0">−</button>
+<button onClick="{{ o.inc }}" aria-label="Raise {{o.k}}" style="flex: 1; height: 44px; border: 1px solid #D6DBE0; border-radius: 8px; background: #FFFFFF; color: #10161A; font-size: 20px; font-weight: 600; padding: 0">+</button>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ invalid }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FBEFC9; border-radius: 10px; padding: 8px 12px; color: #3D2E00; font-size: 13px">{{invalidLine}}</div>
+</sc-if>
+<div style="background: #DCEBFB; border: 1px solid #9CC3F2; border-radius: 12px; padding: 8px 12px">
+<div style="display: flex; align-items: center; gap: 8px"><label for="f-risk" style="flex: 1; font-size: 13px; font-weight: 600; color: #00357A">Risk on this trade</label><span style="font-size: 17px; font-weight: 700">{{riskText}}</span><button onClick="{{ iRisk }}" aria-label="Method and source" style="width: 44px; height: 44px; margin: -12px -10px -12px 0; border: 0; background: transparent; color: #00357A; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 13px; font-weight: 700; line-height: 19px; text-align: center">i</span></button></div>
+<input id="f-risk" type="range" min="0.1" max="5" step="0.05" value="{{ riskVal }}" onChange="{{ riskChange }}" onInput="{{ riskChange }}" style="width: 100%; height: 32px; margin: 2px 0 0 0; accent-color: #0063D7">
+<div style="display: flex; font-size: 11px; color: #00357A"><span style="flex: 1">0.1% of account</span><span>5%</span></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ refs }}" as="f" hint-placeholder-count="4">
+<button onClick="{{ f.pick }}" style="text-align: left; border: {{f.bd}}; border-radius: 12px; background: #FFFFFF; padding: 8px 10px; color: #10161A; min-height: 92px; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{f.dot}}"></span><span style="font-size: 12px; font-weight: 700; color: #636A71">{{f.k}}</span></span>
+<span style="font-size: 17px; font-weight: 700; line-height: 1.2">{{f.big}}</span>
+<span style="font-size: 12px; color: #636A71; line-height: 1.25">{{f.small}}</span>
+<span style="display: block; position: relative; height: 8px; border-radius: 4px; background: #EFF2F4; margin-top: auto">
+<span style="position: absolute; left: 0; top: 0; height: 8px; width: {{f.fill}}; border-radius: 4px; background: {{f.fillC}}"></span>
+<span style="position: absolute; left: {{f.tick}}; top: -3px; width: 3px; height: 14px; margin-left: -1px; background: #10161A"></span>
+</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 4px">
+<span style="font-size: 12px; color: #636A71; width: 50px">History</span>
+<sc-for list="{{ rangeTabs }}" as="t" hint-placeholder-count="6">
+<button onClick="{{ t.pick }}" style="flex: 1; min-height: 40px; border: 0; border-radius: 8px; font-weight: 600; font-size: 13px; padding: 0; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{ hasRef }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 2px solid #0063D7; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 17px; font-weight: 700">{{refTitle}}</div>
+<sc-if value="{{ refIsLadder }}" hint-placeholder-val="{{ false }}">
+<div>
+<sc-for list="{{ tradeLadder }}" as="z" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 32px; border-top: 1px solid #EFF2F4"><span style="width: 66px; font-weight: 700; color: {{z.c}}">{{z.v}}</span><span style="flex: 1; font-weight: {{z.fw}}">{{z.k}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ refIsOdds }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="background: #F6F9FB; border: 1px solid #EFF2F4; border-radius: 10px; padding: 8px 10px">
+<svg aria-hidden="true" viewBox="0 0 320 84" width="100%" height="84" fill="none"><line x1="0" y1="{{yTarget}}" x2="320" y2="{{yTarget}}" stroke="#007D33" stroke-width="1.5" stroke-dasharray="5 4"></line><line x1="0" y1="{{yEntry}}" x2="320" y2="{{yEntry}}" stroke="#10161A" stroke-width="1.5" stroke-dasharray="5 4"></line><line x1="0" y1="{{yStop}}" x2="320" y2="{{yStop}}" stroke="#C90019" stroke-width="1.5" stroke-dasharray="5 4"></line><polyline points="{{examplePath}}" stroke="#0063D7" stroke-width="2"></polyline></svg>
+<div style="font-size: 12px; color: #636A71">{{exampleLine}}</div>
+</div>
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #636A71">The last 30 tries, oldest first</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px">
+<sc-for list="{{ tryDots }}" as="o" hint-placeholder-count="30">
+<span style="width: 14px; height: 14px; border-radius: 50%; background: {{o.c}}"></span>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #636A71; margin-top: 4px">Green reached the target first. Red reached the give-up price first. Grey reached neither in time.</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ refIsTime }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 70px">
+<sc-for list="{{ timeBars }}" as="o" hint-placeholder-count="5">
+<span style="flex: 1; height: {{o.h}}; border-radius: 4px 4px 0 0; background: {{o.c}}"></span>
+</sc-for>
+</div>
+<div style="display: flex; gap: 6px; font-size: 11px; color: #636A71; margin-top: 4px">
+<sc-for list="{{ timeBars }}" as="o" hint-placeholder-count="5">
+<span style="flex: 1; text-align: center">{{o.k}}</span>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #636A71; margin-top: 4px">Trading days until the target or the give-up price was reached. The dark bar holds the middle case.</div>
+</div>
+</sc-if>
+<sc-if value="{{ refIsWind }}" hint-placeholder-val="{{ false }}">
+<div>
+<sc-for list="{{ windRows }}" as="g" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 1px solid #EFF2F4"><span style="flex: 1">{{g.title}}</span><span style="font-weight: 700">{{g.value}}</span><span style="width: 84px; text-align: center; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 0; background: {{g.bg}}; color: {{g.fg}}">{{g.tag}}</span></div>
+</sc-for>
+<button onClick="{{ goChart }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0; text-align: left">See each one on the chart</button>
+</div>
+</sc-if>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 8px 10px; font-size: 13px"><span style="font-size: 12px; font-weight: 600; color: #636A71">How it is worked out</span><br>{{refWork}}</div>
+<button onClick="{{ refInfo }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0; text-align: left">Method and source</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isNow }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="color: #636A71">{{nowLead}}</div>
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<sc-for list="{{ ticket }}" as="row" hint-placeholder-count="5">
+<div style="display: flex; padding: 12px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1; color: #636A71">{{row.k}}</span><span style="font-weight: 700">{{row.v}}</span></div>
+</sc-for>
+</div>
+<button onClick="{{ openBroker }}" style="min-height: 48px; border: 1px solid #0063D7; border-radius: 12px; background: #FFFFFF; color: #0063D7; font-weight: 600">Open Schwab</button>
+<sc-if value="{{ opened }}" hint-placeholder-val="{{ false }}">
+<div style="background: #EFF2F4; border-radius: 12px; padding: 12px 14px">This is where the app hands you to Schwab. Nothing is sent from Livermore. Come back and record what you did.</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLater }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="padding: 10px 0 2px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Remind me when</div>
+<sc-for list="{{ watchItems }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; padding: 12px 0; border-top: 1px solid #EFF2F4"><span style="flex: 1">{{w.k}}</span><span style="font-weight: 700">{{w.v}}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #636A71">Each reminder carries the numbers from this trade. Sent as a notification and by email, during regular market hours.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlans }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ hasAlert }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Needs you</div>
+<button onClick="{{ openAlert }}" style="text-align: left; background: #DCEBFB; border: 1px solid #0063D7; border-radius: 14px; padding: 14px; color: #10161A">
+<div style="font-weight: 700; font-size: 17px">{{sym}} reached {{entry}}</div>
+<div style="color: #00357A; margin-top: 2px">Your entry price, just now. Tap for the numbers.</div>
+</button>
+</div>
+</sc-if>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #636A71">Your trades</div>
+<sc-if value="{{ hasPlan }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ openPlan }}" style="text-align: left; background: #FFFFFF; border: 1px solid #0063D7; border-radius: 14px; padding: 14px; color: #10161A">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 17px; flex: 1">{{planTitle}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: {{planBg}}; color: {{planFg}}">{{planState}}</span></div>
+<div style="font-size: 13px; color: #636A71; margin-top: 4px">{{planLine}}</div>
+</button>
+</sc-if>
+<sc-if value="{{ noPlan }}" hint-placeholder-val="{{ true }}">
+<div style="background: #EFF2F4; border-radius: 12px; padding: 12px 14px">A trade you watch or place appears here. In this prototype a reminder fires as soon as you start watching.</div>
+</sc-if>
+<sc-for list="{{ otherPlans }}" as="p" hint-placeholder-count="2">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 14px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 17px; flex: 1">{{p.title}}</span><span style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: {{p.bg}}; color: {{p.fg}}">{{p.state}}</span></div>
+<div style="font-size: 13px; color: #636A71; margin-top: 4px">{{p.line}}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAccount }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #D6DBE0; border-radius: 14px; padding: 4px 14px">
+<div style="display: flex; padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Brokerage</span><span style="color: #636A71">{{brokerLine}}</span></div>
+<div style="padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="font-weight: 600">Add stocks to your list</span><br><span style="font-size: 13px; color: #636A71">From your broker's holdings, from a screenshot of the iPhone Stocks list, or typed.</span></div>
+<div style="display: flex; padding: 14px 0; border-bottom: 1px solid #EFF2F4"><span style="flex: 1">Reminders</span><span style="color: #636A71">notification and email</span></div>
+<div style="display: flex; padding: 14px 0"><span style="flex: 1">Password and sign-in</span><span style="color: #636A71">unchanged</span></div>
+</div>
+</sc-if>
+
+</div>
+
+<sc-if value="{{ hasCta }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px; padding: 8px 16px 12px 16px; background: #FFFFFF; border-top: 1px solid #D6DBE0">
+<sc-if value="{{ hasCta2 }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ cta2 }}" style="flex: 1; min-height: 48px; border: 1px solid #0063D7; border-radius: 12px; background: #FFFFFF; color: #0063D7; font-size: 17px; font-weight: 600">{{cta2Label}}</button>
+</sc-if>
+<button onClick="{{ cta }}" style="flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: #0063D7; color: #FFFFFF; font-size: 17px; font-weight: 600">{{ctaLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #D6DBE0; padding: 6px 8px 14px 8px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.go }}" style="min-height: 48px; border: 0; background: transparent; font-size: 14px; font-weight: 600; color: {{t.c}}">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasInfo }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{ closeInfo }}" aria-label="Close" style="flex: 1; border: 0; background: rgba(16, 22, 26, 0.45); padding: 0"></button>
+<div style="background: #FFFFFF; border-radius: 18px 18px 0 0; padding: 16px 16px 20px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 19px; font-weight: 700">{{infoTerm}}</span><button onClick="{{ closeInfo }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Done</button></div>
+<div><div style="font-size: 12px; font-weight: 600; color: #636A71">What it means</div><div>{{infoWhat}}</div></div>
+<div><div style="font-size: 12px; font-weight: 600; color: #636A71">Method</div><div>{{infoHow}}</div></div>
+<div style="background: #EFF2F4; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; font-weight: 600; color: #636A71">Source</div><div style="font-size: 14px">{{infoSource}}</div></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{ closeSheet }}" aria-label="Close" style="flex: 1 0 70px; border: 0; background: rgba(16, 22, 26, 0.45); padding: 0"></button>
+<div style="background: #FFFFFF; border-radius: 18px 18px 0 0; padding: 16px 16px 20px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<div style="display: flex; align-items: center"><span style="flex: 1; font-size: 19px; font-weight: 700">{{sheetTitle}}</span><button onClick="{{ closeSheet }}" style="min-height: 44px; border: 0; background: transparent; color: #0063D7; font-weight: 600; padding: 0 0 0 12px">Done</button></div>
+<div style="font-size: 13px; color: #4A5158">{{sheetLead}}</div>
+<sc-if value="{{ sheetSearch }}" hint-placeholder-val="{{ false }}">
+<input aria-label="{{qHint}}" placeholder="{{qHint}}" value="{{ q }}" onChange="{{ qChange }}" style="height: 44px; box-sizing: border-box; border: 1px solid #8A929A; border-radius: 10px; background: #F6F9FB; color: #10161A; padding: 0 12px; font-size: 16px">
+</sc-if>
+<div style="overflow-y: auto; min-height: 0">
+<sc-for list="{{ sheetRows }}" as="r" hint-placeholder-count="5">
+<button onClick="{{ r.pick }}" style="display: flex; width: 100%; min-height: 48px; align-items: center; gap: 10px; border: 0; border-top: 1px solid #EFF2F4; background: {{r.bg}}; padding: 0 8px; text-align: left; color: #10161A">
+<span style="flex: 1; min-width: 0"><span style="font-weight: 700">{{r.k}}</span> <span style="font-size: 13px; color: #4A5158">{{r.sub}}</span></span>
+<span style="font-size: 13px; font-weight: 700; color: {{r.c}}">{{r.tag}}</span>
+</button>
+</sc-for>
+<sc-if value="{{ sheetEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px 8px; font-size: 13px; color: #4A5158">No match in the sample list.</div>
+</sc-if>
+</div>
+<sc-if value="{{ sheetPrice }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px">
+<label for="f-watch" style="flex: 1; font-size: 13px">{{pxLabel}}</label>
+<input id="f-watch" value="{{ pxTxt }}" onChange="{{ pxChange }}" inputMode="decimal" placeholder="42.50" style="width: 110px; height: 44px; box-sizing: border-box; border: 1px solid #8A929A; border-radius: 10px; background: #F6F9FB; color: #10161A; text-align: center; font-size: 17px; font-weight: 700; padding: 0">
+</div>
+<sc-if value="{{ hasAddErr }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #C90019">{{addErr}}</div>
+</sc-if>
+<button onClick="{{ addPrice }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #0063D7; color: #FFFFFF; font-weight: 700">Add price</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brokerLinked":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var D = { screen: 'home', sym: 'NWT', coTab: 'price', hz: 'short', sig: null, chatQ: null, all: false, allCare: false, added: [], prices: {}, idx: null, ix: null, rg: '1D', hov: null, sA: null, sB: null, drag: false, zm: null, sheet: null, q: '', pick: null, pxTxt: '', addErr: '', sel: null, info: null, inst: 'shares', lv: null, txt: {}, risk: 1, range: 12, ref: null, plan: null, opened: false, fromAlert: false };
+var s = Object.assign({}, D, this.state || {});
+var linked = this.props.brokerLinked !== false;
+var set = function (o) { self.setState(o); };
+var go = function (screen, extra) { return function () { set(Object.assign({ screen: screen, opened: false }, extra || {})); }; };
+var cents = function (n) { return Math.round(n * 100) / 100; };
+var usd = function (n) { return '$' + n.toFixed(2); };
+var whole = function (n) { return '$' + Math.round(Math.abs(n)).toLocaleString('en-US'); };
+var GAIN = '#007D33', LOSS = '#C90019', INK = '#10161A', MUTE = '#636A71', BRAND = '#0063D7', GREY = '#8A929A';
+var sign = function (v) { return v >= 0 ? GAIN : LOSS; };
+var pct = function (v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%'; };
+var seg = function (on) { return { bg: on ? '#FFFFFF' : 'transparent', fg: on ? INK : MUTE }; };
+var segs = function (pairs, cur, key, extra) { return pairs.map(function (t) { var o = seg(cur === t[0]); o.label = t[1]; o.pick = function () { var u = Object.assign({}, extra || {}); u[key] = t[0]; set(u); }; return o; }); };
+var bar = function (v, max) { var w = Math.min(Math.abs(v) / max * 50, 50); return { w: w + '%', left: (v >= 0 ? 50 : 50 - w) + '%', c: sign(v) }; };
+var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+
+var cos = { NWT: ['Northwind Tools', 'Industrials', 4.2, 1.6], HLX: ['Helix Systems', 'Technology', 3.6, 2.4], BRK9: ['Birchline Bank', 'Financials', 2.9, 1.9], QRY: ['Quarry Devices', 'Technology', 2.4, 2.2], GRD: ['Girder Freight', 'Industrials', 1.1, 1.4], SLT: ['Saltmarsh Software', 'Technology', -1.2, 2.0], DRF: ['Driftwood Oil', 'Energy', -2.2, 2.1], PNE: ['Pinegate Health', 'Health care', -2.7, 1.5], VLT: ['Voltway Power', 'Utilities', -3.1, 1.3], EMB: ['Ember Energy', 'Energy', -3.8, 2.6] };
+var openCo = function (k) { return go('company', { sym: k, sig: null, lv: null, txt: {}, inst: 'shares', ref: null }); };
+var BASE = Object.keys(cos);
+var NEWCO = { KLN: ['Kiln Robotics', 'Industrials', 1.8, 2.3], MRD: ['Meridian Foods', 'Consumer staples', -0.4, 1.0], OSP: ['Osprey Air', 'Industrials', 2.6, 2.8], TRV: ['Trove Retail', 'Consumer disc.', 0.9, 1.7], ALD: ['Alder Biotech', 'Health care', -4.4, 3.1] };
+Object.keys(NEWCO).forEach(function (k) { cos[k] = NEWCO[k]; });
+var PX = { BRK9: 41.2, QRY: 87.65, GRD: 63.1, SLT: 112.4, DRF: 58.3, VLT: 36.75, EMB: 24.9, KLN: 74.2, MRD: 52.6, OSP: 31.45, TRV: 96.1, ALD: 18.75 };
+var mine = BASE.concat(s.added.filter(function (k) { return !!NEWCO[k]; }));
+var ranked = mine.map(function (k) { return { k: k, x: Math.abs(cos[k][2]) / cos[k][3] }; }).sort(function (p, q) { return q.x - p.x; });
+var shown = ranked.slice(0, s.all ? ranked.length : 6);
+var rects = [];
+var split = function (items, x, y, w, h) {
+if (items.length === 1) { rects.push({ it: items[0], x: x, y: y, w: w, h: h }); return; }
+var total = items.reduce(function (t, i) { return t + i.x; }, 0), acc = 0, cut = 1;
+for (var i = 0; i < items.length - 1; i++) { acc += items[i].x; cut = i + 1; if (acc >= total / 2) break; }
+var fa = items.slice(0, cut).reduce(function (t, i) { return t + i.x; }, 0) / total;
+if (w * 358 >= h * 270) { split(items.slice(0, cut), x, y, w * fa, h); split(items.slice(cut), x + w * fa, y, w * (1 - fa), h); }
+else { split(items.slice(0, cut), x, y, w, h * fa); split(items.slice(cut), x, y + h * fa, w, h * (1 - fa)); }
+};
+split(shown, 0, 0, 1, 1);
+var tiles = rects.map(function (r) {
+var c = cos[r.it.k], x = r.it.x, area = r.w * r.h, upv = c[2] >= 0;
+var strong = x >= 2, mid = x >= 1.2;
+return { sym: r.it.k, chg: pct(c[2]), aria: c[0] + ', ' + pct(c[2]) + ', ' + x.toFixed(1) + ' times a normal day', x: (r.x * 100) + '%', y: (r.y * 100) + '%', w: (r.w * 100) + '%', h: (r.h * 100) + '%',
+bg: upv ? (strong ? '#0B7A3B' : mid ? '#8FD0A8' : '#DDF1E4') : (strong ? '#B3001B' : mid ? '#EE9AA5' : '#FBE3E6'), fg: strong ? '#FFFFFF' : INK,
+fs: area >= 0.16 ? '24px' : area >= 0.07 ? '17px' : '13px', fs2: area >= 0.16 ? '17px' : area >= 0.07 ? '13px' : '11px', open: openCo(r.it.k) };
+});
+var care = [['NWT', '$0.90 below your entry at $50.00', 64, '10-day low', 'your entry'], ['PNE', '$0.90 above your alert at $48.20', 82, 'last week', 'your alert'], ['HLX', 'In a trade: $2.10 above your give-up price', 34, 'give-up', 'target']].map(function (w) { return { sym: w[0], note: w[1], pos: w[2] + '%', from: w[3], to: w[4], open: openCo(w[0]) }; });
+var spark = function (k) { var h = 0, i, y = 12, pts = []; for (i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 9973; for (i = 0; i < 12; i++) { h = (h * 73 + 41) % 9973; y = clamp(y + (h % 9) - 4, 3, 21); pts.push(Math.round(i * 64 / 11) + ',' + y); } return pts.join(' '); };
+var traded0 = care.map(function (w) { return w.sym; });
+care = care.concat(mine.filter(function (k) { return s.prices[k] != null && traded0.indexOf(k) < 0; }).map(function (k) { var p = PX[k], lvl = s.prices[k], gap = cents(lvl - p); return { sym: k, note: gap === 0 ? 'At your price of ' + usd(lvl) : usd(Math.abs(gap)) + (gap > 0 ? ' below' : ' above') + ' your price at ' + usd(lvl), pos: clamp(Math.round(100 - Math.abs(gap) / p * 800), 6, 94) + '%', from: 'now ' + usd(p), to: 'your price', open: openCo(k) }; }));
+var traded = care.map(function (w) { return w.sym; });
+var followAll = ranked.filter(function (r) { return traded.indexOf(r.k) < 0; });
+var follow = followAll.slice(0, s.allCare ? followAll.length : 3).map(function (r) { var c = cos[r.k]; return { sym: r.k, name: c[0], price: usd(PX[r.k]), chg: pct(c[2]), c: sign(c[2]), spark: spark(r.k), open: openCo(r.k) }; });
+var MOVERS = { ORX: ['Orchard Semis', 'Technology', 6.8, 2.9], TLN: ['Talon Aero', 'Industrials', 5.1, 2.2], CRV: ['Corvid Media', 'Communication', -3.5, 2.0], ZNT: ['Zenith Cloud', 'Technology', -2.1, 2.4], HRB: ['Harbor Homes', 'Consumer disc.', -2.9, 2.1], MCA: ['Mica Circuits', 'Technology', 1.9, 2.5], LDG: ['Ledger Trust', 'Financials', 1.2, 1.4], CPR: ['Copper State Bank', 'Financials', -0.6, 1.5], QAY: ['Quay Capital', 'Financials', 0.4, 1.8], FEN: ['Fenwick Mutual', 'Financials', -1.1, 1.3], TLL: ['Tollgate Financial', 'Financials', 2.0, 1.7], GSR: ['Gusher Resources', 'Energy', -2.9, 2.4], PPL: ['Pipeline North', 'Energy', -0.8, 1.2], RFN: ['Refinery Row', 'Energy', -1.7, 1.9], SHL: ['Shale Basin', 'Energy', 0.3, 2.6], HLO: ['Halo Genomics', 'Health care', 2.2, 3.0], VCT: ['Vector Pharma', 'Health care', -0.9, 1.6], MND: ['Mend Devices', 'Health care', 0.5, 1.4], CYT: ['Cytos Labs', 'Health care', -3.3, 3.4], RLW: ['Railway West', 'Industrials', 1.5, 1.6] };
+Object.keys(MOVERS).forEach(function (k) { cos[k] = MOVERS[k]; });
+var IDXALL = [['spx', 'S&P 500', 'SPX', 6124.4, 0.6, 0.5, 'us', '', 'Broad market'], ['ndx', 'Nasdaq 100', 'NDX', 21870.15, 1.1, 0.8, 'us', '', 'Broad market'], ['dow', 'Dow 30', 'DJI', 44310.6, 0.3, 0.3, 'us', '', 'Broad market'], ['rut', 'Small caps', 'RUT', 2284.75, -0.2, 0.1, 'us', '', 'Broad market'], ['mid', 'Mid caps', 'MID', 3105.2, 0.2, 0.2, 'us', '', 'Broad market'],
+['sox', 'PHLX Semiconductor', 'SOX', 5210.3, 1.9, 0.9, 'us', '', 'Industry'], ['bkx', 'KBW Bank', 'BKX', 128.45, 0.8, 0.6, 'us', '', 'Industry'], ['nbi', 'Nasdaq Biotechnology', 'NBI', 4630.8, -0.7, 0.5, 'us', '', 'Industry'], ['oilgas', 'Oil and gas producers', 'SPSIOP', 5480.6, -1.4, 0.7, 'us', '', 'Industry'], ['djt', 'Dow Jones Transportation', 'DJT', 16840.25, 1.0, 0.7, 'us', '', 'Industry'],
+['wti', 'Oil price (WTI crude)', 'WTI', 71.15, -1.6, 0.7, 'other', '$', 'Commodity'], ['gold', 'Gold price', 'XAU', 2684.4, -0.4, 0.4, 'other', '$', 'Commodity'], ['gld', 'Gold ETF', 'GLD', 247.9, -0.4, 0.4, 'other', '$', 'Fund'], ['silver', 'Silver price', 'XAG', 31.2, -0.9, 0.5, 'other', '$', 'Commodity'], ['natgas', 'Natural gas price', 'NG', 3.12, 2.4, 0.8, 'other', '$', 'Commodity'], ['bond', 'Long Treasuries ETF', 'TLT', 88.9, 0.3, 0.3, 'other', '$', 'Fund'], ['btc', 'Bitcoin', 'BTC', 97240, 2.1, 0.6, 'other', '$', 'Crypto'], ['vix', 'Volatility index', 'VIX', 15.8, -3.2, 0.4, 'other', '', 'Volatility'],
+['dev', 'Developed markets', 'EAFE', 2410.35, 0.4, 0.4, 'intl', '', 'International'], ['em', 'Emerging markets', 'EM', 1128.9, -0.5, 0.4, 'intl', '', 'International'], ['cn', 'China', 'CSI 300', 4015.6, -0.9, 0.5, 'intl', '', 'International']];
+var idxOn = s.idx || ['spx', 'ndx', 'dow', 'rut'];
+var num = function (x, n) { return x[7] + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+var idxCards = IDXALL.filter(function (x) { return idxOn.indexOf(x[0]) >= 0; }).map(function (x) { var on = s.ix === x[0]; return { name: x[1], num: num(x, x[3]), chg: pct(x[4]), c: sign(x[4]), bg: on ? '#E6F0FC' : '#FFFFFF', bd: on ? '2px solid #0063D7' : '1px solid #D6DBE0', aria: x[1] + ', ' + num(x, x[3]) + ', ' + pct(x[4]) + ' today', pick: function () { set({ ix: on ? null : x[0], rg: '1D', hov: null, sA: null, sB: null, drag: false, zm: null }); } }; });
+var POOL = { spx: ['ORX', 'TLN', 'NWT', 'HLX', 'BRK9', 'QRY', 'ALD', 'EMB', 'CRV', 'VLT', 'PNE', 'DRF', 'LDG', 'GSR', 'HLO'], ndx: ['ORX', 'HLX', 'QRY', 'SLT', 'CRV', 'ZNT', 'MCA', 'KLN'], dow: ['TLN', 'NWT', 'BRK9', 'GRD', 'VLT', 'PNE', 'DRF', 'MRD', 'LDG'], rut: ['OSP', 'KLN', 'TRV', 'ALD', 'HRB', 'MRD', 'GRD', 'SHL', 'CYT'], mid: ['OSP', 'GRD', 'TRV', 'HRB', 'DRF', 'SLT', 'KLN', 'QAY', 'MND'], sox: ['ORX', 'HLX', 'QRY', 'SLT', 'ZNT', 'MCA'], bkx: ['BRK9', 'LDG', 'CPR', 'QAY', 'FEN', 'TLL'], nbi: ['PNE', 'ALD', 'HLO', 'VCT', 'MND', 'CYT'], oilgas: ['DRF', 'EMB', 'GSR', 'PPL', 'RFN', 'SHL'], djt: ['NWT', 'GRD', 'TLN', 'KLN', 'OSP', 'RLW'] };
+var DRV = { spx: [0.13, 0.16], ndx: [0.17, 0.2], dow: [0.09, 0.14], rut: [0.06, 0.21], sox: [0.22, 0.3], oilgas: [0.03, 0.3], wti: [-0.02, 0.34], gold: [0.11, 0.15], gld: [0.11, 0.15], btc: [0.45, 0.6], vix: [0, 0.7], natgas: [-0.04, 0.5] };
+var NOW = new Date(2026, 11, 4), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var wd = [], wdd = new Date(NOW.getTime());
+while (wd.length < 260) { if (wdd.getDay() % 6 !== 0) wd.push(new Date(wdd.getTime())); wdd.setDate(wdd.getDate() - 1); }
+var NYTD = wd.filter(function (d) { return d.getFullYear() === NOW.getFullYear(); }).length;
+var RG = { '1D': [78, 1 / 252], '1W': [65, 5 / 252], '1M': [22, 1 / 12], '3M': [63, 0.25], '6M': [126, 0.5], 'YTD': [NYTD, NYTD / 252], '1Y': [252, 1], '5Y': [260, 5], '10Y': [120, 10] };
+var RGWORD = { '1D': 'Today', '1W': 'Past week', '1M': 'Past month', '3M': 'Past 3 months', '6M': 'Past 6 months', 'YTD': 'Year to date', '1Y': 'Past year', '5Y': 'Past 5 years', '10Y': 'Past 10 years' };
+var hash = function (str) { var h = 7, i; for (i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 9973; return h; };
+var series = function (key, rg, end, r1d, drift, vol) {
+var N = RG[rg][0], yrs = RG[rg][1], h = hash(key + rg), i, c = [0], out = [];
+var u = function () { h = (h * 73 + 41) % 9973; return h / 9973 * 2 - 1; };
+var R = rg === '1D' ? r1d : Math.max(Math.pow(1 + drift, yrs) - 1 + u() * vol * Math.sqrt(yrs) * 0.15, -0.6);
+for (i = 1; i < N; i++) c.push(c[i - 1] + u());
+var amp = vol * Math.sqrt(yrs) / Math.sqrt(N) * 0.9, start = end / (1 + R);
+for (i = 0; i < N; i++) { var f = i / (N - 1); out.push(start * Math.pow(end / start, f) * (1 + (c[i] - c[N - 1] * f) * amp)); }
+return out;
+};
+var day = function (d, yr) { return MON[d.getMonth()] + ' ' + d.getDate() + (yr || d.getFullYear() !== NOW.getFullYear() ? ', ' + d.getFullYear() : ''); };
+var clock = function (m) { var hr = Math.floor(m / 60), mi = m % 60; return (hr > 12 ? hr - 12 : hr) + ':' + (mi < 10 ? '0' : '') + mi + (hr >= 12 ? ' PM' : ' AM'); };
+var lab = function (rg, i, N) {
+if (rg === '1D') return day(wd[0]) + ', ' + clock(570 + i * 5);
+if (rg === '1W') return day(wd[4 - Math.floor(i / 13)]) + ', ' + clock(570 + (i % 13) * 30);
+if (rg === '5Y') { var w = new Date(NOW.getTime()); w.setDate(w.getDate() - 7 * (N - 1 - i)); return day(w, true); }
+if (rg === '10Y') { var m = new Date(NOW.getFullYear(), NOW.getMonth() - (N - 1 - i), 1); return MON[m.getMonth()] + ' ' + m.getFullYear(); }
+return day(wd[N - 1 - i]);
+};
+var clip = idxOn.indexOf(s.ix) >= 0 ? IDXALL.filter(function (x) { return x[0] === s.ix; })[0] : null;
+var clipUS = !!clip && clip[6] === 'us';
+var CLIPNOTE = { intl: 'Livermore covers US stocks, so there are no top and bottom stocks to show for this index.', other: 'This is not a stock index, so there are no top and bottom stocks to show.' };
+var cv = { num: '', chg: '', c: INK, when: '', pts: '', area: '', lineC: INK, baseY: 0, selX: 0, selW: 0, hovX: 0, hovY: 0, hovO: 0, axL: '', axR: '', hasSel: false, zoomLine: '', up: [], down: [], label: '', aria: '' };
+var cDown = function () {}, cMove = function () {}, cUp = function () {}, cLeave = function () {}, zoomIn = function () {};
+if (clip) {
+var rg = s.rg, dv = DRV[clip[0]] || [0.08, 0.18], full = series(clip[0], rg, clip[3], clip[4] / 100, dv[0], dv[1]), N = full.length;
+var v0 = s.zm ? s.zm[0] : 0, v1 = s.zm ? s.zm[1] : N - 1;
+var marked = s.sA !== null && s.sB !== null, hasSel = marked && s.sA !== s.sB;
+var a0 = hasSel ? Math.min(s.sA, s.sB) : v0, a1 = hasSel ? Math.max(s.sA, s.sB) : v1;
+var lo = Infinity, hi = -Infinity, ii;
+for (ii = v0; ii <= v1; ii++) { lo = Math.min(lo, full[ii]); hi = Math.max(hi, full[ii]); }
+var X = function (i) { return cents((i - v0) / Math.max(v1 - v0, 1) * 328); }, Y = function (v) { return cents(10 + (hi - v) / Math.max(hi - lo, 1e-9) * 130); };
+var pp = [];
+for (ii = v0; ii <= v1; ii++) pp.push(X(ii) + ',' + Y(full[ii]));
+var hovI = !marked && s.hov !== null && s.hov >= v0 && s.hov <= v1 ? s.hov : null;
+var readI = hasSel ? a1 : hovI !== null ? hovI : v1, baseI = hasSel ? a0 : v0;
+var ch = (full[readI] / full[baseI] - 1) * 100, viewCh = full[v1] / full[v0] - 1;
+var L = function (i) { return lab(rg, i, N); };
+cv = { num: num(clip, full[readI]), chg: pct(ch), c: sign(ch),
+when: hasSel ? L(a0) + ' → ' + L(a1) : hovI !== null ? L(hovI) : s.zm ? L(v0) + ' – ' + L(v1) : RGWORD[rg] + (rg === '1D' ? ' · ' + clip[5].toFixed(1) + '× a normal day' : ''),
+pts: pp.join(' '), area: pp.join(' ') + ' 328,150 0,150', lineC: sign(viewCh), baseY: Y(full[v0]),
+selX: marked ? X(Math.min(s.sA, s.sB)) : 0, selW: marked ? cents(X(Math.max(s.sA, s.sB)) - X(Math.min(s.sA, s.sB))) : 0,
+hovX: hovI !== null ? X(hovI) : 0, hovY: hovI !== null ? Y(full[hovI]) : 0, hovO: hovI !== null ? 1 : 0,
+axL: L(v0), axR: L(v1), hasSel: hasSel, zoomLine: s.zm ? 'Zoomed to ' + L(v0) + ' – ' + L(v1) : '', up: [], down: [],
+label: 'Moving most · ' + (hasSel ? L(a0) + ' → ' + L(a1) : s.zm ? L(v0) + ' – ' + L(v1) : RGWORD[rg]),
+aria: clip[1] + ', ' + RGWORD[rg].toLowerCase() + ', ' + pct(viewCh * 100) };
+if (clipUS) {
+var rows = POOL[clip[0]].map(function (k) { var c = cos[k], ser = series(k, rg, 100, c[2] / 100, (hash(k) % 25) / 100 - 0.05, 0.3); return { k: k, r: (ser[a1] / ser[a0] - 1) * 100 }; }).sort(function (p, q) { return q.r - p.r; });
+var mv = function (o) { return { sym: o.k, chg: pct(o.r), c: sign(o.r), aria: cos[o.k][0] + ', ' + pct(o.r), open: openCo(o.k) }; };
+cv.up = rows.slice(0, 3).map(mv); cv.down = rows.slice(-3).reverse().map(mv);
+}
+var at = function (ev) { var r = ev.currentTarget.getBoundingClientRect(); return v0 + Math.round(clamp((ev.clientX - r.left) / Math.max(r.width, 1), 0, 1) * (v1 - v0)); };
+cDown = function (ev) { try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} var i = at(ev); set({ drag: true, sA: i, sB: i, hov: null }); };
+cMove = function (ev) { var i = at(ev); if (s.drag) { if (i !== s.sB) set({ sB: i }); } else if (!marked && ev.pointerType !== 'touch' && i !== s.hov) set({ hov: i }); };
+cUp = function () { if (!s.drag) return; if (s.sA === s.sB) set({ drag: false, sA: null, sB: null, hov: s.sA }); else set({ drag: false }); };
+cLeave = function () { if (!s.drag && s.hov !== null) set({ hov: null }); };
+zoomIn = function () { if (hasSel) set({ zm: [a0, a1], sA: null, sB: null, hov: null, drag: false }); };
+}
+var rgTabs = Object.keys(RG).map(function (r) { var on = s.rg === r; return { label: r, bg: on ? '#10161A' : 'transparent', fg: on ? '#FFFFFF' : '#10161A', pick: function () { set({ rg: r, zm: null, sA: null, sB: null, hov: null, drag: false }); } }; });
+var closeSheet = function () { set({ sheet: null, q: '', pick: null, pxTxt: '', addErr: '' }); };
+var openSheet = function (k) { return function () { set({ sheet: k, q: '', pick: null, pxTxt: '', addErr: '' }); }; };
+var qq = (s.q || '').trim().toUpperCase();
+var match = function (k) { return !qq || k.indexOf(qq) >= 0 || cos[k][0].toUpperCase().indexOf(qq) >= 0; };
+var sheetRows = [];
+if (s.sheet === 'idx') sheetRows = IDXALL.filter(function (x) { return !qq || (x[1] + ' ' + x[2] + ' ' + x[8]).toUpperCase().indexOf(qq) >= 0; }).map(function (x) { var on = idxOn.indexOf(x[0]) >= 0; return { k: x[1], sub: x[8] + ' · ' + x[2], tag: on ? 'Showing' : 'Add', c: on ? GAIN : BRAND, bg: 'transparent', pick: function () { var next = idxOn.filter(function (id) { return id !== x[0]; }); if (!on) next.push(x[0]); if (next.length) set({ idx: next }); } }; });
+if (s.sheet === 'stock') sheetRows = Object.keys(NEWCO).filter(match).map(function (k) { var on = mine.indexOf(k) >= 0; return { k: k, sub: cos[k][0], tag: on ? 'Added' : 'Add', c: on ? GAIN : BRAND, bg: 'transparent', pick: function () { set({ added: on ? s.added.filter(function (a) { return a !== k; }) : s.added.concat([k]) }); } }; });
+if (s.sheet === 'price') sheetRows = mine.concat(Object.keys(NEWCO).filter(function (k) { return mine.indexOf(k) < 0; })).filter(function (k) { return traded0.indexOf(k) < 0; }).filter(match).map(function (k) { var on = s.pick === k, has = s.prices[k] != null && mine.indexOf(k) >= 0; return { k: k, sub: cos[k][0] + ' · ' + usd(PX[k]), tag: on ? 'Selected' : has ? 'At ' + usd(s.prices[k]) : mine.indexOf(k) < 0 ? 'New' : '', c: on ? BRAND : '#4A5158', bg: on ? '#E6F0FC' : 'transparent', pick: function () { set({ pick: k, addErr: '' }); } }; });
+var addPrice = function () { var n = parseFloat(s.pxTxt); if (!s.pick) { set({ addErr: 'Pick a stock first.' }); return; } if (!isFinite(n) || n <= 0) { set({ addErr: 'Enter a price, such as ' + PX[s.pick].toFixed(2) + '.' }); return; } var p = Object.assign({}, s.prices); p[s.pick] = cents(n); set({ prices: p, added: mine.indexOf(s.pick) < 0 ? s.added.concat([s.pick]) : s.added, sheet: null, q: '', pick: null, pxTxt: '', addErr: '' }); };
+var SHEET = { idx: ['Add to Market today', 'Search an index, an industry, a commodity or a fund. Tap to show or hide; at least one stays on.'], stock: ['Add a stock', 'It appears as a tile in Your stocks today and as a row in Prices you care about.'], price: ['Add a price to watch', 'Pick a stock and the price you care about. Its row shows how far away that price is.'] };
+var SECT = [['Technology', 3.2], ['Industrials', 2.1], ['Financials', 1.6], ['Health care', -0.6], ['Energy', -1.9], ['Utilities', -2.4]];
+var FLOW = { Technology: [-0.08, 0.02, 0.10, 0.17, 0.21], Industrials: [0.03, 0.06, 0.09, 0.12, 0.14], Financials: [0.16, 0.12, 0.06, 0.00, -0.05], 'Health care': [-0.14, -0.10, -0.04, 0.03, 0.09], Energy: [0.12, 0.05, -0.02, -0.08, -0.11], Utilities: [-0.02, -0.07, -0.12, -0.15, -0.17] };
+var cellBg = function (v) { return v > 0.15 ? '#0B4FA8' : v > 0.05 ? '#6FA3E0' : v >= -0.05 ? '#E3E8EC' : v >= -0.15 ? '#F0B47A' : '#C2630A'; };
+var READ = { Technology: 'Money has been arriving for four weeks, and the price is rising with it.', Industrials: 'Money in every week, a little more each time.', Financials: 'Still rising, but money has been leaving for four weeks.', 'Health care': 'Price is still falling, but money turned from out to in two weeks ago.', Energy: 'Money turned from in to out three weeks ago, and the price followed.', Utilities: 'Money out every week, more each time.' };
+var HOT = { HLX: 'Trending on Reddit and X', EMB: 'Trending on Reddit and X' };
+var lanes = SECT.map(function (x) { var name = x[0], on = s.sel === name; return { name: name, d5: pct(x[1]), c5: sign(x[1]), cells: FLOW[name].map(function (v) { return { bg: cellBg(v) }; }), open: on, read: READ[name], pick: function () { set({ sel: on ? null : name }); },
+stocks: ranked.filter(function (r) { return cos[r.k][1] === name; }).map(function (r) { var c = cos[r.k]; return { sym: r.k, name: c[0], chg: pct(c[2]), c: sign(c[2]), note: r.x.toFixed(1) + '× a normal day' + (HOT[r.k] ? ' · ' + HOT[r.k] : ''), open: openCo(r.k) }; }) }; });
+var INFO = {
+market: ['Market today', 'How the indexes you chose moved in the latest session. Tap one for its trend over any range and the three stocks up most and down most over that range.', 'Move = level at the end of the range ÷ level at its start − 1; the dashed line is the starting level, which for 1D is the previous close. The × figure compares today’s move with the average daily range, over the last 14 trading days, of the fund that tracks the index. Top 3 and Bottom 3 rank the stocks in the index by their move over the range shown or selected.', 'Index levels and the fund that tracks each index. Average True Range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (1978).'],
+unusual: ['Further from a normal day', 'How big today’s move is compared with what this stock usually does in a day. 2.6× means today’s move is 2.6 times its usual size.', 'Today’s percentage move ÷ the stock’s average daily range over the last 14 trading days.', 'Average True Range: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (1978).'],
+flow: ['Money in and out', 'Whether buyers or sellers were the keener side. Money in means more volume traded near the day’s highs than its lows.', 'Chaikin Money Flow over 20 trading days: the sum of each day’s volume, weighted by where the close sat in the day’s range, ÷ total volume.', 'Chaikin Money Flow, developed by Marc Chaikin.'],
+levels: ['Key levels', 'Prices where this stock has turned or stalled before. Traders set an entry, a give-up price or a target against them.', 'The highest high and lowest low of the last 10 and 20 trading days, the 50-day and 200-day averages, and the 52-week high and low.', 'Standard chart definitions. No single source; each is plain arithmetic on daily prices.'],
+breakeven: ['Break-even', 'How often this trade must reach its target, instead of its give-up price, for the wins to pay for the losses.', 'Give-up distance ÷ (give-up distance + target distance). Risking $2.50 to make $5.00 needs 33%.', 'Arithmetic. The idea of judging a trade by its win rate against its payoff is set out in Van K. Tharp, Trade Your Way to Financial Freedom.'],
+risk: ['Risk on this trade', 'The share of your account you lose if the give-up price is hit. It sets how many shares or contracts the trade is.', 'Account value × risk % = risk budget. Risk budget ÷ (entry − give-up price) = shares, rounded down.', 'Fixed-fraction position sizing: Van K. Tharp, Trade Your Way to Financial Freedom. A gap past your give-up price can make the loss larger.'],
+timing: ['Timing', 'Where your entry, give-up price and target sit against the price now and the key levels.', 'Entry ÷ price now − 1, and the distance from each of your prices to the nearest key level.', 'Arithmetic on today’s prices. No outside source.'],
+odds: ['Odds', 'How often this exact trade reached its target before its give-up price when tried on past days.', 'Your entry, give-up and target, as distances from the price, are tried from every trading day in the range you choose. Each try ends at the target, at the give-up price, or runs out of time. A day that touches both counts as a loss.', 'Livermore’s own replay on this stock’s daily prices. It is a record of the past, not a forecast.'],
+duration: ['Duration', 'How long this trade has usually taken to end, one way or the other.', 'The middle value (median) of trading days from entry until the target or the give-up price was reached, over the same past tries as the odds.', 'Livermore’s own replay on this stock’s daily prices.'],
+wind: ['Wind', 'Whether the stock’s momentum is with this trade or against it.', 'The three signals weighted most for your horizon, each read as leaning up, down or neutral, counted against the direction this trade needs.', 'Each signal has its own method and source on the Price tab.'],
+avg: ['Price against an average', 'How far the price is above or below its own average over a number of days.', 'Price now ÷ the simple average of the last N daily closes − 1.', 'Simple moving average: a standard definition. The 20, 50 and 200-day lengths are market convention, not a rule.'],
+move: ['Move over a period', 'How much the price has changed over a set number of trading days.', 'Price now ÷ price N trading days ago − 1.', 'Rate of change: a standard definition.'],
+rsi: ['RSI', 'How stretched the recent move is. Above 70 is stretched up, below 30 stretched down.', '100 − 100 ÷ (1 + average gain ÷ average loss) over 14 trading days, using Wilder’s smoothing.', 'Relative Strength Index: J. Welles Wilder Jr., New Concepts in Technical Trading Systems (1978).'],
+rel: ['Against the market', 'Whether the stock has done better or worse than the market as a whole.', 'The stock’s one-year return minus the S&P 500’s one-year return, in percentage points.', 'Relative strength against a benchmark: a standard comparison.'],
+rng: ['52-week range', 'Where the price sits between its lowest and highest points of the past year.', '(Price − 52-week low) ÷ (52-week high − 52-week low).', 'Arithmetic on the past year of prices.']
+};
+var SIGINFO = { d20: 'avg', d50: 'avg', d200: 'avg', x: 'avg', m5: 'move', m63: 'move', rsi: 'rsi', rel: 'rel', rng: 'rng' };
+var info = function (k) { return function () { set({ info: k }); }; };
+var cardInfo = s.info ? INFO[s.info] : null;
+
+var CHAT = [
+{ q: 'What moved my list today?', text: 'Three of your stocks moved well beyond a normal day. NWT rose 4.2% after raising its full-year sales outlook. VLT fell 3.1% on a rate ruling. PNE fell 2.7% after a trial update.', bars: [['NWT', 4.2], ['HLX', 3.6], ['PNE', -2.7], ['VLT', -3.1]], max: 5, used: ['3 news items from this morning, linked in the app', 'Today’s move against each stock’s typical day'], open: 'NWT', label: 'Open NWT' },
+{ q: 'Where is money going this week?', text: 'Into Technology and Industrials for a fourth week. Out of Energy and Utilities. Health care is the odd one: the price is still falling but money turned in two weeks ago.', bars: [['Technology', 0.21], ['Industrials', 0.14], ['Health care', 0.09], ['Energy', -0.11], ['Utilities', -0.17]], max: 0.25, used: ['20-day money flow for each sector, from daily prices and volume', 'No news or posts were used for this answer'], open: null, label: 'See it on Today' },
+{ q: 'Is PNE still falling?', text: 'Yes on the signals that matter short-term. It is 3.4% below its 20-day average and down 4.9% in five days. Money in its sector turned positive two weeks ago, which is the one thing pointing the other way.', bars: [['vs 20-day', -3.4], ['5-day move', -4.9], ['vs 200-day', -11.1]], max: 12, used: ['The price signals on PNE’s Price tab', '1 news item from yesterday, linked in the app'], open: 'PNE', label: 'Open PNE' },
+{ q: 'Why is HLX trending?', text: 'Posts about HLX are up more than fourfold in a day. Most discuss a new data-centre contract reported this morning; a smaller share are about the 3.6% price move itself. Post counts show attention, not direction.', bars: [['Reddit posts', 4.4], ['X posts', 3.1], ['Price today', 3.6]], max: 5, used: ['Post counts mentioning HLX on Reddit and X, last 24 hours against the prior week', '2 news items from this morning, linked in the app'], open: 'HLX', label: 'Open HLX' },
+{ q: 'What is the "chip export rules" theme?', text: 'A proposed change to export licences for advanced chips. It is the most-discussed market theme today. Of your stocks, HLX and QRY are the ones named most often in those posts.', bars: [['HLX', 3.6], ['QRY', 2.4], ['SLT', -1.2]], max: 5, used: ['Posts tagged to this theme on Reddit and X, last 24 hours', '4 news items, linked in the app'], open: 'HLX', label: 'Open HLX' },
+{ q: 'Why is EMB trending?', text: 'EMB fell 3.8% and posts about it roughly doubled. They centre on an output cut announced overnight. EMB’s sector has had money leaving for three weeks.', bars: [['Reddit posts', 2.1], ['X posts', 1.8], ['Price today', -3.8]], max: 5, used: ['Post counts mentioning EMB on Reddit and X', '1 news item from overnight, linked in the app'], open: 'EMB', label: 'Open EMB' }
+];
+var TREND = [['HLX', 'ticker', '2,140 posts', '4.4× usual', 3], ['Chip export rules', 'theme', '5,800 posts', '3.2× usual', 4], ['EMB', 'ticker', '960 posts', '2.1× usual', 5]];
+var pickQ = function (i) { return go('chat', { chatQ: i }); };
+var ans = s.chatQ === null ? null : CHAT[s.chatQ];
+
+var co = cos[s.sym], bull = co[2] >= 0, price = 49.1, short = s.hz === 'short';
+var G = bull ? {
+d20: ['Price against the 20-day average', '+3.1%', 'up', 3.1, 6, '$49.10 ÷ $47.62 − 1 = +3.1%. Above the average leans up.', 'its 20-day average'],
+m5: ['Five-day move', '+5.3%', 'up', 5.3, 8, '$49.10 now ÷ $46.63 five sessions ago − 1 = +5.3%.', 'the price five sessions ago'],
+rsi: ['How stretched · RSI', '61', 'flat', 11, 50, '14-day RSI is 61. Above 70 is stretched up; below 30 is stretched down. The marker shows 61 on a 0 to 100 scale.', 'the 30 and 70 lines'],
+d50: ['Price against the 50-day average', '+5.8%', 'up', 5.8, 10, '$49.10 ÷ $46.40 − 1 = +5.8%.', 'its 50-day average'],
+d200: ['Price against the 200-day average', '+12.4%', 'up', 12.4, 20, '$49.10 ÷ $43.68 − 1 = +12.4%.', 'its 200-day average'],
+x: ['50-day against 200-day', '+6.2%', 'up', 6.2, 10, '$46.40 ÷ $43.68 − 1 = +6.2%. The shorter average is above the longer one.', 'the 200-day average'],
+m63: ['Three-month momentum', '+9.2%', 'up', 9.2, 15, '$49.10 now ÷ $44.96 sixty-three sessions ago − 1 = +9.2%.', 'the price three months ago'],
+rel: ['Against the market', '+6.4 pts', 'up', 6.4, 12, 'One-year return +18.0% minus the S&P 500’s +11.6% = +6.4 points.', 'the S&P 500, rebased'],
+rng: ['52-week range', '82%', 'flat', 32, 50, '($49.10 − low $38.20) ÷ (high $51.50 − low $38.20) = 82% of the way up.', 'the 52-week high']
+} : {
+d20: ['Price against the 20-day average', '−3.4%', 'down', -3.4, 6, '$49.10 ÷ $50.83 − 1 = −3.4%. Below the average leans down.', 'its 20-day average'],
+m5: ['Five-day move', '−4.9%', 'down', -4.9, 8, '$49.10 now ÷ $51.63 five sessions ago − 1 = −4.9%.', 'the price five sessions ago'],
+rsi: ['How stretched · RSI', '38', 'flat', -12, 50, '14-day RSI is 38. Above 70 is stretched up; below 30 is stretched down. The marker shows 38 on a 0 to 100 scale.', 'the 30 and 70 lines'],
+d50: ['Price against the 50-day average', '−5.4%', 'down', -5.4, 10, '$49.10 ÷ $51.90 − 1 = −5.4%.', 'its 50-day average'],
+d200: ['Price against the 200-day average', '−11.1%', 'down', -11.1, 20, '$49.10 ÷ $55.20 − 1 = −11.1%.', 'its 200-day average'],
+x: ['50-day against 200-day', '−6.0%', 'down', -6.0, 10, '$51.90 ÷ $55.20 − 1 = −6.0%. The shorter average is below the longer one.', 'the 200-day average'],
+m63: ['Three-month momentum', '−9.6%', 'down', -9.6, 15, '$49.10 now ÷ $54.30 sixty-three sessions ago − 1 = −9.6%.', 'the price three months ago'],
+rel: ['Against the market', '−25.6 pts', 'down', -25.6, 30, 'One-year return −14.0% minus the S&P 500’s +11.6% = −25.6 points.', 'the S&P 500, rebased'],
+rng: ['52-week range', '13%', 'flat', -37, 50, '($49.10 − low $47.00) ÷ (high $63.00 − low $47.00) = 13% of the way up.', 'the 52-week low']
+};
+var TOP = short ? ['d20', 'm5', 'rsi'] : ['d200', 'x', 'rel'];
+var REST = short ? ['d50', 'm63', 'rng'] : ['m63', 'd50', 'rng'];
+var LEAN = { up: ['Up', '#E3F3E8', '#00401A'], down: ['Down', '#FBE3E6', '#8A0012'], flat: ['Neutral', '#EFF2F4', '#4A5158'] };
+var mk = function (k) { var g = G[k], on = s.sig === k; return { title: g[0], value: g[1], lean: LEAN[g[2]][0], bg: LEAN[g[2]][1], fg: LEAN[g[2]][2], pos: clamp(50 + g[3] / g[4] * 50, 4, 96) + '%', work: g[5], ref: g[6], info: info(SIGINFO[k]), open: on, pick: function () { set({ sig: on ? null : k }); } }; };
+var topLean = TOP.filter(function (k) { return G[k][2] === (bull ? 'up' : 'down'); }).length;
+var chartLine = bull ? '0,66 30,62 60,68 90,54 120,57 150,45 180,49 210,38 240,42 270,30 300,33 320,20' : '0,18 30,24 60,20 90,32 120,28 150,40 180,36 210,48 240,44 270,56 300,52 320,64';
+var chartRef = bull ? '0,70 320,36' : '0,14 320,48';
+var fitPts = bull ? '0,68 320,22' : '0,16 320,62';
+var bandPts = bull ? '0,54 320,8 320,36 0,82' : '0,2 320,48 320,76 0,30';
+var LV = bull
+? [['20-day high', 50, 'A close above it is a common entry for a rise.'], ['10-day low', 47.5, 'A common give-up price: below it, the recent rise has failed.'], ['50-day average', 46.4, 'Where pullbacks in an uptrend often stop.'], ['52-week high', 51.5, 'A natural first target, and where sellers have appeared before.']]
+: [['10-day high', 50.6, 'A common give-up price for a fall: above it, the decline has failed.'], ['20-day low', 48.2, 'A close below it is a common entry for a fall.'], ['50-day average', 51.9, 'Where bounces in a downtrend often stop.'], ['52-week low', 47, 'A natural first target, and where buyers have appeared before.']];
+var ladder = LV.map(function (l) { return { k: l[0], v: usd(l[1]), use: l[2], c: INK, p: l[1] }; }).concat([{ k: 'Price now', v: usd(price), use: 'Where it trades at this moment.', c: BRAND, p: price }]).sort(function (p, q) { return q.p - p.p; });
+
+var up = s.inst !== 'put', d = up ? 1 : -1, isOpt = s.inst !== 'shares';
+var DEF = up ? { e: 50, s: 47.5, t: 55 } : { e: 48.2, s: 50.6, t: 43.4 };
+var lv = s.lv || DEF;
+var useNow = s.screen === 'now' && !s.fromAlert && !isOpt;
+var E = useNow ? price : lv.e, S = lv.s, T = lv.t;
+var valid = d * (E - S) > 0 && d * (T - E) > 0;
+var a = Math.max(0.01, Math.abs(E - S)), b = Math.max(0.01, Math.abs(T - E));
+var be = a / (a + b);
+var withWind = up === bull;
+var EDGE = { 1: 9, 3: 7, 6: 6, 12: 5, 24: 4, 36: 4 };
+var p = clamp(be + (withWind ? 1 : -1) * EDGE[s.range] / 100, 0.03, 0.97);
+var tries = s.range * 21;
+var days = Math.max(1, Math.round(a * b / 1.56));
+var acct = 40000, budget = acct * s.risk / 100;
+var OPT = up ? { name: 'call', strike: 50, prem: 2.4 } : { name: 'put', strike: 48, prem: 2.1 };
+var shares = Math.floor(budget / a), contracts = Math.floor(budget / (OPT.prem * 100));
+var optGain = Math.max(0, (up ? T - OPT.strike : OPT.strike - T) - OPT.prem) * 100;
+var loseUsd = isOpt ? contracts * OPT.prem * 100 : shares * a;
+var makeUsd = isOpt ? contracts * optGain : shares * b;
+var ratio = isOpt ? optGain / (OPT.prem * 100) : b / a;
+var edgePts = Math.round((p - be) * 100);
+var readKind = edgePts >= 3 ? 'ahead' : edgePts <= -3 ? 'behind' : 'level';
+var READS = { ahead: ['Ahead of break-even', '#6FD39A'], level: ['About break-even', '#E3E8EC'], behind: ['Behind break-even', '#FF9B9B'] };
+var setLv = function (key, val) { var v = { e: lv.e, s: lv.s, t: lv.t }; v[key] = cents(val); return v; };
+var field = function (label, key, color, step) {
+var isRisk = key === 'r', cur = isRisk ? s.risk : lv[key];
+var apply = function (num, txt) { var u = { txt: txt }; if (isFinite(num) && num > 0) { if (isRisk) u.risk = clamp(Math.round(num * 100) / 100, 0.1, 10); else u.lv = setLv(key, num); } set(u); };
+return { id: 'f-' + key, k: label, c: color, v: s.txt[key] !== undefined ? s.txt[key] : (isRisk ? String(s.risk) : cur.toFixed(2)),
+change: function (ev) { var raw = ev && ev.target ? ev.target.value : ''; var t = Object.assign({}, s.txt); t[key] = raw; apply(parseFloat(raw), t); },
+blur: function () { var t = Object.assign({}, s.txt); delete t[key]; set({ txt: t }); },
+dec: function () { var t = Object.assign({}, s.txt); delete t[key]; apply(cur - step, t); }, inc: function () { var t = Object.assign({}, s.txt); delete t[key]; apply(cur + step, t); } };
+};
+var fields = [field('Enter at', 'e', INK, 0.25), field('Give up at', 's', LOSS, 0.25), field('Target', 't', GAIN, 0.25)];
+var invalidLine = up ? 'For a rise, the give-up price must be below the entry and the target above it. For a fall, choose Put.' : 'For a put, the give-up price must be above the entry and the target below it.';
+
+var span = Math.abs(T - S) || 1;
+var posOf = function (x) { return clamp((up ? (x - S) : (S - x)) / span * 100, 0, 100); };
+var gap = (E / price - 1) * 100;
+var near = LV.filter(function (l) { return Math.abs(l[1] - E) / E < 0.004; })[0];
+var windN = TOP.filter(function (k) { return G[k][2] === (up ? 'up' : 'down'); }).length;
+var windAgainst = TOP.filter(function (k) { return G[k][2] === (up ? 'down' : 'up'); }).length;
+var windC = windN >= 2 ? GAIN : windAgainst >= 2 ? LOSS : GREY;
+var oddsC = readKind === 'ahead' ? GAIN : readKind === 'behind' ? LOSS : GREY;
+var bucket = days <= 3 ? 0 : days <= 7 ? 1 : days <= 14 ? 2 : days <= 30 ? 3 : 4;
+var refDefs = [
+{ k: 'Timing', big: Math.abs(gap) < 0.05 ? 'At the price now' : Math.abs(gap).toFixed(1) + '% ' + (gap > 0 ? 'above' : 'below') + ' now', small: near ? 'Entry sits at the ' + near[0] : 'Entry is between key levels', dot: MUTE, fill: posOf(price) + '%', fillC: '#9CC3F2', tick: posOf(E) + '%', title: 'Timing: where your prices sit', work: 'Entry ' + usd(E) + ' ÷ price now ' + usd(price) + ' − 1 = ' + pct(gap) + '. On the small bar, the left end is your give-up price, the right end your target, the black mark your entry, and the blue fill the price now.' },
+{ k: 'Odds', big: Math.round(p * 100) + '% reached target', small: 'Needs ' + Math.round(be * 100) + '% · ' + tries + ' days tried', dot: oddsC, fill: Math.round(p * 100) + '%', fillC: oddsC, tick: Math.round(be * 100) + '%', title: 'Odds: what happened when this was tried', work: 'This entry, give-up and target were tried from each of the last ' + tries + ' trading days. The target came first on ' + Math.round(p * 100) + '%. Break-even is the give-up distance ÷ both distances: ' + usd(a) + ' ÷ ' + usd(a + b) + ' = ' + Math.round(be * 100) + '%, the black mark on the small bar.' },
+{ k: 'Duration', big: 'About ' + days + (days === 1 ? ' day' : ' days'), small: 'Middle case, trading days', dot: MUTE, fill: clamp(days / 30 * 100, 4, 100) + '%', fillC: '#9CC3F2', tick: '100%', title: 'Duration: how long it took to settle', work: 'The median number of trading days from entry until the target or the give-up price was reached, over the same ' + tries + ' days. The small bar runs from 0 to 30 days.' },
+{ k: 'Wind', big: windN + ' of 3 with you', small: (short ? 'Short-term' : 'Long-term') + ' signals · ' + co[1] + ' money ' + ((FLOW[co[1]] || [0, 0, 0, 0, 0])[4] >= 0 ? 'in' : 'out'), dot: windC, fill: (windN / 3 * 100) + '%', fillC: windC, tick: '50%', title: 'Wind: is momentum with this trade', work: 'The three signals weighted most for ' + (short ? 'short-term' : 'long-term') + ' trading on the Price tab. This trade needs the price to go ' + (up ? 'up' : 'down') + '; ' + windN + ' of them lean that way. Change short-term or long-term on the Price tab.' }
+];
+var refs = refDefs.map(function (f, i) { var on = s.ref === i; return { k: f.k, big: f.big, small: f.small, dot: f.dot, fill: f.fill, fillC: f.fillC, tick: f.tick, bd: on ? '2px solid ' + BRAND : '1px solid #D6DBE0', pick: function () { set({ ref: on ? null : i }); } }; });
+var openRef = s.ref === null ? null : refDefs[s.ref];
+var tradeLadder = LV.map(function (l) { return { k: l[0], v: usd(l[1]), c: MUTE, fw: 400, p: l[1] }; }).concat([{ k: 'Your target', v: usd(T), c: GAIN, fw: 700, p: T }, { k: 'Your entry', v: usd(E), c: INK, fw: 700, p: E }, { k: 'Your give-up price', v: usd(S), c: LOSS, fw: 700, p: S }, { k: 'Price now', v: usd(price), c: BRAND, fw: 700, p: price }]).sort(function (x, y) { return y.p - x.p; });
+var tryDots = []; for (var i = 0; i < 30; i++) { var f = (i * 0.618034 + 0.31) % 1; tryDots.push({ c: f < p * 0.9 ? GAIN : f < 0.9 ? LOSS : '#B8C0C8' }); }
+var TB = ['1–3', '4–7', '8–14', '15–30', '30+'];
+var timeBars = TB.map(function (k, i) { var dist = Math.abs(i - bucket); return { k: k, h: [100, 62, 36, 20, 12][dist] + '%', c: dist === 0 ? INK : '#9CC3F2' }; });
+var windRows = TOP.map(function (k) { var g = G[k], w = g[2] === (up ? 'up' : 'down'), ag = g[2] === (up ? 'down' : 'up'); return { title: g[0], value: g[1], tag: w ? 'With you' : ag ? 'Against you' : 'Neutral', bg: w ? '#E3F3E8' : ag ? '#FBE3E6' : '#EFF2F4', fg: w ? '#00401A' : ag ? '#8A0012' : '#4A5158' }; });
+
+var perShare = !linked;
+var dash = '—';
+var lose = !valid ? dash : perShare ? (isOpt ? usd(OPT.prem) : usd(a)) : whole(loseUsd);
+var make = !valid ? dash : perShare ? (isOpt ? usd(optGain / 100) : usd(b)) : whole(makeUsd);
+var sizeNote = perShare ? 'per share, no broker linked' : isOpt ? contracts + (contracts === 1 ? ' contract' : ' contracts') + ' · ' + s.risk + '% of $40,000' : shares.toLocaleString('en-US') + ' shares · ' + s.risk + '% of $40,000';
+var loseLabel = isOpt ? 'Most you can lose' : 'If the give-up price is hit';
+var makeLabel = isOpt ? 'If the stock is at ' + usd(T) + ' at expiry' : 'If the target is reached';
+var readLine = !valid ? 'Check the three prices below.' : (isOpt && contracts === 0 && linked) ? 'One contract costs ' + whole(OPT.prem * 100) + ', more than your ' + whole(budget) + ' risk budget.' : ratio.toFixed(1) + ' to 1. Target first on ' + Math.round(p * 100) + '% of past tries; needs ' + Math.round(be * 100) + '%.';
+var ticket = isOpt
+? [{ k: 'Buy', v: (linked ? contracts + ' × ' : '') + s.sym + ' $' + OPT.strike + ' ' + OPT.name }, { k: 'Expires', v: 'in 45 days' }, { k: 'Limit, about', v: usd(OPT.prem) }, { k: 'Most you can lose', v: linked ? whole(loseUsd) : whole(OPT.prem * 100) + ' a contract' }, { k: 'Wrong if the stock reaches', v: usd(S) }]
+: [{ k: 'Buy', v: (linked ? shares + ' ' : '') + s.sym }, { k: 'Limit, about', v: usd(E) }, { k: 'Then set a stop at', v: usd(S) }, { k: 'Target', v: usd(T) }, { k: 'At risk', v: linked ? whole(loseUsd) : usd(a) + ' a share' }];
+var watchItems = [{ k: s.sym + ' reaches your entry', v: usd(lv.e) }, { k: 'then your give-up price', v: usd(S) }, { k: 'or your target', v: usd(T) }, { k: 'or the signals turn against you', v: '2 of 3' }];
+
+var states = { Watching: ['#DCEBFB', '#00357A'], 'In a trade': ['#E3F3E8', '#00401A'], Closed: ['#EFF2F4', '#4A5158'] };
+var planLines = { Watching: 'Reminder when ' + s.sym + ' reaches ' + usd(lv.e) + '.', 'In a trade': 'Entry recorded. Give-up ' + usd(S) + ', target ' + usd(T) + '.' };
+var otherPlans = [['HLX · shares', 'In a trade', 'Give-up $118.40, target $131.60. 3 of 3 signals still with you.'], ['SLT · put', 'Closed', 'Option closed when the stock reached the target.']].map(function (x) { return { title: x[0], state: x[1], line: x[2], bg: states[x[1]][0], fg: states[x[1]][1] }; });
+
+var titles = { home: 'Today', chat: 'Ask', company: s.sym, trade: 'Consider a trade', now: 'Take it to your broker', later: 'Watch this trade', plans: 'Plans', account: 'Account' };
+var backTo = { chat: 'home', company: 'home', trade: 'company', now: s.fromAlert ? 'plans' : 'trade', later: 'trade', account: 'home' };
+var ctas = {
+company: [['Consider a trade', go('trade')]],
+trade: [['Trade now', go('now', { fromAlert: false })], ['Watch', go('later')]],
+now: [['I placed it', go('plans', { plan: 'In a trade', fromAlert: false })]],
+later: [['Start watching', go('plans', { plan: 'Watching' })]]
+};
+var c = ctas[s.screen];
+var alertOn = s.plan === 'Watching';
+var tabs = [['home', 'Today'], ['plans', alertOn ? 'Plans · 1 needs you' : 'Plans']].map(function (t) { return { label: t[1], c: s.screen === t[0] ? BRAND : MUTE, go: go(t[0], { fromAlert: false }) }; });
+
+var REFINFO = ['timing', 'odds', 'duration', 'wind'];
+return {
+iUnusual: info('unusual'), iFlow: info('flow'), iLevels: info('levels'), iBreakeven: info('breakeven'), iRisk: info('risk'), refInfo: info(s.ref === null ? 'odds' : REFINFO[s.ref]),
+hasInfo: !!cardInfo, closeInfo: function () { set({ info: null }); }, infoTerm: cardInfo ? cardInfo[0] : '', infoWhat: cardInfo ? cardInfo[1] : '', infoHow: cardInfo ? cardInfo[2] : '', infoSource: cardInfo ? cardInfo[3] : '',
+riskVal: s.risk, riskText: s.risk.toFixed(2) + '% · ' + whole(budget), riskChange: function (ev) { var n = parseFloat(ev && ev.target ? ev.target.value : ''); if (isFinite(n)) set({ risk: clamp(Math.round(n * 100) / 100, 0.1, 5) }); },
+title: titles[s.screen], canBack: !!backTo[s.screen], back: go(backTo[s.screen] || 'home'), goAccount: go('account'),
+isHome: s.screen === 'home', isChat: s.screen === 'chat', isCompany: s.screen === 'company', isTrade: s.screen === 'trade', isNow: s.screen === 'now', isLater: s.screen === 'later', isPlans: s.screen === 'plans', isAccount: s.screen === 'account',
+goChat: go('chat'), tiles: tiles, care: care, lanes: lanes,
+iMarket: info('market'), idxCards: idxCards, openIdx: openSheet('idx'), openAddStock: openSheet('stock'), openAddPrice: openSheet('price'),
+hasClip: !!clip, closeClip: function () { set({ ix: null }); }, clipName: clip ? clip[1] : '', clipNum: cv.num, clipChg: cv.chg, clipC: cv.c, clipWhen: cv.when, clipPts: cv.pts, clipArea: cv.area, clipLineC: cv.lineC, clipBaseY: cv.baseY, clipAria: cv.aria,
+selX: cv.selX, selW: cv.selW, hovX: cv.hovX, hovY: cv.hovY, hovO: cv.hovO, axL: cv.axL, axR: cv.axR, cDown: cDown, cMove: cMove, cUp: cUp, cLeave: cLeave, rgTabs: rgTabs,
+hasSel: cv.hasSel, zoomIn: zoomIn, clearSel: function () { set({ sA: null, sB: null, drag: false }); }, isZoomed: !!clip && !!s.zm, zoomLine: cv.zoomLine, resetZoom: function () { set({ zm: null, sA: null, sB: null, hov: null, drag: false }); },
+clipHasStocks: clipUS, clipNoStocks: !!clip && !clipUS, clipNote: clip && !clipUS ? CLIPNOTE[clip[6]] : '', clipUp: cv.up, clipDown: cv.down, moversLabel: cv.label,
+hasSheet: !!s.sheet, closeSheet: closeSheet, sheetTitle: s.sheet ? SHEET[s.sheet][0] : '', sheetLead: s.sheet ? SHEET[s.sheet][1] : '', sheetSearch: !!s.sheet, qHint: s.sheet === 'idx' ? 'Index, industry or commodity' : 'Ticker or company', sheetPrice: s.sheet === 'price', sheetRows: sheetRows, sheetEmpty: !!s.sheet && sheetRows.length === 0,
+q: s.q, qChange: function (ev) { set({ q: ev && ev.target ? ev.target.value : '' }); }, pxTxt: s.pxTxt, pxChange: function (ev) { set({ pxTxt: ev && ev.target ? ev.target.value : '', addErr: '' }); }, pxLabel: s.pick ? 'Price to watch for ' + s.pick + ' (now ' + usd(PX[s.pick]) + ')' : 'Price to watch', hasAddErr: !!s.addErr, addErr: s.addErr, addPrice: addPrice,
+follow: follow, toggleFollow: function () { set({ allCare: !s.allCare }); }, followLabel: s.allCare ? 'Show fewer' : 'Showing 3 of ' + followAll.length + ' without a trade · show all',
+toggleAll: function () { set({ all: !s.all }); }, allLabel: s.all ? 'Show the 6 most unusual' : 'Showing 6 of ' + ranked.length + ' · show all',
+trendChips: TREND.map(function (t) { return { k: t[0], pick: pickQ(t[4]) }; }),
+trendRows: TREND.map(function (t) { return { k: t[0], kind: t[1], n: t[2] + ' on Reddit and X', chg: t[3], pick: pickQ(t[4]) }; }),
+chatQs: CHAT.slice(0, 3).map(function (q, i) { var on = s.chatQ === i; return { q: q.q, bg: on ? BRAND : '#FFFFFF', fg: on ? '#FFFFFF' : BRAND, pick: function () { set({ chatQ: i }); } }; }),
+hasAnswer: !!ans, ansQ: ans ? ans.q : '', ansText: ans ? ans.text : '', ansBars: ans ? ans.bars.map(function (x) { var o = bar(x[1], ans.max); o.k = x[0]; o.v = /posts/.test(x[0]) ? x[1].toFixed(1) + '×' : Math.abs(x[1]) < 1 ? (x[1] >= 0 ? 'in ' : 'out ') + Math.abs(x[1]).toFixed(2) : pct(x[1]); return o; }) : [], ansUsed: ans ? ans.used.map(function (t) { return { t: t }; }) : [],
+ansOpen: ans && ans.open ? openCo(ans.open) : go('home'), ansOpenLabel: ans ? ans.label : '',
+sym: s.sym, coName: co[0], coSector: co[1], coChg: pct(co[2]), coC: sign(co[2]), coPillBg: bull ? '#E3F3E8' : '#FBE3E6',
+coTabs: segs([['fin', 'Financials'], ['price', 'Price']], s.coTab, 'coTab'), isFin: s.coTab === 'fin', isPrice: s.coTab === 'price',
+hzTabs: segs([['short', 'Short-term'], ['long', 'Long-term']], s.hz, 'hz', { sig: null }), hzWord: short ? 'a short-term trade' : 'a long-term trade',
+leanHead: topLean + ' of 3 lean ' + (bull ? 'up' : 'down'),
+topSignals: TOP.map(mk), restSignals: REST.map(mk), chartLine: chartLine, chartRef: chartRef, fitPts: fitPts, bandPts: bandPts,
+trendLine: bull ? 'The solid line is the price; the dashed line is the fit, with a band two standard deviations either side. Rising about 18% a year; the price is inside the band.' : 'The solid line is the price; the dashed line is the fit, with a band two standard deviations either side. Falling about 14% a year; the price is inside the band.',
+ladder: ladder,
+sizeNote: sizeNote, lose: lose, make: make, loseLabel: loseLabel, makeLabel: makeLabel, readTag: valid ? READS[readKind][0] : 'Check prices', readBg: valid ? READS[readKind][1] : '#FBEFC9', readLine: readLine,
+instTabs: segs([['shares', 'Shares'], ['call', 'Call'], ['put', 'Put']], s.inst, 'inst', { lv: null, txt: {} }),
+fields: fields, invalid: !valid, invalidLine: invalidLine,
+refs: refs, rangeTabs: segs([[1, '1M'], [3, '3M'], [6, '6M'], [12, '1Y'], [24, '2Y'], [36, '3Y']], s.range, 'range'), goChart: go('company', { coTab: 'price' }),
+hasRef: !!openRef, refTitle: openRef ? openRef.title : '', refWork: openRef ? openRef.work : '', refIsLadder: s.ref === 0, refIsOdds: s.ref === 1, refIsTime: s.ref === 2, refIsWind: s.ref === 3,
+tradeLadder: tradeLadder, tryDots: tryDots, timeBars: timeBars, windRows: windRows,
+yTarget: up ? 14 : 70, yEntry: up ? 46 : 34, yStop: up ? 70 : 14,
+examplePath: up ? '0,50 30,46 60,56 90,60 120,52 150,44 180,38 210,30 240,34 270,22 300,14 320,14' : '0,30 30,34 60,24 90,22 120,32 150,40 180,46 210,54 240,50 270,62 300,70 320,70',
+exampleLine: 'The most recent time the target came first: entered 12 trading days ago at ' + usd(E) + ' (black), dipped toward the give-up price (red), and reached ' + usd(T) + ' (green) ' + days + ' days later.',
+nowLead: s.fromAlert ? s.sym + ' reached your entry. These are the numbers from your trade.' : (isOpt ? 'Enter this option order in your broker app.' : 'Recalculated from the price now. Enter this in your broker app.'),
+ticket: ticket, opened: s.opened, openBroker: function () { set({ opened: true }); }, watchItems: watchItems,
+hasPlan: !!s.plan, noPlan: !s.plan, planTitle: s.sym + ' · ' + (isOpt ? OPT.name : 'shares'), planState: s.plan || '', planBg: s.plan ? states[s.plan][0] : '#EFF2F4', planFg: s.plan ? states[s.plan][1] : INK, planLine: s.plan ? planLines[s.plan] : '', openPlan: go('trade'), otherPlans: otherPlans,
+hasAlert: alertOn, openAlert: go('now', { fromAlert: true }), entry: usd(lv.e),
+brokerLine: linked ? 'Schwab · linked, read-only' : 'Not linked',
+hasCta: !!c, ctaLabel: c ? c[0][0] : '', cta: c ? c[0][1] : function () {}, hasCta2: !!(c && c[1]), cta2Label: c && c[1] ? c[1][0] : '', cta2: c && c[1] ? c[1][1] : function () {},
+showTabs: s.screen === 'home' || s.screen === 'plans', tabs: tabs
+};
+}
+}
+</script>
+</body>
+</html>

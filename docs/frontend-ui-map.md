@@ -1,5 +1,17 @@
 # Frontend UI/UX Map
 
+> **Out of date as of 2026-12-03.** The route tree below lists 10 routes;
+> `apps/web/src/app` has 35 pages. Missing from it: `/screen`, `/screens`,
+> `/screens/[id]`, `/stocks/screener`, `/signal-library`, `/flow/[flowId]`,
+> `/s/[slug]`, `/strategies/[slug]`, `/templates/[slug]`, `/pricing`, the
+> sign-in pages, and everything under `/account` (strategies, positions,
+> brokerage, rules, notifications, email). The top navigation is Home · Market
+> Pulse · Sentiment · Community · Strategy Builder, with Account and My
+> Strategies in the user menu. Run `find apps/web/src/app -name page.tsx` for
+> the truth. The website is out of scope for the current revamp
+> ([`REVAMP_PLAN.md`](REVAMP_PLAN.md)); this map gets rewritten when the
+> website's turn comes.
+
 This document provides a visual route and component map for the `apps/web` frontend.
 Use it as a reference when editing page layouts, navigation, or shared UI patterns.
 
