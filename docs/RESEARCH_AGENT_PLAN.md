@@ -1,0 +1,151 @@
+# Research agent: packaged research for any model
+
+**Status: proposed for discussion, 2026-12-14. Nothing is agreed or built.**
+
+Jimmy, 2026-12-14: "I would like integrate a agentic research steps, that
+actually integrate my existing resources accessible via app to help users
+answer generic stock research objectives … 1. model-agnostic, users can use
+any model or personal agent they have on phone to integrate and conduct
+research, we offer a packaged agentic workflow and data. 2. user-friendly,
+users with least agentic knowledge could use the agent and notice the
+difference between agentic solution vs. just a common LLM language answer.
+3. data safety, users don't need to share the personal finance data (if
+needed, ask grant) when accessing agent."
+
+## 1. The idea in one paragraph
+
+Livermore owns the research method and the data; the user's model only talks.
+A research objective ("is this business getting better or worse?") is a fixed
+list of steps that Livermore's own code runs against its own data. The result
+is a **brief**: dated facts with ids and sources, the tests that were run and
+how they came out, and what is not known. Any model can turn a brief into
+prose, and none of them chooses what to fetch or does the arithmetic. That is
+the same rule Ask already follows (`services/ask`: "the model chooses nothing
+to fetch"; every number in the reply must be in a cited item).
+
+## 2. Three ways in, one engine
+
+| Way in | Who it is for | What the user does | Model |
+|---|---|---|---|
+| **In Livermore** | No agent, no setup | Picks an objective and a stock, taps Run | Livermore's (the existing gateway) |
+| **Share to any agent** | Has any assistant app | Runs the objective, taps Share, picks their assistant | Theirs; gets the brief as text |
+| **Connector** | Has an assistant that takes connectors | Adds Livermore once, then asks in their own assistant | Theirs; calls Livermore's tools |
+
+The first two need nothing from any assistant vendor, so they are the
+model-agnostic floor. The connector is the full version.
+
+## 3. What a phone assistant can connect to today (checked 2026-12-14)
+
+- **A remote MCP server** is the one interface several assistants share.
+  Claude's iOS and Android apps use connectors added on the web or desktop.
+  ChatGPT accepts custom connectors by URL; reports differ on which plans
+  have it and one says its mobile app does not run tools that take
+  arguments. I found nothing confirming the Gemini consumer app.
+- **Apple:** reports from 2025 betas say MCP is being built into App Intents.
+  I found no confirmation that it has shipped.
+- **Agent Skills** (a `SKILL.md` package) is an open standard many
+  assistants read; it can carry the same objectives as instructions.
+
+Sources are third-party posts and conflict; each must be re-checked against
+the vendor's own pages before a slice depends on it. This is why the two
+no-connector ways in exist.
+
+## 4. What the brief contains
+
+- **Facts:** id, value, unit, date, source, and the exact wording allowed.
+- **Tests:** what was tested, the threshold, the result, the count behind it.
+- **Steps run:** in order, with what each read ("8 quarters of filings").
+- **Not known:** every gap, stated (no price history, filing not parsed).
+- **Method:** how each figure is worked out, with its published source.
+- No recommendation and no price prediction, as everywhere in Livermore.
+
+**A check any model can use.** A tool takes a draft answer and the ids it
+cites and returns whether every number in it is in those facts: the check
+Ask applies today (`services/ask/check.py`). In Livermore a failing answer is
+withheld. Through a connector Livermore cannot withhold another vendor's
+answer; it can only offer the check and the stamp.
+
+## 5. Example objectives, mapped to what exists
+
+Public data only:
+
+| # | Objective | Steps draw on |
+|---|---|---|
+| 1 | Is this business getting better or worse? | `/api/company/{symbol}/filings` (10-Q/10-K trends), `/api/fundamental/*` |
+| 2 | Why did it move today, or this week? | `/api/today/moves`, news, sector flows (Ask's own retrieval) |
+| 3 | Is it expensive against its own past and its peers? | `/api/fundamental/metrics`, competitor group, sector comparison |
+| 4 | Where is the price in its trend, and where are the levels? | `/api/company/{symbol}/trend`, the Price tab's entry and exit test |
+| 5 | What would break the story? | `/api/supply-chain/{symbol}/*`, `/api/sentiment/*`, filings risk changes |
+| 6 | Compare two stocks | 1, 3 and 4 side by side |
+| 7 | Find stocks that meet a description | `/api/search/parse`, `/api/screen/*`, signal primitives |
+| 8 | Has this idea worked before? | `/api/backtest/run`, `/api/robustness/run` |
+| 9 | What is the market doing, and where is money moving? | `/api/market/*`, `/api/today/sectors`, macro signals |
+| 10 | What does a call or put on it cost, and where does it break even? | `/api/options/{symbol}/chain` |
+
+With a grant:
+
+| # | Objective | Needs |
+|---|---|---|
+| 11 | How would this stock sit with what I hold? | Holdings |
+| 12 | What is my trading record telling me? | Trading record (`/api/snaptrade/behavior`, `/api/mirror/timing`) |
+| 13 | Am I keeping to the prices I set? | Kept trades (`/api/trades`) |
+
+Not every source is ready. Known today: P/E was null across the stored
+universe until a backfill is run; a first view of a company not opened that
+week takes 3 to 8 s; some GET routes write (`/api/data/daily`); sentiment
+costs money on a first view. A tool wraps only a handler that is proven
+read-only and fast, and each objective is built only on sources that pass.
+
+## 6. Data safety
+
+- **Default: nothing personal.** Objectives 1 to 10 never read an account.
+- **A grant is asked for when a step needs it,** in Livermore's own app, per
+  kind of data (holdings, trading record, kept trades), with an end date.
+  It can be withdrawn at any time.
+- **Two levels per grant:** shares only (percentages, no dollars, no account
+  numbers) or full figures. Shares only is the default.
+- **A log the user can read:** which assistant read what, and when.
+- **Read-only.** No tool places, changes or cancels anything.
+- **In Livermore, personal steps can run with nothing leaving Livermore.**
+  Through a connector, what a tool returns goes to that assistant's vendor;
+  the grant screen says so in plain words.
+
+## 7. How a user with no agent knowledge sees the difference
+
+- Objectives are cards with a plain question; no prompt to write.
+- The run shows its steps as they happen ("Read 8 quarters of filings",
+  "Compared 5 peers").
+- Every number in the answer opens its fact: value, date, source.
+- The answer ends with what was not known, and what was tested.
+- A plain chatbot answer has none of the four.
+
+## 8. Slices (proposed order)
+
+| Slice | What | Depends on |
+|---|---|---|
+| J0 | Contracts: the brief's shape, three objectives' step lists, the tool list; checks in §9 | Nothing |
+| J1 | The engine and three objectives (1, 2, 4), run in Livermore | J0; `ASK_ENABLED` and a model on the server |
+| J2 | Share to any agent: the brief as text through the share sheet | J1 |
+| J3 | Connector: public tools and objectives, sign-in, limits, the read log | J1; §3 re-checked |
+| J4 | Grants and objectives 11 to 13 | J3; §9 answered |
+| J5 | More objectives; the Skills package; Apple, if it ships | J3 |
+
+## 9. Not known, to settle before the slice that needs it
+
+- **Data licences.** Whether Livermore's price, fundamentals and news
+  providers allow their data to be passed to a third party's model (J2, J3).
+- **The broker link's terms.** Whether holdings and trades read through
+  SnapTrade may be passed to an assistant vendor at the user's request (J4).
+- **Cost.** A connector uses the user's model, so Livermore pays for data
+  calls, not for the model. An assistant can call tools in a loop; limits
+  per user and per day are needed. Whether the connector is a paid feature
+  is Jimmy's decision.
+- **Regulation.** Livermore gives no advice; an outside model may. What the
+  tool descriptions and the grant screen must say needs a decision.
+- **Which assistants really work on a phone** (§3), tested on real devices.
+
+## 10. Left out on purpose
+
+Placing orders. Running a model on the phone. A general chat box. Any
+objective whose steps Livermore's data cannot support. Replacing Ask or the
+Agent tab before the engine has proven itself on three objectives.
