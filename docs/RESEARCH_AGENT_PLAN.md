@@ -215,6 +215,59 @@ an answer* as the first thing built (the checker exists; it needs the
 facts to check against, including earnings releases, §9a); the engine and
 objectives after it.
 
+## 9c. What four hedge funds publish, and what to borrow (2026-12-14)
+
+Jimmy asked for a pass over the public GitHub organisations of Two Sigma,
+Jane Street, Point72 and Man Group (71 + 446 + 57 + 61 repositories; names,
+descriptions and the READMEs of the relevant ones were read).
+
+**None publishes a research-agent harness.** What they publish is
+infrastructure. The agent-related items are five:
+
+| Repository | What it is | Use for Livermore |
+|---|---|---|
+| `janestreet/agent_skills` (MIT, 19k stars in six weeks) | One skill, `socratic-tutor`, as a `SKILL.md`: instructions any agent loads, or that a user pastes into any chatbot | **Borrow the pattern.** It is the model-agnostic package standard 1 asks for, and its README names the paste-into-a-chatbot route this plan calls "Share to any agent" |
+| `janestreet/hardcaml_agents_docs` | Design guidelines written for coding agents | The idea: write the method down for the agent, as a document |
+| `point72/litellm`, `man-group/litellm` (forks) | A gateway that calls many model vendors through one interface | Two funds standardise on one gateway. Livermore has its own (`llm_adapter.py`); compare before J1 rather than maintain vendor code by hand |
+| `point72/csp-bot` with `chatom` (Apache-2.0) | One bot across Slack, Telegram, Discord and others, with optional agent and MCP extras | Later, for "it keeps watching" delivered to a chat app; push notifications come first |
+| `point72/better-chatbot` (fork) | An open chatbot with MCP tools | A free client to test Livermore's connector against |
+
+What `socratic-tutor` does that a Livermore skill should copy: a
+description that says when to use it *and when not to*; a guard that confirms
+intent before starting; strict rules stated as rules; commands the user can
+type at any time; and a "save state" block the user can paste into a new
+session, which carries state between sessions on any model with no server.
+
+**Ideas for the engine, not dependencies:**
+- `point72/ccflow`: workflows as typed, named configurations with a
+  registry. The same shape as "an objective is a packaged step list".
+- `twosigma/memento`: every derived value keeps which function and inputs
+  produced it. The same shape as a brief's facts.
+- Jane Street's expect tests (`ppx_expect`): the expected output sits in the
+  test and a diff is the failure. The shape for testing a brief per objective
+  against a stored one.
+
+**Outside agent tooling:**
+- `man-group/PyBloqs` (LGPL-2.1): static reports as HTML, PDF or PNG from
+  tables and charts. A candidate for rendering a brief to share.
+- `point72/csp` (Apache-2.0): event code written once, run in simulation
+  and in real time. The right kind of tool if alerts ever become intraday;
+  too heavy for daily prices.
+- `man-group/dtale`: a viewer for data tables; a tool for inspecting stored
+  prices by hand, not for the product.
+
+**Not to adopt:** `man-group/ArcticDB` (its README says production use needs
+a paid licence, and Postgres is enough at this size); `man-group/notebooker`
+(AGPL-3.0); `man-group/partialtesting` (GPL-3.0, last changed 2020; the
+suite runs in 75 s); `point72/gamma-lake` and `twosigma/flint` (built for a
+scale Livermore does not have).
+
+**Effect on the plan:** the "Share to any agent" way in becomes a Livermore
+skill file plus the brief, not the brief alone: the skill tells any model how
+to use the brief (cite the ids, give no advice, say what is not known, offer
+the check). That is cheap, needs no vendor, and is the form a fund already
+ships.
+
 ## 10. Left out on purpose
 
 Placing orders. Running a model on the phone. A general chat box. Any
