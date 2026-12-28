@@ -37,6 +37,21 @@ answered), so reviewed PRs wait.
   already per cited item (the plan was wrong); unit-aware check agreed; the
   phone is to decode unknown item kinds tolerantly (added to M3).
 
+- 15:50. **#477 (M3 part 1, draft), head `d5cfd90`: looked at on the real
+  account, no changes asked.** `swift test` 593 passed; opening state, the
+  filing hook and the price hook with the earlier answer folded to one line all
+  as the plan describes. Stays a draft until the period choice, the model
+  headline and tolerant decoding of unknown item kinds are in. Screenshots sent
+  to Jimmy.
+- 15:55. **D-M2 (number check, M1): option A.** The builder measured integers
+  0 to 100 passing with every item cited: old items 39 plain / 27 % on main,
+  22 / 27 with the new unit- and date-aware check; old items plus q1 and t1
+  51 / 46 on main, 44 / 46 new. The rule is stricter on the same items; the
+  higher count with q1 and t1 is true figures. Accepted with both rows stated
+  in the PR plus rows for q1 alone and t1 alone. Tagging every field with its
+  unit (so "17%" cannot pass on $17 billion) is recorded as a possible
+  follow-up, not built.
+
 ## Slips
 
 - The plan's first commit carried two times written without running `date`;
