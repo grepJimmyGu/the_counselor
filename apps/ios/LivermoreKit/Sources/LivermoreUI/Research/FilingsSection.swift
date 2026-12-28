@@ -103,18 +103,33 @@ private struct ReleaseRow: View {
 private struct UnusualFactText: View {
     let fact: FilingUnusual
     let prominent: Bool
+    /// A space's width at the sentence's text size.
+    @ScaledMetric(relativeTo: .title3) private var leadSpace: CGFloat = 5
+    @ScaledMetric(relativeTo: .subheadline) private var alsoSpace: CGFloat = 4
+
+    private var dateLine: String {
+        UnusualLeadCard.dateLine(label: fact.quarterLabel, periodEnd: fact.periodEnd, form: fact.form, filed: fact.filed)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: prominent ? 6 : 3) {
-            Text(fact.sentence)
-                .font(prominent ? .title3.weight(.semibold) : .subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(UnusualLeadCard.dateLine(label: fact.quarterLabel, periodEnd: fact.periodEnd, form: fact.form, filed: fact.filed))
+            // Word by word, each word unbreakable, so a figure ("+$2.9B")
+            // never splits across lines: SwiftUI broke after "$" at normal
+            // size, and a word joiner did not stop it. The same layout as the
+            // rule test's outcome line (K2, RuleTestView).
+            FlowLayout(spacing: prominent ? leadSpace : alsoSpace) {
+                ForEach(Array(fact.sentence.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                    Text(word).font(prominent ? .title3.weight(.semibold) : .subheadline).fixedSize()
+                }
+            }
+            Text(dateLine)
                 .font(prominent ? .footnote : .caption).foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        // Read as one element: the sentence, then its dates.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(fact.sentence), \(dateLine)")
         .accessibilityIdentifier(prominent ? "unusual-lead" : "unusual-\(fact.key)")
     }
 }
