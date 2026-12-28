@@ -221,19 +221,28 @@ public enum YourStocks {
     }
 }
 
-/// Month lines for Your stocks' cards: market/overview, the one
-/// call on Today that can fetch and write on the server (it once took 39 s).
-/// Asked only for rows on screen whose line isn't kept yet, after the tiles
-/// and sectors, with a time limit, and never twice for a symbol on one day:
-/// a row without its line is fine; a spinner that never ends is not.
+/// Month lines for Your stocks' cards: market/overview, the one call on Today
+/// that can fetch and write on the server (it once took 39 s). Asked only for
+/// cards on screen whose line isn't kept yet, after the prices and sectors,
+/// with a time limit: a card without its line is fine; a spinner that never
+/// ends is not.
+///
+/// A symbol is asked at most twice a day. A request that was answered, or
+/// failed, is not asked again that day. One that ran out of time is asked
+/// once more at the next load (Today's next refresh), because the server goes
+/// on reading after the phone stops waiting and usually has the lines by then
+/// (Slice L, L4: on a first launch no card ever drew a line). There is never
+/// a third try and never a loop.
 @MainActor
 @Observable
 public final class MonthLines {
     public typealias Fetch = @Sendable ([String]) async throws -> [String: [Double]]
 
     public private(set) var lines: [String: [Double]] = [:]
-    /// Symbols asked for today, answered or not.
+    /// Symbols not to ask again today: answered, failed, or out of time twice.
     @ObservationIgnored private var asked: Set<String> = []
+    /// Symbols whose first request ran out of time: they get one more.
+    @ObservationIgnored private var timedOut: Set<String> = []
     @ObservationIgnored private var day: String = ""
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private let limit: Duration
@@ -249,28 +258,47 @@ public final class MonthLines {
         self.fetch = fetch
     }
 
-    /// Asks once for those of `symbols` not kept and not asked today.
+    private enum Outcome {
+        case answered([String: [Double]])
+        case failed
+        case outOfTime
+    }
+
+    /// Asks once for those of `symbols` not kept and not to be asked again.
     public func load(_ symbols: [String]) async {
         let now = today()
         if now != day {
             day = now
             asked = []
+            timedOut = []
             lines = [:]
         }
         let wanted = symbols.map { $0.uppercased() }.filter { lines[$0] == nil && !asked.contains($0) }
         guard !wanted.isEmpty else { return }
         asked.formUnion(wanted)
         let fetch = fetch, limit = limit
-        let found: [String: [Double]]? = await withTaskGroup(of: [String: [Double]]?.self) { group in
-            group.addTask { try? await fetch(wanted) }
+        let outcome: Outcome = await withTaskGroup(of: Outcome.self) { group in
+            group.addTask {
+                do { return .answered(try await fetch(wanted)) } catch { return .failed }
+            }
             group.addTask {
                 try? await Task.sleep(for: limit)
-                return nil
+                return .outOfTime
             }
-            let first = await group.next() ?? nil
+            let first = await group.next() ?? .failed
             group.cancelAll()
             return first
         }
-        if let found { lines.merge(found) { _, new in new } }
+        switch outcome {
+        case .answered(let found):
+            lines.merge(found) { _, new in new }
+        case .failed:
+            break
+        case .outOfTime:
+            // A first time out may be asked once more; a second may not.
+            let again = wanted.filter { !timedOut.contains($0) }
+            timedOut.formUnion(again)
+            asked.subtract(again)
+        }
     }
 }

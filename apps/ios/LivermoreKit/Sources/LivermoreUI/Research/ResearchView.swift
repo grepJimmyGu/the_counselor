@@ -17,6 +17,9 @@ struct ResearchView: View {
     @State private var path = NavigationPath()
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
+    /// Today's first stocks read has finished, plans' stocks included: until
+    /// then Your stocks shows its skeleton rather than a list that reorders.
+    @State private var stocksSettled = false
     /// Today's load under way: a second trigger (the tab opening and the app
     /// becoming active fire together at launch) joins it.
     @State private var todayLoad: Task<Void, Never>?
@@ -143,7 +146,7 @@ struct ResearchView: View {
                 .listRowBackground(Color.clear)
         }
         // Your stocks, then Where money moved (Slice L, L4).
-        TodaySections(open: { path.append($0) }, sheet: $todaySheet)
+        TodaySections(open: { path.append($0) }, settled: stocksSettled, sheet: $todaySheet)
     }
 
     /// Recently viewed, under the search field while it is focused and empty
@@ -205,20 +208,36 @@ struct ResearchView: View {
 
     /// The user's stocks (or the largest companies for someone with none),
     /// plus the symbols of open trades.
+    ///
+    /// The trades are read by the tab view at launch, at the same moment as
+    /// this: the first request used to go out before they had arrived, so a
+    /// stock with a plan but not followed got its price from a later
+    /// refresh, and its card jumped up the list (Slice L, L4; seen on a real
+    /// account). Now the trades are awaited beside the first request (joining
+    /// the tab's read, not sending a second), any plan's stock still without
+    /// a price is asked for at once, and the list keeps its skeleton until
+    /// then, so it first draws in its settled order.
     private func loadStocks() async {
         let holdings = session.brokerageLink.holdings.map(\.symbol)
         let own = !session.showsOwnStocks
             ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
-        let traded = session.plans.trades.filter { $0.state != .closed }.map(\.symbol)
         var wanted = own
-        for symbol in traded where !wanted.contains(symbol) { wanted.append(symbol) }
-        if own.isEmpty {
-            async let largest: Void = session.today.refreshLargest()
-            async let moves: Void = wanted.isEmpty ? () : session.today.refreshMoves(Array(wanted.prefix(TodayList.most)))
-            _ = await (largest, moves)
-        } else {
-            await session.today.refreshMoves(Array(wanted.prefix(TodayList.most)))
-        }
+        for symbol in tradedSymbols where !wanted.contains(symbol) { wanted.append(symbol) }
+        let first = Array(wanted.prefix(TodayList.most))
+        async let largest: Void = own.isEmpty ? session.today.refreshLargest() : ()
+        async let moves: Void = first.isEmpty ? () : session.today.refreshMoves(first)
+        async let plans: Void = session.isSignedIn ? session.plans.loadIfNeeded() : ()
+        _ = await (largest, moves, plans)
+        let missing = tradedSymbols.filter { session.today.moves[$0] == nil && !first.contains($0) }
+        if !missing.isEmpty { await session.today.refreshMoves(missing) }
+        stocksSettled = true
+    }
+
+    /// Open trades' symbols, upper-cased, once each.
+    private var tradedSymbols: [String] {
+        var seen = Set<String>()
+        return session.plans.trades.filter { $0.state != .closed }.map { $0.symbol.uppercased() }
+            .filter { seen.insert($0).inserted }
     }
 
     private func loadSectors(_ always: Bool) async {

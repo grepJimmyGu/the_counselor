@@ -14,6 +14,8 @@ struct TodaySections: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Opens a company page.
     let open: (String) -> Void
+    /// The first read of the cards' prices, plans' stocks included, is done.
+    let settled: Bool
 
     /// What Today has open over the tab; presented by the tab's list, since
     /// a sheet on a List section does not present.
@@ -60,7 +62,9 @@ struct TodaySections: View {
         let showsLargest = cards.first?.follow == .largest
         let shown = showAll ? cards : Array(cards.prefix(YourStocks.shown))
         Section {
-            if today.moves.isEmpty, today.movesFailure == nil, !cards.isEmpty {
+            // The skeleton until the first read is done: drawn earlier, the
+            // cards whose prices came later moved up the list as they arrived.
+            if !settled || today.moves.isEmpty, today.movesFailure == nil, !cards.isEmpty {
                 SkeletonBlock(height: 120).listRowBackground(Color.clear)
             } else if let failure = today.movesFailure, today.moves.isEmpty {
                 Text(failure.message).font(.subheadline).foregroundStyle(.inkSecondary)

@@ -222,6 +222,21 @@ struct MarketTodayTests {
         #expect(withPlan.map(\.symbol) == ["IBM"])
     }
 
+    @Test("REGRESSION: Today's wait for the trades joins the tab's read and sends no second one")
+    func plansLoadIfNeeded() async {
+        let transport = MockTransport()
+        transport.stub("list_trades_api_trades_get", .json(status: 200, "[]"))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(DemoData.session), transport: transport)
+        // The tab view's read starts first, as at launch; Today waits beside it.
+        let tab = Task { await session.plans.refresh() }
+        await session.plans.loadIfNeeded()
+        await tab.value
+        await session.plans.loadIfNeeded()
+        let reads = transport.requests.filter { $0.operationID == "list_trades_api_trades_get" }
+        #expect(reads.count == 1)
+        #expect(session.plans.loadedAt != nil)
+    }
+
     @Test("a watched price on a stock no longer followed is not shown")
     func watchedNeedsFollow() {
         let cards = YourStocks.cards(watchlist: ["AAPL"], holdings: [], trades: [],
@@ -257,8 +272,44 @@ struct MarketTodayTests {
         await lines.load(["SLOW"])
         #expect(Date().timeIntervalSince(started) < 1)
         #expect(lines.lines["SLOW"] == nil)
-        await lines.load(["SLOW"])   // not asked again today
-        #expect(await counter.asked.count == 3)
+        // Changed in Slice L (L4): this used to pin "never asked again today"
+        // after a time out, which left a first launch with no lines at all.
+        // A time out now gets exactly one more try; a second time out none.
+        await lines.load(["SLOW"])
+        #expect(await counter.asked.count == 4)
+        await lines.load(["SLOW"])
+        #expect(await counter.asked.count == 4)
+    }
+
+    @Test("REGRESSION: lines that ran out of time on a cold server arrive at the next load")
+    func monthLinesAfterATimeOut() async {
+        let counter = Counter()
+        let lines = MonthLines(limit: .milliseconds(50), today: { "2026-12-28" }) { symbols in
+            await counter.add(symbols)
+            // The first request is slow (the server is cold); the next is not.
+            if await counter.asked.count == 1 { try await Task.sleep(for: .seconds(5)) }
+            return Dictionary(uniqueKeysWithValues: symbols.map { ($0, [1, 2, 3]) })
+        }
+        await lines.load(["NVDA", "AAPL"])
+        #expect(lines.lines.isEmpty)
+        await lines.load(["NVDA", "AAPL", "TSLA"])
+        #expect(await counter.asked == [["NVDA", "AAPL"], ["NVDA", "AAPL", "TSLA"]])
+        #expect(lines.lines.keys.sorted() == ["AAPL", "NVDA", "TSLA"])
+        await lines.load(["NVDA", "AAPL", "TSLA"])   // all kept: nothing asked
+        #expect(await counter.asked.count == 2)
+    }
+
+    @Test("a month-lines request that failed is not asked again that day")
+    func monthLinesFailure() async {
+        struct Down: Error {}
+        let counter = Counter()
+        let lines = MonthLines(limit: .seconds(5), today: { "2026-12-28" }) { symbols in
+            await counter.add(symbols)
+            throw Down()
+        }
+        await lines.load(["NVDA"])
+        await lines.load(["NVDA"])
+        #expect(await counter.asked.count == 1)
     }
 
     // MARK: Loading
