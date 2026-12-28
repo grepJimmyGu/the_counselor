@@ -128,39 +128,42 @@ def cases() -> Dict[str, Dict[str, Any]]:
 
 
 def environment() -> Dict[str, str]:
-    """The libraries whose arithmetic the hashes depend on (pandas' rolling
-    and resampling differ in the last digits between versions)."""
+    """Where `exact` holds: the platform and the libraries whose float
+    arithmetic the hash depends on."""
+    import platform
+
     import numpy
     import pandas
 
-    return {"numpy": numpy.__version__, "pandas": pandas.__version__}
-
-
-def _canonical(value: Any) -> Any:
-    """Floats to 12 significant digits. macOS and Linux agree on 22 of the
-    23 cases bit for bit; in one (a rolling standard deviation) they differ in
-    the last digits. The engine change is compared bit for bit on one machine
-    (see the module doc); across machines, 12 digits is the guarantee."""
-    if isinstance(value, float):
-        return float(f"{value:.12g}")
-    if isinstance(value, dict):
-        return {k: _canonical(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_canonical(v) for v in value]
-    return value
+    return {"numpy": numpy.__version__, "pandas": pandas.__version__,
+            "platform": f"{platform.system()}-{platform.machine()}"}
 
 
 FIELDS = ("equity_curve", "buy_and_hold_curve", "drawdown_curve", "trade_log", "metrics", "annual_returns",
           "monthly_returns", "current_weights")
+CURVES = ("equity_curve", "buy_and_hold_curve", "drawdown_curve")
+SAMPLE_EVERY = 25
 
 
 def _digest(result) -> Dict[str, Any]:
+    """Two records of one run:
+    - `exact`: a hash of every field, bit for bit. Checked where the fixture
+      was written (same platform, same numpy and pandas).
+    - `values`: the curves every SAMPLE_EVERY sessions plus the last, every
+      trade, the metrics and period returns, compared to 1 part in 10^9 on
+      any machine. macOS and Linux CI differ in the last digits of some
+      rolling sums (seen on bollinger_mean_reversion and
+      cross_sectional_momentum, with trades and metrics equal)."""
     payload = result.model_dump(mode="json")
-    hashes = {f: hashlib.sha256(json.dumps(_canonical(payload.get(f)), sort_keys=True, default=str).encode())
-              .hexdigest()[:16] for f in FIELDS}
-    curve = payload.get("equity_curve") or []
-    return {"fields": hashes, "trades": len(payload.get("trade_log") or []),
-            "last_equity": _canonical(curve[-1]) if curve else None}
+    exact = hashlib.sha256(json.dumps({f: payload.get(f) for f in FIELDS}, sort_keys=True, default=str)
+                           .encode()).hexdigest()
+    values = {}
+    for f in FIELDS:
+        v = payload.get(f)
+        if f in CURVES and isinstance(v, list):
+            v = v[::SAMPLE_EVERY] + v[-1:]
+        values[f] = v
+    return {"exact": exact, "trades": len(payload.get("trade_log") or []), "values": values}
 
 
 async def run_all(db) -> Dict[str, Any]:
@@ -197,7 +200,8 @@ def fresh_db():
 if __name__ == "__main__":
     results = asyncio.run(run_all(fresh_db()))
     for k, v in results.items():
-        print(k, v.get("error") or f"{v['trades']} trades, last {v['last_equity']}")
+        print(k, v.get("error") or f"{v['trades']} trades")
     if "--write" in sys.argv:
-        FIXTURE.write_text(json.dumps({"env": environment(), "cases": results}, indent=1, sort_keys=True) + "\n")
+        FIXTURE.write_text(json.dumps({"env": environment(), "cases": results}, sort_keys=True,
+                                      separators=(",", ":")) + "\n")
         print("wrote", FIXTURE)
