@@ -205,6 +205,27 @@ command (Xcode 27.2), which succeeded, and merged on that.
 | D28 | For Slice K, the Linux checks must pass on GitHub. For the two iOS checks the planner accepts its own local `swift test` and the workflow's build command at the exact head when the hosted job has not started within 15 minutes; the hosted run on main stays as the backstop. Reason: the macOS queue held one build for an hour, and four branches were queued behind it |
 | D29 | The K4 scan's plain-word phrases for RSI, ADX and band width are accepted as built; they are long and Jimmy may want them shorter |
 
+### K1 checked on production and on a phone build, 10:35pm PST
+
+Production: the leads for CRM, NVDA, AAPL, MSFT equal the hand-picked ones;
+COST says nothing; JNJ and META as corrected; 0.24 to 0.71 s. Phone build of
+main, signed in as Jimmy, Salesforce: the card is first in Financials and
+correct. Fault found: at normal text size the sentence breaks after a "$".
+Assigned to the K4 PR (one shared unbreakable-money view).
+
+### K2, #459: merged 2026-12-27 10:53pm PST as `adaa3b4`
+
+At ab22e1f (main merged in): K2's own change line for line what was
+reviewed at 66da181; backend 3,726, phone 532, simulator build passed on the
+planner's machine; Linux checks passed on GitHub; hosted iOS jobs not started
+15 minutes after the push (D28).
+
+### K3a, #460: verified at f1d4a9c, waiting for one more merge of main
+
+Own code identical to the reviewed ee26d2a; backend 3,758, 219 routes, phone
+522, simulator build passed. Conflicts with main in the API file after K2
+landed.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
