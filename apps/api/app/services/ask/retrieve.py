@@ -1,15 +1,24 @@
 """What a question is about, and the items gathered for it.
 
 Every item has an id the model must cite (n1… news, m1 the move, c1 the
-closes, s1… sector funds), a date, and the exact fields the model is shown.
-Nothing here calls the model, and the model chooses nothing to fetch.
+closes, s1… sector funds, f1 the filings finding, x1 the indicator scan), a
+date, and the exact fields the model is shown. Nothing here calls the model.
+Which sources are fetched comes from `understand.sources_for` (Slice L0): a
+fixed menu, never a fetch the model describes.
 
 Database reads happen first; the session is closed before any network wait
 (trap 13). The symbol's news goes through the existing news cache in its own
-short session, because a cache miss writes `news_articles`.
+short session, because a cache miss writes `news_articles`. The scan reads
+stored bars in a worker thread with its own session.
+
+A stock's sources are fetched at once. The filings finding and the scan each
+have SOURCE_TIMEOUT_SECONDS; one that is missing, fails or is late is left
+out and `looked_at` says so: it never fails the answer (Slice L1).
 """
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -23,7 +32,11 @@ from app.data.sp500_tickers import SP500_TICKERS, is_sp500
 from app.models.symbol import SymbolCache
 from app.services import today_service as today
 
+_log = logging.getLogger("livermore.ask")
+
 NEWS_LIMIT = 8
+SOURCE_TIMEOUT_SECONDS = 8.0
+SCAN_RUNS_SHOWN = 12
 CLOSES = 30
 TITLE_CHARS = 200
 SUMMARY_CHARS = 400
@@ -139,7 +152,7 @@ def find_subject(question: str, hint: Optional[str], names: Dict[str, str]) -> S
 @dataclass
 class Item:
     id: str
-    kind: str                     # news | move | closes | sector
+    kind: str                     # news | move | closes | sector | finding | scan
     label: str
     date: Optional[str]           # ISO date or time
     shown: Dict[str, Any]         # exactly what the model is given
@@ -153,6 +166,8 @@ class Gathered:
     picture: Optional[Dict[str, Any]] = None
     picture_item: Optional[str] = None
     note: Optional[str] = None    # e.g. news not looked up on this plan
+    # What was looked at, in plain words, whether or not it answered.
+    looked_at: List[str] = field(default_factory=list)
 
 
 def _clean(text: Optional[str], limit: int) -> str:
@@ -243,6 +258,91 @@ def sector_picture(row: today.SectorRow) -> Dict[str, Any]:
     }
 
 
+def _when(iso: Optional[str]) -> str:
+    """The app's date style, "Oct 30, 2026", from an ISO date or time."""
+    if not iso:
+        return ""
+    try:
+        day = date.fromisoformat(iso[:10])
+    except ValueError:
+        return iso
+    return f"{day.strftime('%b')} {day.day}, {day.year}"
+
+
+def _unusual_shown(fact: Any) -> Dict[str, Any]:
+    return {
+        "metric": fact.label, "unit": fact.unit, "sentence": fact.sentence, "gap": fact.gap,
+        "latest": fact.value, "a_year_earlier": fact.compared_value,
+        "a_year_earlier_period_end": fact.compared_period_end, "extreme": fact.extreme or "",
+        "one_quarter_event": fact.event,
+    }
+
+
+def finding_item(analysis: Any) -> Item:
+    """`f1`: what the filings route says is unusual in the latest quarter (the
+    lead and up to two more), or its "nothing unusual" sentence. The lead's
+    figure in each quarter shown is the route's own value, oldest first."""
+    latest = analysis.latest
+    shown: Dict[str, Any] = {
+        "id": "f1", "kind": "finding", "symbol": analysis.symbol, "company": analysis.company_name,
+        "quarter": latest.label, "period_end": latest.period_end, "form": latest.form or "",
+        "filed": latest.filed or "", "source": "SEC filings (10-Q and 10-K)",
+    }
+    if analysis.lead is not None:
+        shown["lead"] = _unusual_shown(analysis.lead)
+        shown["lead"]["by_quarter"] = [
+            [q.label, q.period_end, q.values[analysis.lead.key]]
+            for q in analysis.quarters if analysis.lead.key in q.values
+        ]
+        shown["also_unusual"] = [_unusual_shown(f) for f in analysis.also_unusual]
+    else:
+        shown["nothing_unusual"] = analysis.nothing_unusual or "Nothing in the latest quarter stands out."
+    form = latest.form or "filing"
+    label = f"{analysis.symbol}'s {form} for {latest.label}" + (f", filed {_when(latest.filed)}" if latest.filed else "")
+    url = latest.filing_url if latest.filing_url and latest.filing_url.startswith("http") else None
+    return Item(id="f1", kind="finding", label=label, date=latest.filed or latest.period_end,
+                source="SEC", url=url, shown=shown)
+
+
+def _followed_shown(f: Any) -> Optional[Dict[str, Any]]:
+    if f is None:
+        return None
+    return {"days": f.days, "median_change_20_sessions": f.median_20, "median_change_60_sessions": f.median_60,
+            "share_higher_after_20_sessions": f.share_higher_20, "share_higher_after_60_sessions": f.share_higher_60}
+
+
+def scan_item(scan: Any) -> Optional[Item]:
+    """`x1`: what the signal-scan route says is unusual today, each reading with
+    how rare it is, its earlier runs, and what followed them at 20 and 60
+    sessions beside what followed any day; or its "nothing unusual" sentence.
+    None when the scan could not run (too little stored history, no prices)."""
+    if scan.status != "ok" or scan.as_of is None:
+        return None
+    as_of = scan.as_of.isoformat()
+    shown: Dict[str, Any] = {"id": "x1", "kind": "scan", "symbol": scan.symbol, "as_of": as_of,
+                             "history_start": scan.first_bar.isoformat() if scan.first_bar else ""}
+    readings = []
+    for r in scan.items:
+        readings.append({
+            "indicator": r.label, "value": r.value, "side": r.side, "sentence": r.sentence,
+            "share_of_days_at_or_beyond": r.share_of_days, "days_in_history": r.days,
+            "earlier_runs": r.earlier_runs,
+            "earlier_cases": [{"start": x.start.isoformat(), "close": x.close,
+                               "change_20_sessions": x.change_20, "change_60_sessions": x.change_60}
+                              for x in sorted(r.runs, key=lambda x: x.start, reverse=True)[:SCAN_RUNS_SHOWN]],
+            "after_earlier_cases": _followed_shown(r.followed),
+            "after_any_day": _followed_shown(r.baseline),
+            "too_few_cases": r.too_few_note or "",
+            "record": [r.record_value, r.record_date.isoformat()],
+        })
+    if readings:
+        shown["unusual"] = readings
+    else:
+        shown["nothing_unusual"] = scan.nothing_unusual or "Nothing about the trend or indicators is unusual."
+    return Item(id="x1", kind="scan", label=f"{scan.symbol} trend and indicators against its own history, {_when(as_of)}",
+                date=as_of, shown=shown)
+
+
 # ── seams (tests replace these) ──────────────────────────────────────────────
 
 
@@ -278,6 +378,52 @@ async def _market_news() -> List[Any]:
         return []
 
 
+async def _filings(symbol: str):
+    """The filings route's answer, or None (no SEC data, unknown ticker, the
+    SEC unreachable)."""
+    from app.api.routes.filings import to_response
+    from app.services import sec_company_facts
+    from app.services.filing_financials import NoQuarterlyData
+
+    try:
+        return to_response(await sec_company_facts.filing_analysis(symbol))
+    except (sec_company_facts.UnknownTicker, NoQuarterlyData, sec_company_facts.SecUnavailable):
+        return None
+
+
+def _scan_sync(symbol: str):
+    from app.api.routes.signal_scan import cached_scan
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as db:
+        return cached_scan(db, symbol)
+
+
+async def _scan(symbol: str):
+    """The signal-scan route's answer, read in a worker thread (the scan is
+    sync DB and arithmetic)."""
+    return await asyncio.to_thread(_scan_sync, symbol)
+
+
+async def _in_time(name: str, symbol: str, coro) -> Tuple[str, Any]:
+    """("ok", value) | ("late", None) | ("failed", None). A late fetch keeps
+    running (shielded) so its cache is warm for the next question."""
+    task = asyncio.ensure_future(coro)
+    try:
+        return "ok", await asyncio.wait_for(asyncio.shield(task), SOURCE_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())
+        _log.warning("ask_source_late source=%s symbol=%s after_s=%s", name, symbol, SOURCE_TIMEOUT_SECONDS)
+        return "late", None
+    except Exception as exc:  # a source never fails the answer
+        _log.warning("ask_source_failed source=%s symbol=%s error=%s", name, symbol, type(exc).__name__)
+        return "failed", None
+
+
+async def _nothing() -> Any:
+    return None
+
+
 # ── gathering ────────────────────────────────────────────────────────────────
 
 
@@ -299,44 +445,110 @@ def read_stored(db: Session, subject: Subject, now: datetime) -> Stored:
     return stored
 
 
-async def gather(subject: Subject, stored: Stored, news_allowed: bool) -> Gathered:
+async def gather(subject: Subject, stored: Stored, news_allowed: bool,
+                 sources: Optional[Sequence[str]] = None) -> Gathered:
+    """The items for the chosen sources (all that apply when `sources` is
+    None), fetched at once."""
     out = Gathered()
     by_etf = {row.etf: row for row in stored.sectors}
     if subject.symbol:
         sym = subject.symbol
-        if news_allowed:
-            out.items.extend(news_items(await _symbol_news(sym)))
-        else:
+        want = set(sources) if sources else {"news", "move", "closes", "sector", "finding", "scan"}
+        news_on = "news" in want and news_allowed
+
+        async def quotes():
+            try:
+                return await _quotes().get_quotes([sym])
+            except Exception:
+                return {}
+
+        news, quoted, filed, scanned = await asyncio.gather(
+            _symbol_news(sym) if news_on else _nothing(),
+            quotes() if "move" in want else _nothing(),
+            _in_time("finding", sym, _filings(sym)) if "finding" in want else _nothing(),
+            _in_time("scan", sym, _scan(sym)) if "scan" in want else _nothing(),
+        )
+        if news_on:
+            articles = news_items(news or [])
+            out.items.extend(articles)
+            out.looked_at.append(_news_looked(articles, sym))
+        elif "news" in want:
             out.note = "News is looked up for S&P 500 companies on the Scout plan."
-        quotes = {}
-        try:
-            quotes = await _quotes().get_quotes([sym])
-        except Exception:
-            quotes = {}
-        move = today.build_moves([sym], {sym: stored.bars}, quotes, stored.market_last)[0]
-        m = move_item(move)
-        if m:
-            out.items.append(m)
-        closes = closes_item(sym, stored.bars)
-        if closes:
-            out.items.append(closes[0])
-            out.picture, out.picture_item = closes[1], closes[0].id
-        gics = today.sector_of(sym)
-        etf = next((e for e, (_, g) in today.SECTOR_BY_ETF.items() if g == gics), None)
-        if etf and etf in by_etf and by_etf[etf].as_of:
-            out.items.append(sector_item("s1", by_etf[etf], weekly=True))
+            out.looked_at.append(f"News for {sym}: not looked up on this plan")
+        if "move" in want:
+            move = today.build_moves([sym], {sym: stored.bars}, quoted or {}, stored.market_last)[0]
+            m = move_item(move)
+            if m:
+                out.items.append(m)
+                out.looked_at.append(f"{sym}'s move on {_when(m.date)} against a normal day")
+            else:
+                out.looked_at.append(f"{sym}'s move today: no price")
+        if "closes" in want:
+            closes = closes_item(sym, stored.bars)
+            if closes:
+                out.items.append(closes[0])
+                out.picture, out.picture_item = closes[1], closes[0].id
+                out.looked_at.append(f"{sym}'s last {len(closes[1]['points'])} daily closes, "
+                                     f"to {_when(closes[0].date)}")
+            else:
+                out.looked_at.append(f"{sym}'s daily closes: none stored")
+        if "sector" in want:
+            gics = today.sector_of(sym)
+            etf = next((e for e, (_, g) in today.SECTOR_BY_ETF.items() if g == gics), None)
+            if etf and etf in by_etf and by_etf[etf].as_of:
+                out.items.append(sector_item("s1", by_etf[etf], weekly=True))
+                out.looked_at.append(f"The {by_etf[etf].name} sector fund ({etf}), {_when(by_etf[etf].as_of.isoformat())}")
+        if "finding" in want:
+            state, analysis = filed
+            if analysis is not None:
+                f = finding_item(analysis)
+                out.items.append(f)
+                out.looked_at.append(f.label)
+            elif state == "late":
+                out.looked_at.append(f"{sym}'s latest filing: the SEC didn't answer in time")
+            else:
+                out.looked_at.append(f"{sym}'s latest filing: no SEC filing data")
+        if "scan" in want:
+            state, scan = scanned
+            x = scan_item(scan) if scan is not None else None
+            if x is not None:
+                out.items.append(x)
+                out.looked_at.append(x.label)
+            elif state == "late":
+                out.looked_at.append(f"{sym}'s indicator scan: not ready in time")
+            else:
+                out.looked_at.append(f"{sym}'s indicator scan: too little stored price history")
         return out
-    news = news_items(await _market_news())
-    out.items.extend(news)
+    want = set(sources) if sources else {"news", "sector"}
+    if "news" in want:
+        news = news_items(await _market_news())
+        out.items.extend(news)
+        out.looked_at.append(_news_looked(news, None))
+    if "sector" not in want:
+        return out
     if subject.sector_etf:
         row = by_etf.get(subject.sector_etf)
         if row and row.as_of:
             out.items.append(sector_item("s1", row, weekly=True))
             out.picture, out.picture_item = sector_picture(row), "s1"
+            out.looked_at.append(f"The {row.name} sector fund ({row.etf}), {_when(row.as_of.isoformat())}")
         return out
-    for i, row in enumerate([r for r in stored.sectors if r.as_of], start=1):
+    rows = [r for r in stored.sectors if r.as_of]
+    for i, row in enumerate(rows, start=1):
         out.items.append(sector_item(f"s{i}", row, weekly=False))
+    if rows:
+        out.looked_at.append(f"{len(rows)} sector funds' 5-day returns, {_when(rows[0].as_of.isoformat())}")
     return out
+
+
+def _news_looked(articles: List[Item], symbol: Optional[str]) -> str:
+    whose = f"news for {symbol}" if symbol else "market news"
+    if not articles:
+        return f"Recent {whose}: none found"
+    days = sorted(a.date[:10] for a in articles if a.date)
+    span = f", {_when(days[0])} to {_when(days[-1])}" if days and days[0] != days[-1] else \
+        (f", {_when(days[0])}" if days else "")
+    return f"{len(articles)} {'article' if len(articles) == 1 else 'articles'} of {whose}{span}"
 
 
 def news_allowed_for(tier: str, symbol: Optional[str]) -> bool:

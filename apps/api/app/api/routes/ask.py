@@ -2,7 +2,12 @@
 
 One question, one answer, not streamed: the reply must pass the checks in
 `services/ask/check.py` before it is shown. No history and no tools are sent,
-and nothing about the user. Every outcome is a 200 with a status the app can
+and nothing about the user.
+
+Two model calls a question (Slice L0): first `services/ask/understand.py`
+reads the question alone and names the stock and the sources; then the
+answer is written from the fetched items only. The daily limits count
+questions, not calls. The stored answer row's token counts are both calls'. Every outcome is a 200 with a status the app can
 show; only a missing sign-in (401) or a malformed question (422) is not.
 
 Off by default (`ASK_ENABLED`). Once on, each question that reaches the model
@@ -37,6 +42,7 @@ from app.schemas.ask import AskAnswer, AskRequest, AskStatusView, UsedItem
 from app.services.ask import check as checks
 from app.services.ask import prompt
 from app.services.ask import retrieve
+from app.services.ask import understand
 from app.services.llm_adapter import LLMAdapterError, get_llm_gateway
 
 router = APIRouter(prefix="/api/ask", tags=["ask"])
@@ -216,15 +222,25 @@ async def ask(body: AskRequest, user: User = Depends(get_current_user), db: Sess
     _in_flight += 1
     started = time.monotonic()
     try:
-        subject = retrieve.find_subject(question, body.symbol, retrieve.company_names(db))
-        stored = retrieve.read_stored(db, subject, retrieve._now())
-        db.close()
-        gathered = await retrieve.gather(subject, stored, retrieve.news_allowed_for(tier, subject.symbol))
-        retrieval_ms = int((time.monotonic() - started) * 1000)
-        about = dict(symbol=subject.symbol, other_symbols=subject.other_symbols, sector=subject.sector_etf)
+        names = retrieve.company_names(db)
+        db.close()  # no connection is held while the model reads the question (trap 13)
+        gateway = get_llm_gateway()
+        understood = await understand.understand(question, gateway, _model())
+        if not understood.ok or understood.refused:
+            _log.warning("ask_understand ok=%s refused=%s reason=%s", understood.ok, understood.refused,
+                         understood.reason)
+        subject = understand.subject_for(understood, question, body.symbol, names)
+        sources = understand.sources_for(understood, subject)
+        retrieval_started = time.monotonic()
+        with SessionLocal() as read_db:
+            stored = retrieve.read_stored(read_db, subject, retrieve._now())
+        gathered = await retrieve.gather(subject, stored, retrieve.news_allowed_for(tier, subject.symbol), sources)
+        retrieval_ms = int((time.monotonic() - retrieval_started) * 1000)
+        about = dict(symbol=subject.symbol, other_symbols=subject.other_symbols, sector=subject.sector_etf,
+                     looked_at=gathered.looked_at)
         if not gathered.items:
             name = subject.symbol or subject.sector_etf or "the market"
-            _log.info("ask_timing status=nothing_found retrieval_ms=%s model_ms=0 tokens_in=0 tokens_out=0", retrieval_ms)
+            _timing("nothing_found", understood, retrieval_ms, 0, 0, 0, started)
             return reply("nothing_found", questions_left=left,
                          message=f"Livermore has no recent news or price data for {name}.", **about)
 
@@ -232,7 +248,7 @@ async def ask(body: AskRequest, user: User = Depends(get_current_user), db: Sess
         model_started = time.monotonic()
         tokens_in = tokens_out = 0
         try:
-            completion = await get_llm_gateway().complete_json(
+            completion = await gateway.complete_json(
                 messages=prompt.messages(question, gathered.items), model=_model(),
                 max_completion_tokens=settings.ask_max_output_tokens,
                 timeout_seconds=settings.ask_timeout_seconds,
@@ -245,14 +261,25 @@ async def ask(body: AskRequest, user: User = Depends(get_current_user), db: Sess
 
         counted = verdict.status != "provider_failed"
         answer = _answer(verdict, gathered, about, left - (1 if counted else 0), reply)
-        _store_answer(conv_id, answer, tokens_in, tokens_out)
+        _store_answer(conv_id, answer, understood.tokens_in + tokens_in, understood.tokens_out + tokens_out)
         if verdict.reason:
             _log.warning("ask_check status=%s reason=%s", verdict.status, verdict.reason)
-        _log.info("ask_timing status=%s retrieval_ms=%s model_ms=%s tokens_in=%s tokens_out=%s",
-                  answer.status, retrieval_ms, model_ms, tokens_in, tokens_out)
+        _timing(answer.status, understood, retrieval_ms, model_ms, tokens_in, tokens_out, started)
         return answer
     finally:
         _in_flight -= 1
+
+
+def _timing(status: str, understood: understand.Understood, retrieval_ms: int, model_ms: int,
+            tokens_in: int, tokens_out: int, started: float) -> None:
+    """One line a question, at WARNING so production shows it (only three
+    `livermore.*` loggers print INFO there). No question text, no user."""
+    _log.warning(
+        "ask_timing status=%s total_ms=%s understand_ms=%s understand_tokens_in=%s understand_tokens_out=%s "
+        "retrieval_ms=%s model_ms=%s tokens_in=%s tokens_out=%s",
+        status, int((time.monotonic() - started) * 1000), understood.ms, understood.tokens_in,
+        understood.tokens_out, retrieval_ms, model_ms, tokens_in, tokens_out,
+    )
 
 
 def _answer(verdict: checks.Verdict, gathered: retrieve.Gathered, about: Dict, left: int, reply) -> AskAnswer:

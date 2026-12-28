@@ -295,6 +295,8 @@ private struct AnswerView: View {
         case .move: "arrow.up.arrow.down"
         case .closes: "chart.xyaxis.line"
         case .sector: "square.grid.3x1.below.line.grid.1x2"
+        case .finding: "doc.text"
+        case .scan: "waveform.path.ecg"
         }
     }
 

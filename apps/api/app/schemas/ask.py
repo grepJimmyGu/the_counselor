@@ -20,7 +20,7 @@ class AskRequest(BaseModel):
 class UsedItem(BaseModel):
     """One thing the answer was given and used, dated."""
     id: str
-    kind: Literal["news", "move", "closes", "sector"]
+    kind: Literal["news", "move", "closes", "sector", "finding", "scan"]
     label: str
     source: Optional[str] = None
     date: Optional[str] = None
@@ -62,6 +62,9 @@ class AskAnswer(BaseModel):
     other_symbols: List[str] = []
     sector: Optional[str] = None
     used: List[UsedItem] = []
+    # What was looked at to answer, in plain words, used or not (Slice L0).
+    # Said with "nothing_found" too, so the reply is never a bare "nothing".
+    looked_at: List[str] = []
     picture: Optional[Union[ClosesPicture, SectorFlowPicture]] = None
     questions_left: Optional[int] = None
     resets_at: Optional[datetime] = None

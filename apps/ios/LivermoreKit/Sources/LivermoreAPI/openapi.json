@@ -430,6 +430,14 @@
       "title": "As Of",
       "type": "string"
      },
+     "looked_at": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Looked At",
+      "type": "array"
+     },
      "message": {
       "title": "Message",
       "type": "string"
@@ -14656,7 +14664,9 @@
        "news",
        "move",
        "closes",
-       "sector"
+       "sector",
+       "finding",
+       "scan"
       ],
       "title": "Kind",
       "type": "string"

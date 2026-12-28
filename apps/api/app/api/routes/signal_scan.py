@@ -71,6 +71,14 @@ def get_signal_scan(
                                  description="Use only the last N years of stored history."),
     db: Session = Depends(get_db),
 ) -> SignalScanResponse:
+    return cached_scan(db, symbol, as_of=as_of, years=years)
+
+
+def cached_scan(db: Session, symbol: str, as_of: Optional[date] = None,
+                years: Optional[int] = None) -> SignalScanResponse:
+    """The route's answer, from its cache when the last stored bar is the
+    same. Ask (Slice L1) reads the scan through here, so its figures are the
+    route's."""
     sym = symbol.upper()
     # Cached per symbol and its last stored bar: a new bar is a new answer.
     last = db.execute(select(func.max(PriceBar.trading_date)).where(PriceBar.symbol == sym)).scalar()
