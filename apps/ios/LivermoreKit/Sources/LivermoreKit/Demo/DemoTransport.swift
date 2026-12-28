@@ -457,6 +457,7 @@ struct DemoTransport: ClientTransport {
     let live = URLSessionTransport()
     let state = DemoState()
     let trades = DemoTrades()
+    let paperBots = DemoPaperBots()
     let askCounter = DemoAskCounter()
 
     private static func json(_ value: Any, status: HTTPResponse.Status = .ok) -> (HTTPResponse, HTTPBody?) {
@@ -678,6 +679,27 @@ struct DemoTransport: ClientTransport {
             return Self.json(["marked": marked])
         case "list_trades_api_trades_get":
             return Self.json(trades.list)
+        case "list_bots_api_paper_bots_get":
+            return Self.json(paperBots.list)
+        case "deploy_bot_api_paper_bots_post":
+            let (status, body) = paperBots.deploy(sent)
+            return Self.json(body, status: .init(code: status))
+        case "bot_detail_api_paper_bots__bot_id__get":
+            guard let bot = paperBots.detail(Self.segment(after: "paper-bots", in: request) ?? "") else {
+                return Self.json(["detail": "No such bot."], status: .notFound)
+            }
+            return Self.json(bot)
+        case "mark_seen_api_paper_bots__bot_id__seen_post":
+            paperBots.markSeen(Self.segment(after: "paper-bots", in: request) ?? "")
+            return (HTTPResponse(status: .noContent), nil)
+        case "stop_bot_api_paper_bots__bot_id__stop_post":
+            guard let bot = paperBots.stop(Self.segment(after: "paper-bots", in: request) ?? "") else {
+                return Self.json(["detail": "No such bot."], status: .notFound)
+            }
+            return Self.json(bot)
+        case "delete_bot_api_paper_bots__bot_id__delete":
+            paperBots.delete(Self.segment(after: "paper-bots", in: request) ?? "")
+            return (HTTPResponse(status: .noContent), nil)
         case "reminder_status_api_trades_reminders_get":
             if trades.remindersUnknown { return Self.json(["detail": "Internal Server Error"], status: .internalServerError) }
             return Self.json(trades.status)

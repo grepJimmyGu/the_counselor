@@ -657,3 +657,53 @@ def test_nothing_is_written_to_position_states(db):
 def test_email_is_off_by_default():
     from app.core.config import Settings
     assert Settings().paper_bot_email_enabled is False
+
+
+# ── K3b: the summary carries the held line and what a bot is waiting on ─────
+
+def test_the_summary_carries_the_held_value_and_its_change(db, api):
+    days = store(db, "TEST")
+    bot_id = _deploy(api).json()["id"]
+    bot = db.get(PaperBot, bot_id)
+    bot.first_session = days[400]
+    db.commit()
+    replay(db, bot, days[400:450])
+    row = api.client.get("/api/paper-bots").json()["bots"][0]
+    last = day_rows(db, bot)[-1]
+    assert row["held_value"] == pytest.approx(last.held_value)
+    assert row["held_change"] == pytest.approx(last.held_value / 10_000 - 1)
+
+
+def test_a_new_bot_has_no_held_line_and_waits_on_nothing_before_its_first_close(db, api, monkeypatch):
+    from app.api.routes import paper_bots as routes
+    store(db, "TEST", n=300)
+    bot_id = _deploy(api).json()["id"]
+    bot = db.get(PaperBot, bot_id)
+    monkeypatch.setattr(routes, "last_completed_session", lambda: bot.first_session - timedelta(days=1))
+    row = api.client.get("/api/paper-bots").json()["bots"][0]
+    assert row["held_value"] is None and row["held_change"] is None and row["waiting_on"] is None
+
+
+def test_a_bot_whose_first_close_has_passed_unjudged_waits_on_that_session(db, api, monkeypatch):
+    from app.api.routes import paper_bots as routes
+    store(db, "TEST", n=300)
+    bot_id = _deploy(api).json()["id"]
+    first = db.get(PaperBot, bot_id).first_session
+    monkeypatch.setattr(routes, "last_completed_session", lambda: first)
+    assert api.client.get("/api/paper-bots").json()["bots"][0]["waiting_on"] == first.isoformat()
+
+
+def test_a_bot_judged_through_the_last_close_waits_on_nothing_and_a_stopped_one_never(db, api, monkeypatch):
+    from app.api.routes import paper_bots as routes
+    days = store(db, "TEST")
+    bot_id = _deploy(api).json()["id"]
+    bot = db.get(PaperBot, bot_id)
+    bot.first_session = days[400]
+    db.commit()
+    replay(db, bot, days[400:420])
+    monkeypatch.setattr(routes, "last_completed_session", lambda: days[419])
+    assert api.client.get("/api/paper-bots").json()["bots"][0]["waiting_on"] is None
+    monkeypatch.setattr(routes, "last_completed_session", lambda: days[421])
+    assert api.client.get("/api/paper-bots").json()["bots"][0]["waiting_on"] == days[420].isoformat()
+    api.client.post(f"/api/paper-bots/{bot_id}/stop")
+    assert api.client.get("/api/paper-bots").json()["bots"][0]["waiting_on"] is None

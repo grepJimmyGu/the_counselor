@@ -114,6 +114,8 @@ public final class AppSession {
 
     /// The user's trades: watched, entered, closed (revamp B4).
     public let plans: TradePlans
+    /// Paper bots (K3b): rules run forward with made-up money. Never counted in any real total.
+    public let paperBots: PaperBots
     /// The user's own record read back, as read this visit (revamp G1).
     public let tradingRecord: TradingRecordStore
 
@@ -180,6 +182,7 @@ public final class AppSession {
         self.inbox = ActionInbox(service: ActionService(client: client))
         self.brokerageLink = BrokerageLink(service: BrokerageService(client: client))
         self.plans = TradePlans(service: TradeService(client: client), notices: ActionService(client: client))
+        self.paperBots = PaperBots(service: PaperBotService(client: client))
         self.tradingRecord = TradingRecordStore(service: BrokerageService(client: client))
         self.today = TodayStore(service: TodayService(client: client))
         self.ask = AskStore(service: AskService(client: client))
@@ -202,6 +205,7 @@ public final class AppSession {
         inbox.onSessionExpired = { [weak self] in self?.signOut() }
         brokerageLink.onSessionExpired = { [weak self] in self?.signOut() }
         plans.onSessionExpired = { [weak self] in self?.signOut() }
+        paperBots.onSessionExpired = { [weak self] in self?.signOut() }
         tradingRecord.onSessionExpired = { [weak self] in self?.signOut() }
         agent.onSessionExpired = { [weak self] in self?.signOut() }
     }
@@ -532,6 +536,7 @@ public final class AppSession {
         inbox.reset()
         brokerageLink.reset()
         plans.reset()
+        paperBots.reset()
         tradingRecord.reset()
         agent.reset()
         ask.reset()

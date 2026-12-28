@@ -654,6 +654,16 @@ the app describes a risk level by what it changes, and offers a stop and
 targets through the exit ladder (`ExitPlan`), which the engine does apply and
 which is also what makes a saved strategy trackable.
 
+### Paper bots (K3b)
+
+A rule from "Test a rule" run forward with made-up money. After a result, "Run this rule as a paper bot" opens a sheet that states the terms (made-up money, judged after each close at that close, the next day's open shown beside each trade, no email or notification, at most 3 running) and takes a starting amount ($1,000–$1,000,000). Signed out, it opens sign-in. The server (K3a) judges; the phone shows:
+
+- **Plans:** "Paper bots · made-up money", under the real trades, absent with no bots. A row has the rule in a few words, the bot's value and change, the held value and change, in the stock or in cash, the last close judged or its state, and the unseen count. Simulated trades never count on the Plans badge.
+- **The bot's page:** the fact line, the two lines, what it holds, every simulated trade with the next day's open, the server's comparison and notes verbatim, the rule, the adapted note, Stop and Delete (each confirmed). Opening it marks trades seen.
+- **States:** not yet judged ("It first judges at the close on Mon, Dec 28, 2026", the date from the server), waiting on a late price, paused (the server's reason), stopped, the limit (the server's 402 text), switched off (503), no network.
+- **Sample account:** one bot with five trades, the last unseen; `-demoPaperBotsNone`, `-demoPaperBotNew`, `-demoPaperBotPaused`, `-demoPaperBotsOff`; `-demoPaperBot <id>` opens a bot's page (sample-bot-nvda, sample-bot-new, sample-bot-paused).
+- Money figures are plain `Text` until K4's shared unbreakable-money view lands; at the largest sizes a line can still break after "$".
+
 ## Layout
 
 ```

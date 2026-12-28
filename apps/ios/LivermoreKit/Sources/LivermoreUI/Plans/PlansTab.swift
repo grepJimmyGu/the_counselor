@@ -16,6 +16,8 @@ struct PlansTab: View {
                     Section { YourTradingRow() }
                     if session.isSignedIn {
                         PlansSection(standalone: true)
+                        // K3b: under the real trades, never among them.
+                        PaperBotsSection()
                     } else {
                         Section {
                             VStack(alignment: .leading, spacing: 4) {
@@ -33,13 +35,18 @@ struct PlansTab: View {
             .screenBackground()
             .navigationTitle("Plans")
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
+            .navigationDestination(for: PaperBotRoute.self) { PaperBotView(id: $0.id) }
             .navigationDestination(for: YourTradingRoute.self) { _ in YourTradingView() }
             .navigationDestination(for: UncoveredHoldingsRoute.self) { _ in UncoveredHoldingsView() }
             .navigationDestination(for: HoldingRoute.self) { HoldingPricesView(symbol: $0.symbol) }
             .navigationDestination(for: String.self) { CompanyView(symbol: $0) }
             .navigationDestination(for: RuleTestRoute.self) { RuleTestView(symbol: $0.symbol, historyStart: $0.historyStart) }
             .toolbar { ToolbarItem(placement: .primaryAction) { AccountButton() } }
-            .refreshable { await session.plans.refresh() }
+            .refreshable {
+                async let plans: Void = session.plans.refresh()
+                async let bots: Void = session.paperBots.refresh()
+                _ = await (plans, bots)
+            }
             #if DEBUG
             // `-demoYourTrading`: open "Your trading" at launch, for screenshots.
             .onAppear {
@@ -50,6 +57,10 @@ struct PlansTab: View {
                     // `-demoRuleTestYoung`: as if its prices began four months ago.
                     let young = args.contains("-demoRuleTestYoung") ? Date().addingTimeInterval(-120 * 86_400) : nil
                     path.append(RuleTestRoute(symbol: "NVDA", historyStart: young))
+                }
+                // `-demoPaperBot <id>` (K3b): that sample bot's page, for screenshots.
+                if path.isEmpty, let index = args.firstIndex(of: "-demoPaperBot"), index + 1 < args.count {
+                    path.append(PaperBotRoute(id: args[index + 1]))
                 }
                 if path.isEmpty, args.contains("-demoYourTrading") {
                     path.append(YourTradingRoute())
@@ -63,7 +74,11 @@ struct PlansTab: View {
             }
             #endif
             .task(id: session.isSignedIn) {
-                if session.isSignedIn { await session.plans.refresh() }
+                if session.isSignedIn {
+                    async let plans: Void = session.plans.refresh()
+                    async let bots: Void = session.paperBots.refresh()
+                    _ = await (plans, bots)
+                }
             }
         }
     }

@@ -44,6 +44,8 @@ struct RuleTestView: View {
                 Card { Text(RuleTest.note).font(.footnote).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("rule-test-note") }
+                // K3b: after a result, the same rule run forward with made-up money.
+                if case .done = phase { PaperBotDeployControl(symbol: symbol, rule: rule) }
             }
             .padding(Metrics.screenPadding)
         }

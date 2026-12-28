@@ -38,6 +38,13 @@ class PaperBotSummary(BaseModel):
     holding: Literal["in", "out"]            # after the last judged close
     unseen_fills: int
     created_at: str
+    # K3b, for the phone's row and states:
+    held_value: Optional[float] = None       # the starting cash bought at the first close and held
+    held_change: Optional[float] = None      # held_value / starting cash - 1
+    # A running bot owed a session whose close has passed but is not judged
+    # yet (the job runs after 6:30 pm New York time, or the price is late):
+    # that session's ISO date. Null when nothing is owed.
+    waiting_on: Optional[str] = None
 
 
 class PaperBotList(BaseModel):

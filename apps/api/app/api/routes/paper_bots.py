@@ -80,6 +80,19 @@ def _unseen(db: Session, bots: List[PaperBot]) -> Dict[str, int]:
     return out
 
 
+def _waiting_on(bot: PaperBot) -> Optional[str]:
+    """The session a running bot is owed and has not been judged on: the
+    first one after its last judged close (or its first session), when that
+    session's close has passed. Computed with the market calendar."""
+    if bot.status != "running":
+        return None
+    expected = last_completed_session()
+    start = bot.first_session if bot.last_judged_session is None else bot.last_judged_session
+    owed = (svc.sessions_from(start, expected) if bot.last_judged_session is None
+            else svc.sessions_after(start, expected))
+    return owed[0].isoformat() if owed else None
+
+
 def _summary(bot: PaperBot, last: Optional[PaperBotDay], unseen: int) -> dict:
     strategy = StrategyJSON.model_validate(bot.rule)
     value = last.value if last is not None else bot.starting_cash
@@ -91,6 +104,9 @@ def _summary(bot: PaperBot, last: Optional[PaperBotDay], unseen: int) -> dict:
         value=value, change=value / bot.starting_cash - 1,
         holding="in" if last is not None and last.shares > 0 else "out",
         unseen_fills=unseen, created_at=bot.created_at.isoformat(),
+        held_value=last.held_value if last is not None else None,
+        held_change=(last.held_value / bot.starting_cash - 1) if last is not None else None,
+        waiting_on=_waiting_on(bot),
     )
 
 
