@@ -72,20 +72,18 @@ with #453. Not verified: Jimmy's real record, VoiceOver on a device.
 by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 `range_below_floor`, SHY still rated. `main` is at `6aac0f0`. Not verified:
 `dividend_amount` on production's ex-dividend bars.
-**Open PRs:** #399 (these docs), #454, #455.
+**Open PRs:** #399 (these docs) only.
 
 **Research agent (discussion, nothing agreed):** paper test run 2026-12-27,
 result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. Six production defects were
 met on the way (Costco filings 404, a holiday price bar on AAPL and MSFT, a
 fiscal-year label, undated valuation figures); listed there. Jimmy sent two
 to the builder as fixes on 2026-12-27 ("Send both"): the Costco filings 404
-and the holiday price bar. Open as #454 (filings for 52/53-week filers, head f0f0f9e) and #455 (no bar on a
-closed day, head fc12b73). Planner reviewed both 2026-12-27: pass. The builder
-took the six suggestions; #455 was re-reviewed at fc12b73 (the refused-bar line
-is a WARNING, once per symbol and day, because production prints INFO for three
-loggers only). Neither merges until Jimmy names
-it. #455 comes with `apps/api/scripts/closed_day_bars.sql` for Jimmy to run
-(read first, then delete); untested against Postgres. The other four defects
+and the holiday price bar. Both merged 2026-12-27 8:12pm PST on Jimmy's word ("merge 454 and 455"): #454
+(filings for 52/53-week filers) as dc6838e, #455 (no bar on a closed day) as
+9653026, which is `main`. That was two named merges, not standing authority.
+Still Jimmy's to run after the deploy: `apps/api/scripts/closed_day_bars.sql`
+(the two reads first, then the delete); untested against Postgres. The other four defects
 are not assigned. Sweep in #454: 45 of 485 S&P names still have no filings
 page (mostly banks, utilities, REITs); not assigned.
 
