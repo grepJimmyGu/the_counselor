@@ -1,8 +1,13 @@
 # Slice M build watch
 
-Plan: `docs/SLICE_M_PLAN.md`. Planner reviews; builders implement. No merge
-authority has been given for Slice M (asked 2026-12-28 15:30 PST, not yet
-answered), so reviewed PRs wait.
+Plan: `docs/SLICE_M_PLAN.md`. Planner reviews; builders implement. **Merge
+appointment, 2026-12-28 15:54 PST, Jimmy's words:** "yes, merge Slice M
+yourself, you have same permission as K and L". Scope: the planner reviews and
+merges Slice M PRs only, addresses him as "Mr Gu", stops and waits if usage
+runs out. Not covered: #399, #466, production writes by hand, Railway
+variables, secrets. Merge rule D1 from Slice L applies (Linux checks green on
+GitHub; the two Mac checks may be replaced by the planner's own `swift test`
+and build at the exact head when the hosted job has not started in 15 minutes).
 
 ## Log
 
@@ -51,6 +56,11 @@ answered), so reviewed PRs wait.
   in the PR plus rows for q1 alone and t1 alone. Tagging every field with its
   unit (so "17%" cannot pass on $17 billion) is recorded as a possible
   follow-up, not built.
+
+- 15:55. **#475 MERGED** at head `cc1575b` → main `f9afc97`. Every GitHub
+  check had passed, both Mac jobs included. The iPhone build of `f9afc97`
+  succeeded; the install failed because the phone was not reachable, to be
+  retried.
 
 ## Slips
 
