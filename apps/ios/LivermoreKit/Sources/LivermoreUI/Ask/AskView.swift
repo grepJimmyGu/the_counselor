@@ -25,6 +25,7 @@ struct AskView: View {
     @State private var open: Set<OpenAnswer> = []
     @State private var filings: [String: FilingsState] = [:]
     @State private var scans: [String: SignalScanState] = [:]
+    @State private var tables: [String: ClassicRulesState] = [:]
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -64,6 +65,9 @@ struct AskView: View {
                             symbol: symbol, canAsk: canType, moveNote: moveNote,
                             isOpen: { open.contains(OpenAnswer(symbol: symbol, question: $0)) },
                             filings: filings[symbol] ?? .loading, scan: scans[symbol] ?? .loading,
+                            rules: tables[symbol] ?? .loading,
+                            signIn: { sheet = .signIn },
+                            retryRules: { Task { await load(.rule, symbol) } },
                             samples: session.unusualToday.samples,
                             choose: { choose($0, for: symbol) },
                             openSample: { question, stock in
@@ -165,14 +169,12 @@ struct AskView: View {
 
     private func choose(_ question: PreparedQuestion, for symbol: String) {
         switch question {
-        case .filing, .price:
+        case .filing, .price, .rule:
             let key = OpenAnswer(symbol: symbol, question: question)
             withMotion(reduceMotion) {
                 if open.contains(key) { open.remove(key) } else { open.insert(key) }
             }
             Task { await load(question, symbol) }
-        case .rule:
-            break // a NavigationLink in the row
         case .move:
             if !session.isSignedIn {
                 sheet = .signIn
@@ -195,7 +197,15 @@ struct AskView: View {
             if case .loaded = scans[symbol] { return }
             scans[symbol] = .loading
             scans[symbol] = await FindingsLoader.signalScan(session, symbol)
-        case .rule, .move:
+        case .rule:
+            if case .loaded(let view) = tables[symbol], view.status == .ready { return }
+            tables[symbol] = .loading
+            do throws(APIFailure) {
+                tables[symbol] = .loaded(try await session.classicRules.table(symbol))
+            } catch {
+                tables[symbol] = .failed(error)
+            }
+        case .move:
             break
         }
     }
@@ -294,6 +304,10 @@ private struct PreparedQuestionsView: View {
     let isOpen: (PreparedQuestion) -> Bool
     let filings: FilingsState
     let scan: SignalScanState
+    /// The classic-rules table (L5), for the third question.
+    let rules: ClassicRulesState
+    let signIn: () -> Void
+    let retryRules: () -> Void
     /// One real, dated sample per computed question, from the nightly rows.
     let samples: [PreparedQuestion: UnusualTodayRow]
     let choose: (PreparedQuestion) -> Void
@@ -330,20 +344,11 @@ private struct PreparedQuestionsView: View {
     @ViewBuilder private func row(_ question: PreparedQuestion) -> some View {
         let label = QuestionLabel(question: question, symbol: symbol, open: isOpen(question),
                                   note: question == .move && !canAsk ? moveNote : nil)
-        switch question {
-        case .rule:
-            // For now the rule test; the table of classic rules (L5) takes
-            // this row when its backend exists. The seam is `RuleDestination`.
-            NavigationLink { RuleDestination(symbol: symbol) } label: { label }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("ask-prepared-rule")
-        default:
-            Button { choose(question) } label: { label }
-                .buttonStyle(.plain)
-                // Signed out it opens sign-in; otherwise it waits for Ask.
-                .disabled(question == .move && !canAsk && signedIn)
-                .accessibilityIdentifier("ask-prepared-\(question.rawValue)")
-        }
+        Button { choose(question) } label: { label }
+            .buttonStyle(.plain)
+            // Signed out it opens sign-in; otherwise it waits for Ask.
+            .disabled(question == .move && !canAsk && signedIn)
+            .accessibilityIdentifier("ask-prepared-\(question.rawValue)")
     }
 
     @ViewBuilder private func answer(_ question: PreparedQuestion) -> some View {
@@ -375,7 +380,9 @@ private struct PreparedQuestionsView: View {
             default:
                 SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
             }
-        case .rule, .move:
+        case .rule:
+            ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+        case .move:
             EmptyView()
         }
     }
@@ -414,17 +421,6 @@ private struct SampleLine: View {
     }
 }
 
-/// Where "Would a simple rule have beaten holding it?" leads: today the rule
-/// test, with its "Deploy as a paper bot" step. Slice L5 replaces the body
-/// with the table of classic rules, each row opening the rule test.
-struct RuleDestination: View {
-    let symbol: String
-
-    var body: some View {
-        RuleTestView(symbol: symbol, historyStart: nil)
-    }
-}
-
 private struct QuestionLabel: View {
     let question: PreparedQuestion
     let symbol: String
@@ -448,7 +444,7 @@ private struct QuestionLabel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Image(systemName: question == .rule ? "chevron.right" : open ? "chevron.up" : question.isComputed ? "chevron.down" : "arrow.up.circle")
+            Image(systemName: open ? "chevron.up" : question.isComputed ? "chevron.down" : "arrow.up.circle")
                 .font(.footnote.weight(.semibold)).foregroundStyle(.inkSecondary)
                 .accessibilityHidden(true)
         }
@@ -463,7 +459,7 @@ private struct QuestionLabel: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityValue(question.isComputed && question != .rule ? (open ? "open" : "closed") : "")
+        .accessibilityValue(question.isComputed ? (open ? "open" : "closed") : "")
     }
 
     static func icon(_ q: PreparedQuestion) -> String {
@@ -590,7 +586,7 @@ private struct AnswerView: View {
             if let stock = answer.symbol ?? hint {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Livermore's own figures on \(stock)").font(.caption.weight(.semibold)).foregroundStyle(.inkSecondary)
-                    ForEach(PreparedQuestion.allCases.filter { $0.isComputed && $0 != .rule }) { question in
+                    ForEach(PreparedQuestion.allCases.filter(\.isComputed)) { question in
                         Button { prepared(question, stock) } label: {
                             Label(question.question(stock), systemImage: "arrow.turn.down.right")
                                 .font(.subheadline.weight(.semibold))
@@ -598,12 +594,6 @@ private struct AnswerView: View {
                         }
                         .accessibilityIdentifier("ask-nothing-\(question.rawValue)")
                     }
-                    NavigationLink { RuleDestination(symbol: stock) } label: {
-                        Label(PreparedQuestion.rule.question(stock), systemImage: "arrow.turn.down.right")
-                            .font(.subheadline.weight(.semibold))
-                            .multilineTextAlignment(.leading)
-                    }
-                    .accessibilityIdentifier("ask-nothing-rule")
                 }
             }
         }

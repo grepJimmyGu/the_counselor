@@ -12,7 +12,8 @@ public enum PreparedQuestion: String, CaseIterable, Identifiable, Sendable {
     case filing
     /// The indicator scan (`/api/company/{s}/signal-scan`).
     case price
-    /// The rule test. The table of classic rules (L5) replaces it later.
+    /// The classic rules (L5), all run at once, beside holding; each row the
+    /// rule-test screen can run opens it.
     case rule
     /// Today's move, from the news and the day's prices: asked of the model.
     case move
@@ -33,7 +34,7 @@ public enum PreparedQuestion: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .filing: "Its latest quarter against its last eight. Livermore's own figures. Doesn't use one of your questions."
         case .price: "Its indicators at the last close against its own history. Livermore's own figures. Doesn't use one of your questions."
-        case .rule: "A rule over its stored prices, beside holding it. Livermore's own figures. Doesn't use one of your questions."
+        case .rule: "Published rules over its stored prices, beside holding it. Livermore's own figures. Doesn't use one of your questions."
         case .move: "From today's news and the day's move. Uses one of your questions."
         }
     }

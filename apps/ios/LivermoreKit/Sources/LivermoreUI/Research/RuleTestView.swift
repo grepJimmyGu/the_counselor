@@ -17,7 +17,15 @@ struct RuleTestView: View {
     let historyStart: Date?
 
     @Environment(AppSession.self) private var session
-    @State private var rule = RuleTest.Rule.standard(.aboveAverage)
+    @State private var rule: RuleTest.Rule
+
+    /// `rule`: the rule to start on. A row of the classic-rules table (L5)
+    /// opens the screen on its own rule and numbers.
+    init(symbol: String, historyStart: Date?, rule: RuleTest.Rule = .standard(.aboveAverage)) {
+        self.symbol = symbol
+        self.historyStart = historyStart
+        _rule = State(initialValue: rule)
+    }
     @State private var phase: Phase = .idle
     /// The stock's first stored day, once the backend has named it.
     @State private var firstStored: Date?
