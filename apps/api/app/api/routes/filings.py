@@ -22,9 +22,10 @@ from app.schemas.filing_analysis import (
     FilingFinding,
     FilingMetric,
     FilingQuarter,
+    FilingUnusual,
 )
 from app.services import sec_company_facts
-from app.services.filing_financials import FilingAnalysis, NoQuarterlyData, Quarter
+from app.services.filing_financials import FilingAnalysis, NoQuarterlyData, Quarter, UnusualFact
 
 router = APIRouter(prefix="/api/company", tags=["company-filings"])
 
@@ -42,6 +43,14 @@ def _quarter(quarter: Quarter) -> FilingQuarter:
     )
 
 
+def _unusual(fact: UnusualFact) -> FilingUnusual:
+    fields = dict(vars(fact))
+    fields["compared_period_end"] = fact.compared_period_end.isoformat()
+    fields["period_end"] = fact.period_end.isoformat()
+    fields["filed"] = fact.filed.isoformat() if fact.filed else None
+    return FilingUnusual(**fields)
+
+
 def to_response(analysis: FilingAnalysis) -> FilingAnalysisResponse:
     quarters = [_quarter(quarter) for quarter in analysis.quarters]
     return FilingAnalysisResponse(
@@ -55,6 +64,9 @@ def to_response(analysis: FilingAnalysis) -> FilingAnalysisResponse:
             for metric in analysis.metrics
         ],
         findings=[FilingFinding(**vars(finding)) for finding in analysis.findings],
+        lead=_unusual(analysis.lead) if analysis.lead else None,
+        also_unusual=[_unusual(fact) for fact in analysis.also_unusual],
+        nothing_unusual=analysis.nothing_unusual,
         computed_at=datetime.now(timezone.utc).isoformat(),
     )
 

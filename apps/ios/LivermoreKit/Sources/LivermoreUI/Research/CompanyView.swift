@@ -179,6 +179,7 @@ struct CompanyView: View {
             Card { SkeletonBlock(height: 22, width: 160); SkeletonBlock(height: 150) }
             Card { SkeletonBlock(); SkeletonBlock(); SkeletonBlock() }
         case .loaded(let analysis):
+            UnusualLeadCard(analysis: analysis)
             LatestQuarterCard(analysis: analysis)
             FindingsCard(analysis: analysis)
             ForEach(analysis.metricGroups, id: \.name) { group in
