@@ -150,6 +150,111 @@ public enum SectorFreshness {
     }
 }
 
+/// What a tile has room to say (F1, T6). Thresholds are in points at the
+/// default text size and grow with it (`scale` is the reader's text size
+/// relative to the default), so a tile that is roomy at the default size is
+/// not assumed roomy at the largest. The move is never drawn below 10 pt: a
+/// tile too small for it shows the symbol only, and the move stays reachable
+/// from the tile's VoiceOver label, from the company page it opens, and from
+/// "Show all".
+public enum TileText: Equatable, Sendable {
+    /// Symbol, move, and the "× a normal day" line under them.
+    case full
+    /// Symbol and move, one under the other.
+    case symbolAndMove
+    /// Symbol and move on one line (short and wide).
+    case wide
+    /// Symbol only.
+    case symbolOnly
+
+    public static func fitting(width: Double, height: Double, scale: Double = 1) -> TileText {
+        let s = max(scale, 1)
+        if width > 70 * s && height > 72 * s { return .full }
+        if width >= 40 * s && height >= 34 * s { return .symbolAndMove }
+        if width > 110 * s && height >= 22 * s { return .wide }
+        return .symbolOnly
+    }
+
+    public var showsMove: Bool { self != .symbolOnly }
+}
+
+/// A squarified treemap (Bruls, Huizing and van Wijk, 2000): rectangles with
+/// areas in proportion to the weights, as close to square as the order
+/// allows, filling `bounds` exactly. The frame never grows with the count.
+public enum TileLayout {
+    public struct Rect: Equatable, Sendable {
+        public var x, y, width, height: Double
+        public init(x: Double, y: Double, width: Double, height: Double) {
+            self.x = x; self.y = y; self.width = width; self.height = height
+        }
+        public var area: Double { width * height }
+    }
+
+    /// One rectangle per weight, in the same order as the weights.
+    public static func squarify(_ weights: [Double], in bounds: Rect) -> [Rect] {
+        guard !weights.isEmpty, bounds.width > 0, bounds.height > 0 else { return [] }
+        let total = weights.reduce(0) { $0 + max($1, 0) }
+        guard total > 0 else { return weights.map { _ in Rect(x: bounds.x, y: bounds.y, width: 0, height: 0) } }
+        let scale = bounds.area / total
+        // Lay out largest first, then put the results back in input order.
+        let order = weights.indices.sorted { weights[$0] > weights[$1] }
+        let areas = order.map { max(weights[$0], 0) * scale }
+        var placed = [Rect](repeating: Rect(x: 0, y: 0, width: 0, height: 0), count: weights.count)
+
+        var free = bounds
+        var row: [Int] = []          // positions in `order`
+        var index = 0
+
+        func worst(_ positions: [Int], side: Double) -> Double {
+            let sum = positions.reduce(0) { $0 + areas[$1] }
+            guard sum > 0, side > 0 else { return .infinity }
+            let largest = positions.map { areas[$0] }.max() ?? 0
+            let smallest = positions.map { areas[$0] }.min() ?? 0
+            let s2 = side * side, sum2 = sum * sum
+            return max(s2 * largest / sum2, sum2 / (s2 * max(smallest, .leastNonzeroMagnitude)))
+        }
+
+        func layRow(_ positions: [Int]) {
+            let sum = positions.reduce(0) { $0 + areas[$1] }
+            guard sum > 0 else { return }
+            if free.width >= free.height {
+                // A column on the left.
+                let width = sum / free.height
+                var y = free.y
+                for p in positions {
+                    let h = areas[p] / width
+                    placed[order[p]] = Rect(x: free.x, y: y, width: width, height: h)
+                    y += h
+                }
+                free = Rect(x: free.x + width, y: free.y, width: max(free.width - width, 0), height: free.height)
+            } else {
+                // A row along the top.
+                let height = sum / free.width
+                var x = free.x
+                for p in positions {
+                    let w = areas[p] / height
+                    placed[order[p]] = Rect(x: x, y: free.y, width: w, height: height)
+                    x += w
+                }
+                free = Rect(x: free.x, y: free.y + height, width: free.width, height: max(free.height - height, 0))
+            }
+        }
+
+        while index < areas.count {
+            let side = min(free.width, free.height)
+            if row.isEmpty || worst(row + [index], side: side) <= worst(row, side: side) {
+                row.append(index)
+                index += 1
+            } else {
+                layRow(row)
+                row = []
+            }
+        }
+        if !row.isEmpty { layRow(row) }
+        return placed
+    }
+}
+
 // MARK: - Which session
 
 public enum MoveWording {

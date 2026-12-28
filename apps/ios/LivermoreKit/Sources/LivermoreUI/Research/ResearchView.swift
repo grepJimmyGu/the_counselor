@@ -2,7 +2,7 @@ import LivermoreAPI
 import LivermoreKit
 import SwiftUI
 
-/// Today: Market today, Ask, Your stocks, Where money moved (Slice L, L4);
+/// Today: Market today, Ask, the grid, Your stocks, Where money moved (L4, M4);
 /// search for anything else, with what you looked at last under the field.
 struct ResearchView: View {
     @Environment(AppSession.self) private var session
@@ -15,6 +15,13 @@ struct ResearchView: View {
     @State private var searchOpen = false
     /// Where the tab has navigated: Today's tiles push onto it.
     @State private var path = NavigationPath()
+    /// The screen's height including its safe areas, for the tile block's
+    /// fixed frame. The List's own height changes by ~52 pt when the large
+    /// title collapses, which re-laid the treemap out mid-scroll and squeezed
+    /// small tiles below the size that shows their move (F1, T6); the height
+    /// with its insets does not change with the title.
+    @State private var screenHeight: Double = 844
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
     /// Today's first stocks read has finished, plans' stocks included: until
@@ -63,6 +70,7 @@ struct ResearchView: View {
             #if os(iOS)
             .listSectionSpacing(.compact)
             #endif
+            .onGeometryChange(for: Double.self) { ($0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom).rounded() } action: { screenHeight = $0 }
             .sheet(item: $todaySheet) { $0.content(present: { todaySheet = $0 }) }
             .screenBackground()
             .navigationTitle("Today")
@@ -148,7 +156,12 @@ struct ResearchView: View {
                 .listRowBackground(Color.clear)
         }
         // Your stocks, then Where money moved (Slice L, L4).
-        TodaySections(open: { path.append($0) }, openAsk: { path.append($0) }, settled: stocksSettled, sheet: $todaySheet)
+        TodaySections(open: { path.append($0) }, openAsk: { path.append($0) }, settled: stocksSettled,
+                      sheet: $todaySheet,
+                      // A quarter of the screen: the height the block had under the inline
+                      // title. Twice that at accessibility text sizes, so more tiles have
+                      // room for their move (F1, T6).
+                      blockHeight: (screenHeight / 4 * (typeSize.isAccessibilitySize ? 2 : 1)).rounded())
     }
 
     /// Recently viewed, under the search field while it is focused and empty
