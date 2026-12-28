@@ -847,8 +847,9 @@ def test_the_finding_and_the_scan_are_items_with_the_routes_figures(world):
     assert (r["value"], r["share_of_days_at_or_beyond"], r["earlier_runs"]) == (21.4, 0.031, 7)
     assert r["after_earlier_cases"]["median_change_60_sessions"] == 0.097
     assert r["after_any_day"]["median_change_60_sessions"] == 0.062
-    assert r["earlier_cases"][0] == {"start": "2025-04-07", "close": 172.42, "change_20_sessions": 0.081,
-                                     "change_60_sessions": 0.143}
+    # Earlier cases are dates only: one past case's close or change is not given.
+    assert r["earlier_case_starts"] == ["2025-04-07", "2022-10-12"]
+    assert "172.42" not in json.dumps(x1) and "0.143" not in json.dumps(x1)
     # The "used" list names the filing and its date, and the scan's day.
     f, x = body["used"][:2]
     assert (f["kind"], f["label"], f["date"], f["url"]) == (
@@ -940,3 +941,15 @@ def test_the_scan_reads_through_the_routes_cache(world, monkeypatch):
     world.client.get("/api/company/AAPL/signal-scan")
     assert calls == ["AAPL"] and first.status == "too_little_history"
     scan_route._cache.clear()
+
+
+def test_a_general_question_is_not_narrowed_to_news():
+    """The understand instruction tells the model to return no sources for a
+    general question about a company, and no sources means every source a
+    stock has, the finding and the scan included. Whether a real model keeps
+    to it is not tested here."""
+    assert "A general question about a company (anything new, how is it doing" in understand.SYSTEM
+    assert "returns \"sources\": []" in understand.SYSTEM
+    got = understand.parse({"tickers": ["GOOGL"], "sources": []}, {"GOOGL"})
+    subject = understand.subject_for(got, "anything new about Google", None, {})
+    assert understand.sources_for(got, subject) == ["news", "move", "closes", "sector", "finding", "scan"]

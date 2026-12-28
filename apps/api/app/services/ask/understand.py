@@ -37,7 +37,11 @@ SYSTEM = (
     "news (recent articles), move (today's price move against a normal day), closes (the last 30 daily "
     "closes), sector (the sector fund's recent return and money flow), finding (what is unusual in the "
     "company's latest quarterly filing), scan (whether the stock's trend or indicators are unusual today, "
-    "against its own history). [] when unsure."
+    "against its own history).\n"
+    "A general question about a company (anything new, how is it doing, what should I know, tell me about "
+    "it) returns \"sources\": [], so that every source is looked at. Name sources only for a specific "
+    "question (why did it move today: news and move; what did the latest filing show: finding). "
+    "[] when unsure."
 )
 
 

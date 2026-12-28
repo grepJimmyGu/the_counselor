@@ -315,7 +315,13 @@ def scan_item(scan: Any) -> Optional[Item]:
     """`x1`: what the signal-scan route says is unusual today, each reading with
     how rare it is, its earlier runs, and what followed them at 20 and 60
     sessions beside what followed any day; or its "nothing unusual" sentence.
-    None when the scan could not run (too little stored history, no prices)."""
+    None when the scan could not run (too little stored history, no prices).
+
+    Each earlier case is sent as its start date only. Its close and later
+    changes are left out: they would let many unrelated numbers pass the
+    number check, and they invite quoting one past case ("last time it rose
+    30%"), which reads as a prediction. What followed is said once, as the
+    medians over all earlier cases beside those over any day."""
     if scan.status != "ok" or scan.as_of is None:
         return None
     as_of = scan.as_of.isoformat()
@@ -327,9 +333,8 @@ def scan_item(scan: Any) -> Optional[Item]:
             "indicator": r.label, "value": r.value, "side": r.side, "sentence": r.sentence,
             "share_of_days_at_or_beyond": r.share_of_days, "days_in_history": r.days,
             "earlier_runs": r.earlier_runs,
-            "earlier_cases": [{"start": x.start.isoformat(), "close": x.close,
-                               "change_20_sessions": x.change_20, "change_60_sessions": x.change_60}
-                              for x in sorted(r.runs, key=lambda x: x.start, reverse=True)[:SCAN_RUNS_SHOWN]],
+            "earlier_case_starts": [x.start.isoformat() for x in
+                                    sorted(r.runs, key=lambda x: x.start, reverse=True)[:SCAN_RUNS_SHOWN]],
             "after_earlier_cases": _followed_shown(r.followed),
             "after_any_day": _followed_shown(r.baseline),
             "too_few_cases": r.too_few_note or "",

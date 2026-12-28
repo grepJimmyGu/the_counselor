@@ -7,8 +7,10 @@ and nothing about the user.
 Two model calls a question (Slice L0): first `services/ask/understand.py`
 reads the question alone and names the stock and the sources; then the
 answer is written from the fetched items only. The daily limits count
-questions, not calls. The stored answer row's token counts are both calls'. Every outcome is a 200 with a status the app can
-show; only a missing sign-in (401) or a malformed question (422) is not.
+questions, not calls. The stored answer row's token counts are both calls'.
+
+Every outcome is a 200 with a status the app can show; only a missing
+sign-in (401) or a malformed question (422) is not.
 
 Off by default (`ASK_ENABLED`). Once on, each question that reaches the model
 writes two rows: a `chat_conversations` row (`context_type="ask"`) holding the
