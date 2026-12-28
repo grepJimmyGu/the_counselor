@@ -135,6 +135,23 @@ since 2026-11-04). Backend 3,693, phone 530. Sent back:
 |---|---|
 | D17 | K3a (the bot's backend) sent to the K1 builder at 9:40pm PST, before K1's merge: different files |
 
+### K2, #459: second review at 66da181: passes, waiting for the iOS checks and for K1 (9:55pm PST)
+
+On the real production result the summary now gives the engine's yearly
+rates (64.6% and 60.7%), "lower in 5 years, level in 3" of 11, and the rest
+unchanged. Backend 3,697 and phone 530 pass on the planner's machine. It
+cannot merge until K1 is on main: both edit the package's resources line,
+the demo transport, the company page and the API file. The builder merges
+main into it after K1 lands.
+
+| Decision | |
+|---|---|
+| D18 | K4 (the indicator scan) sent to the K2 builder at 9:55pm PST: backend first on a branch from main, the phone part after K2 is on main |
+| D19 | K4 counts rarity in separate earlier runs, not percentile alone; unusual = at least this extreme on no more than 5% of days and in no more than 12 earlier runs (the builder may argue the numbers) |
+| D20 | K4 ignores a bounded indicator at its limit and any volume reading on a half-day session; it must be able to say "nothing is unusual today" |
+| D21 | K4 always shows what followed earlier runs beside the same figure for any day, and says "too few earlier cases to say anything" under 5 runs |
+| D22 | Jimmy signed in to production on the planner's simulator (iPhone 17e) at about 9:50pm PST so K1, K2, K3 and K5 can be checked on his account overnight. The planner views those screens and may deploy one paper bot; it places no order and changes no plan, setting or broker link |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
