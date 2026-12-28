@@ -150,6 +150,9 @@ public enum DemoData {
     static let msftSecondAccount = #"{"account_id":"acct-2","symbol":"MSFT","units":4,"average_purchase_price":505.10,"last_price":517.99,"open_pnl":51.56,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"}"#
     // `-demoTodayFloor`: an SGOV holding, a Treasury-bill fund whose normal
     // day is two cents, to see Today's floor on screen.
+    // `-demoHoldingNoHistory` (K5b): a made-up holding with no kept plan and
+    // nothing in the record, to see "You and COST" with its holding alone.
+    static let noHistoryHolding = #"{"account_id":"acct-1","symbol":"COST","units":5,"average_purchase_price":910.00,"last_price":968.40,"open_pnl":292.0,"cash_equivalent":false,"kind":"equity","as_of":"2026-12-11T20:55:00Z"}"#
     static let sgovHolding = #"{"account_id":"acct-1","symbol":"SGOV","units":50,"average_purchase_price":100.40,"last_price":100.60,"open_pnl":10.0,"cash_equivalent":false,"kind":"etf","as_of":"2026-12-11T20:55:00Z"}"#
     static let unknownKindHolding = #"{"account_id":"acct-1","symbol":"XYZW","units":100,"average_purchase_price":2.0,"last_price":2.5,"open_pnl":50,"cash_equivalent":false,"kind":"warrant","as_of":"2026-12-11T20:55:00Z"}"#
 
@@ -501,6 +504,7 @@ struct DemoTransport: ClientTransport {
             if DemoTrades.arguments.contains("-demoHoldingTwoAccounts") { list = DemoData.appending(DemoData.msftSecondAccount, to: list) }
             if DemoTrades.arguments.contains("-demoHoldingUnknownKind") { list = DemoData.appending(DemoData.unknownKindHolding, to: list) }
             if DemoTrades.arguments.contains("-demoTodayFloor") { list = DemoData.appending(DemoData.sgovHolding, to: list) }
+            if DemoTrades.arguments.contains("-demoHoldingNoHistory") { list = DemoData.appending(DemoData.noHistoryHolding, to: list) }
             if list != DemoData.brokerageHoldings {
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(Data(list.utf8)))
             }

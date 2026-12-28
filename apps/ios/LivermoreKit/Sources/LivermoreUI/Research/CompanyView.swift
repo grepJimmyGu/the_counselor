@@ -82,6 +82,11 @@ struct CompanyView: View {
             // brokerage link, which a signed-in user may never have opened
             // the Actions tab to load.
             if session.isSignedIn, session.brokerageLink.status == nil { await session.brokerageLink.refresh() }
+            // K5b: the user's record with this stock, read once per app
+            // session through the store "Your trading" uses.
+            if YourPositionCard.loadsRecord, session.isSignedIn, session.brokerageLink.isLinked {
+                await session.tradingRecord.loadTiming()
+            }
         }
         .task(id: symbol) { await keepHistoryCurrent() }
         .task(id: symbol) { await loadFilings() }
@@ -155,6 +160,17 @@ struct CompanyView: View {
                 filings = .unavailable(nil)
             }
         }
+    }
+
+    /// This stock and you (K5b): only for a signed-in user with a linked
+    /// broker, and only when the stock is held or in their record.
+    private var yourPosition: YourPosition? {
+        guard session.isSignedIn, session.brokerageLink.isLinked else { return nil }
+        return YourPosition.make(
+            symbol: symbol, holdings: session.brokerageLink.holdings,
+            accountValue: session.brokerageLink.accountValue,
+            plans: session.plans.trades, timing: session.tradingRecord.timingView
+        )
     }
 
     /// What is unusual in its trend and indicators (K4). The backend reads
@@ -297,6 +313,12 @@ struct CompanyView: View {
                 case .financials:
                     financials(overview, price)
                 case .price:
+                    // K5b: this stock and you, first, for a stock held or
+                    // traded before; absent otherwise.
+                    if let position = yourPosition {
+                        YourPositionCard(position: position,
+                                         now: HoldingPriceNow.of(symbol: symbol, quote: quote, holdings: session.brokerageLink.holdings))
+                    }
                     PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
                     if let read {
                         SetupCard(read: read, isLive: endsLive)
