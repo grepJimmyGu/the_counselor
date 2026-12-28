@@ -323,6 +323,29 @@ because the jump is three quarters old and sits inside its own eight-quarter
 range. That is K1's rule working as written; whether a large one-year move
 should rank higher is a product choice.
 
+### K5b, #464: merged 2026-12-27 11:43pm PST as `cae188e`
+
+Checked before merging, on a build of the PR head merged with main, signed in
+as Jimmy against production. Nothing from his account is recorded here.
+- A stock he holds: the card is under the chart with each line the brief
+  asked for that the account has data for, and the broker read time.
+- A stock he has never held: no card.
+- Phone 547 passed and the build succeeded on that merged tree.
+Not verified on real data: the kept-plan line and the record block (the stock
+checked has neither); the two-account case.
+Seen, not chased: a stray dot in the masked account label, from the app's
+existing account-name rule.
+
+**A slip of the planner's own rule.** D28 says the Linux checks must pass on
+GitHub before a merge. #464 was merged while its Postgres smoke test was
+still queued. The PR changes no backend file, and backend-ci on main at
+cae188e passed at 11:47pm, so nothing was harmed, but the rule was not
+followed. From here the merge command is gated on the check's result.
+
+**A second slip.** The planner's first draft of this entry copied details of
+Jimmy's account into the repository's docs; the permission check refused the
+commit, rightly. Account details stay out of files, logs and messages.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
