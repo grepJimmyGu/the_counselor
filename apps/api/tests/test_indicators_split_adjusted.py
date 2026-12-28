@@ -162,3 +162,40 @@ def test_REGRESSION_the_breakout_strategy_reads_highs_on_the_adjusted_basis():
     # Each close is above yesterday's high, so the strategy is in position
     # right after the split too, not 60 sessions later.
     assert weights["TEST"].iloc[SPLIT_AT + 1: SPLIT_AT + 30].min() == 1.0
+
+
+def test_volume_is_in_todays_shares_when_the_frame_ends_before_a_split(db):
+    """A backtest-shaped frame that ends before a later split: volume and
+    avg_dollar_volume match a frame that ends today on the days they share.
+    Before, volume stayed on the end date's basis, off by the split's ratio."""
+    from datetime import datetime as dt
+    from app.models.price_bar import PriceBar
+    from app.services.price_data_service import PriceDataService
+
+    stored = _stored_frame()
+    for day, row in stored.iterrows():
+        db.add(PriceBar(symbol="TEST", trading_date=day.date(), open=row.open, high=row.high, low=row.low,
+                        close=row.close, adjusted_close=row.adjusted_close, volume=int(row.volume),
+                        dividend_amount=0.0, split_coefficient=row.split_coefficient,
+                        source="alpha_vantage", fetched_at=dt.utcnow()))
+    db.commit()
+    svc = PriceDataService()
+
+    async def no_fetch(*args, **kwargs):
+        return None
+
+    svc.cache_svc.ensure_history = no_fetch  # type: ignore[assignment]
+    first, last = stored.index[0].date(), stored.index[-1].date()
+    before_split = stored.index[SPLIT_AT - 20].date()
+    whole = asyncio.run(svc.get_price_frame(db, "TEST", first, last))
+    early = asyncio.run(svc.get_price_frame(db, "TEST", first, before_split))
+    assert early["splits_after_end"].iloc[0] == RATIO and whole["splits_after_end"].iloc[0] == 1.0
+
+    shared = early.index
+    vol_whole = tsp.adjusted_ohlcv(whole)["volume"].reindex(shared)
+    vol_early = tsp.adjusted_ohlcv(early)["volume"]
+    assert np.allclose(vol_early, vol_whole) and np.allclose(vol_early, 1_000_000)
+    adv = tsp.AvgDollarVolumeSignalProvider(period=60)
+    a = adv._compute(tsp.adjusted_ohlcv(early)).dropna()
+    b = adv._compute(tsp.adjusted_ohlcv(whole)).reindex(a.index)
+    assert np.allclose(a, b)

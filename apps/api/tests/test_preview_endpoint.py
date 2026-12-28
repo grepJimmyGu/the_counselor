@@ -161,3 +161,27 @@ def test_REGRESSION_days_counts_trading_days_not_calendar_days() -> None:
     r = client.get("/api/signal-primitives/sma/preview?symbol=SPY&days=200&period=1")
     assert r.status_code == 200
     assert len(r.json()["series"]) == 200
+
+
+def test_REGRESSION_days_2000_returns_2000_sessions_across_holidays() -> None:
+    """`days * 7 // 5 + 14` calendar days missed ~9 exchange holidays a year:
+    days=2000 returned 1,936 sessions on production (2026-12-27). The stub
+    here holds real trading days only, holidays skipped, from whatever start
+    the route asks for."""
+    from datetime import timedelta
+    from app.services.market_calendar import is_trading_day
+    from app.services.price_data_service import PriceDataService
+
+    async def trading_days_from(self, _db, _symbol, start, end, lookback_days=0):
+        first = start - timedelta(days=lookback_days + 10)
+        days = [first + timedelta(days=i) for i in range((end - first).days + 1)]
+        days = [d for d in days if is_trading_day(d)]
+        closes = np.linspace(100, 200, len(days))
+        return pd.DataFrame({"open": closes, "high": closes, "low": closes, "close": closes,
+                             "adjusted_close": closes, "volume": np.ones(len(days))},
+                            index=pd.to_datetime(days))
+
+    with patch.object(PriceDataService, "get_price_frame", trading_days_from):
+        r = client.get("/api/signal-primitives/sma/preview?symbol=NVDA&days=2000&period=1")
+    assert r.status_code == 200
+    assert len(r.json()["series"]) == 2000

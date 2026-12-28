@@ -26,6 +26,8 @@ from sqlalchemy.orm import Session
 
 from fastapi import Depends
 
+from app.services.market_calendar import is_trading_day
+
 from app.data.signal_primitives import (
     SIGNAL_PRIMITIVES,
     get_catalog_version_hash,
@@ -197,10 +199,16 @@ async def preview_signal_primitive(
             raise HTTPException(status_code=404, detail=str(exc))
 
     end = date.today()
-    # `days` is trading days: read enough calendar days (5 sessions a week,
-    # plus room for holidays), then keep the last `days` of them. It was
-    # applied as calendar days, so 2,000 returned 1,375 sessions.
-    start = end - timedelta(days=days * 7 // 5 + 14)
+    # `days` is trading days: count back that many sessions on the exchange
+    # calendar (plus a week of margin), then keep the last `days` of them.
+    # It was applied as calendar days (2,000 returned 1,375 sessions), then
+    # as 7/5 of them, which missed ~9 holidays a year (1,936).
+    start = end
+    counted = 0
+    while counted < days:
+        start -= timedelta(days=1)
+        counted += is_trading_day(start)
+    start -= timedelta(days=7)
     try:
         series = await provider.get_signal_frame(db, symbol.upper(), start, end)
         series = series.iloc[-days:]
