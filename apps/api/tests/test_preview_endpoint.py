@@ -151,3 +151,13 @@ def test_preview_unknown_query_params_ignored_not_400() -> None:
         "/api/signal-primitives/rsi/preview?symbol=SPY&fbclid=abc&_=12345"
     )
     assert r.status_code == 200
+
+
+def test_REGRESSION_days_counts_trading_days_not_calendar_days() -> None:
+    """`days` is documented as trading days but was applied as calendar days:
+    days=2000 returned 1,375 sessions on production (2026-12-27)."""
+    # 200 sessions; read as calendar days it was about 143. (The stub frame
+    # holds ~331 sessions, so ask for fewer.)
+    r = client.get("/api/signal-primitives/sma/preview?symbol=SPY&days=200&period=1")
+    assert r.status_code == 200
+    assert len(r.json()["series"]) == 200

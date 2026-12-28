@@ -42,6 +42,49 @@ from app.services.backtester.signal_provider import SignalProvider
 from app.services.price_data_service import PriceDataService
 
 
+# ── The price basis indicators read ──────────────────────────────────────────
+
+
+def adjusted_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
+    """The stored bars on the basis the engine trades on.
+
+    `price_bars` keeps the provider's RAW open/high/low/close/volume beside
+    its `adjusted_close`. Read raw, a 10-for-1 split is a 90% one-day fall in
+    every price and a tenfold jump in volume (NVDA on the preview route,
+    2026-12-27: 1208.88 then 121.79). So:
+
+    - open, high, low and close are each multiplied by
+      `adjusted_close / close`, the ratio the engine applies to opens
+      (`BacktestEngine._build_adjusted_open_matrix`). Close becomes the
+      adjusted close itself: splits AND dividends, today's basis, the same
+      prices the backtest and Alpha Vantage's own indicator endpoints use
+      ("calculated from adjusted time series data").
+    - volume is multiplied by the product of the split coefficients after
+      each day, so a share count is in today's shares. A dividend does not
+      change how many shares traded, so volume carries no dividend factor.
+
+    Price x volume (VWAP, money flow, dollar volume) then stays a dollar
+    figure: a split scales price down and volume up by the same ratio.
+
+    A frame without `adjusted_close` (intraday bars) is returned as it is;
+    without `split_coefficient`, volume is left raw.
+    """
+    if "adjusted_close" not in frame.columns or "close" not in frame.columns:
+        return frame
+    out = frame.copy()
+    ratio = (frame["adjusted_close"] / frame["close"].replace(0, np.nan)).fillna(1.0)
+    for col in ("open", "high", "low"):
+        if col in out.columns:
+            out[col] = frame[col] * ratio
+    out["close"] = frame["close"] * ratio
+    if "volume" in out.columns and "split_coefficient" in frame.columns:
+        splits = frame["split_coefficient"].fillna(1.0).replace(0, 1.0)
+        # Splits strictly after each day: today's shares per share then.
+        after = splits[::-1].cumprod()[::-1].shift(-1).fillna(1.0)
+        out["volume"] = frame["volume"] * after
+    return out
+
+
 # ── Base classes ─────────────────────────────────────────────────────────────
 
 
@@ -87,7 +130,7 @@ class TechnicalSignalProvider(SignalProvider):
         )
         if frame.empty:
             return pd.Series(dtype=float, name=self.name)
-        series = self._compute(frame)
+        series = self._compute(adjusted_ohlcv(frame))
         # Slice back to the requested window so callers don't see warmup
         # bars they didn't ask for.
         series = series.loc[series.index >= pd.Timestamp(start)]

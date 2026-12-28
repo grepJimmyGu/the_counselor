@@ -115,7 +115,9 @@ class PriceDataService:
         lookback_days: int = 0,
     ) -> pd.DataFrame:
         """
-        Returns a DataFrame indexed by datetime, columns: open/high/low/close/adjusted_close/volume.
+        Returns a DataFrame indexed by datetime, columns: open/high/low/close/adjusted_close/volume/
+        split_coefficient. Prices and volume are as the provider sent them (raw); indicators read
+        them through technical_signal_providers.adjusted_ohlcv.
         Spans [start_date - lookback_days - buffer, end_date] so indicators computed on
         start_date have the full warmup window. Callers that need only [start_date, end_date]
         should slice themselves after computing any indicators.
@@ -145,6 +147,8 @@ class PriceDataService:
                     "close": row.close,
                     "adjusted_close": row.adjusted_close,
                     "volume": row.volume,
+                    # For split-adjusting volume (adjusted_ohlcv).
+                    "split_coefficient": row.split_coefficient,
                 }
                 for row in rows
             ]
