@@ -1,187 +1,394 @@
 {
  "cases": {
   "bollinger_mean_reversion": {
+   "fields": {
+    "annual_returns": "5280933c7ddd84dc",
+    "buy_and_hold_curve": "c03c60bbbd09fae8",
+    "current_weights": "a3affca51c277eda",
+    "drawdown_curve": "a9a7cac4c166e9c5",
+    "equity_curve": "e33914ae3bf4b5e4",
+    "metrics": "b17b8cca18c51d87",
+    "monthly_returns": "ad10b2e38b0cd9e2",
+    "trade_log": "3f3004fd505206cb"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 9024.538388478499
+    "value": 9024.53838848
    },
-   "sha256": "39b259337abe9eb34cd365a0fcfbecb9cf7bf7e9804e169fe7dcbc2cdaf520eb",
    "trades": 34
   },
   "cross_sectional_momentum": {
+   "fields": {
+    "annual_returns": "430daa692e99246d",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "4f705f055ace1392",
+    "drawdown_curve": "c108fd57b7ad6e13",
+    "equity_curve": "b3826579e625bb4f",
+    "metrics": "0a0f3a2590506242",
+    "monthly_returns": "63522ede99b99290",
+    "trade_log": "d0844cf0574b7aec"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 85925.43118541727
+    "value": 85925.4311854
    },
-   "sha256": "b9f39baa72a0cbb400bdd4d887fe417e18c1884966d6b2785ba71ef6935c2b13",
    "trades": 43
   },
   "custom_build-and": {
+   "fields": {
+    "annual_returns": "3b402f4e003432b2",
+    "buy_and_hold_curve": "501c4dbb30dae1f6",
+    "current_weights": "ac38cbe27ac30634",
+    "drawdown_curve": "2a23cc9bc91e479e",
+    "equity_curve": "fe822954ce627a8b",
+    "metrics": "e60e7d84345de24f",
+    "monthly_returns": "f4fcec6e59d4c2ae",
+    "trade_log": "23d4c8553af683da"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 7332.89946196321
+    "value": 7332.89946196
    },
-   "sha256": "96b5e9978d35cffe71956ca3740262ceb0ff58860aa444811e92b16f77a5bc6f",
    "trades": 87
   },
   "custom_build-ladder": {
+   "fields": {
+    "annual_returns": "48823b6a7ad00408",
+    "buy_and_hold_curve": "e3c8b3cc0910814d",
+    "current_weights": "542b4b01034a4236",
+    "drawdown_curve": "faf1ac98da0f9b4a",
+    "equity_curve": "6696ee9b1a2a07a9",
+    "metrics": "97502f549b70c841",
+    "monthly_returns": "ff56d10a955fe7be",
+    "trade_log": "cabe207a7eae7e66"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 2304.830601651368
+    "value": 2304.83060165
    },
-   "sha256": "8cac612002d7a0b28fccaac3d625b750e2762b3b85eaaa751a3ebfea12a0688b",
    "trades": 91
   },
   "custom_build-one": {
+   "fields": {
+    "annual_returns": "65d0436f6fa678ce",
+    "buy_and_hold_curve": "91f93592bf21bc75",
+    "current_weights": "484c8f41b1738f33",
+    "drawdown_curve": "abed6ad350e3858b",
+    "equity_curve": "733462b9e1e37de7",
+    "metrics": "b8962a62e5b28f8f",
+    "monthly_returns": "bb1af0ae12be2205",
+    "trade_log": "18a035fa1c17b18c"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 25572.58967168035
+    "value": 25572.5896717
    },
-   "sha256": "90d81a0e53f60a7d481c3212fb4d7d132c9dd50cf086c640d2683fdd90876e50",
    "trades": 32
   },
   "custom_build-or": {
+   "fields": {
+    "annual_returns": "ece14f33faf2b027",
+    "buy_and_hold_curve": "c03c60bbbd09fae8",
+    "current_weights": "a3affca51c277eda",
+    "drawdown_curve": "6e6ee2ef91a8203e",
+    "equity_curve": "99b5218133585520",
+    "metrics": "4d9b93a8e05c7f66",
+    "monthly_returns": "82aaa0d7e6f02ee9",
+    "trade_log": "98c77a741df8b814"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 22887.567819060765
+    "value": 22887.5678191
    },
-   "sha256": "3ee3469ae21264f0c7992cc2caf45996de0ad53e5e2971e2bf95dc46336620c3",
    "trades": 135
   },
   "dual_momentum": {
+   "fields": {
+    "annual_returns": "37e8ce4a4aeab932",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "29f11515d131e26c",
+    "drawdown_curve": "3a6f7bd8c890acf3",
+    "equity_curve": "86de69252f6458cc",
+    "metrics": "b554c1e1793c834f",
+    "monthly_returns": "d7ecb0a779b412a5",
+    "trade_log": "f5ca817f449b47b0"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 20328.791368467584
+    "value": 20328.7913685
    },
-   "sha256": "5ef38bf4723dda6004eb25f4a58d62b8f9b5f6d1a259fddfb1ff03f63ede10e1",
    "trades": 35
   },
   "k2-above-average": {
+   "fields": {
+    "annual_returns": "687604cc7065ba47",
+    "buy_and_hold_curve": "91f93592bf21bc75",
+    "current_weights": "484c8f41b1738f33",
+    "drawdown_curve": "7bb9487a78c1cd4e",
+    "equity_curve": "9f459612530b2e8d",
+    "metrics": "d0aa6a49c6e5fd9d",
+    "monthly_returns": "cfe29b8c369b5a2b",
+    "trade_log": "7c0e4dd482137d76"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 27846.636593894193
+    "value": 27846.6365939
    },
-   "sha256": "76853366ff46169158acd04a80031b9db453f8e2628dbfadb6e7548bec7b80b5",
    "trades": 32
   },
   "k2-average-cross": {
+   "fields": {
+    "annual_returns": "527c3d37ca265930",
+    "buy_and_hold_curve": "91f93592bf21bc75",
+    "current_weights": "484c8f41b1738f33",
+    "drawdown_curve": "1872e0901dbaa292",
+    "equity_curve": "01b3a4eb8e108922",
+    "metrics": "706eb5a355543dab",
+    "monthly_returns": "2a4965d8edbff191",
+    "trade_log": "9f43661284bacfd8"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 20406.871921226753
+    "value": 20406.8719212
    },
-   "sha256": "efde5e1d94caaaab5ffeffb25ba24bd64cd10b0f5b0eba708bff3f33b137212b",
    "trades": 8
   },
   "k2-breakout": {
+   "fields": {
+    "annual_returns": "62ebb07118f438ea",
+    "buy_and_hold_curve": "501c4dbb30dae1f6",
+    "current_weights": "6c9750a9384da684",
+    "drawdown_curve": "26e07de4ea19945c",
+    "equity_curve": "afc3150e7147b33e",
+    "metrics": "9d245dc67f1fca1b",
+    "monthly_returns": "5813b60bb2606127",
+    "trade_log": "ffff20ccc9d84a8e"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 48272.68099585409
+    "value": 48272.6809959
    },
-   "sha256": "cfc3778b5f459424fd8760c4cfa486da6095f0a9a4930adee7b4ffbe85d30a3e",
    "trades": 19
   },
   "k2-rsi": {
+   "fields": {
+    "annual_returns": "4e93bf6ae8acaa5f",
+    "buy_and_hold_curve": "501c4dbb30dae1f6",
+    "current_weights": "ac38cbe27ac30634",
+    "drawdown_curve": "0dc5c7b95e9285db",
+    "equity_curve": "095ba0d8ab4de283",
+    "metrics": "7898dee62570ecbd",
+    "monthly_returns": "c7561171394df4a4",
+    "trade_log": "a271d1d26f4f79c3"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 9014.084605568212
+    "value": 9014.08460557
    },
-   "sha256": "12b8015caf77eb24682c29b9120fe1ecbf7d502c76ef92195c80bb4afe4337a2",
    "trades": 28
   },
   "low_volatility": {
+   "fields": {
+    "annual_returns": "da09e3600aeef3ab",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "1631b083793ecbd3",
+    "drawdown_curve": "5a284566410b148c",
+    "equity_curve": "a85c01620e529fdf",
+    "metrics": "0359febadef37cd7",
+    "monthly_returns": "5548a113b6a07887",
+    "trade_log": "5de10aa5402c5c16"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 54582.935049559004
+    "value": 54582.9350496
    },
-   "sha256": "8c6a1ddef15776f801c0f7ef3dfe64a242c6bd080946bc3d7574ff1407cbdbdf",
    "trades": 10
   },
   "momentum_rotation": {
+   "fields": {
+    "annual_returns": "94d1dc343fafeb2f",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "1631b083793ecbd3",
+    "drawdown_curve": "e78cd41a82996e98",
+    "equity_curve": "6c81ab76b6ad65dd",
+    "metrics": "cc0aceb5af16f586",
+    "monthly_returns": "9ddf4f60022d43fa",
+    "trade_log": "ae54402c21a690c0"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 157242.09249378307
+    "value": 157242.092494
    },
-   "sha256": "de1976d457de1f8f8dd31a15224611c1adbd02c71019d0dd7772f509210c9419",
    "trades": 51
   },
   "moving_average_filter-monthly": {
+   "fields": {
+    "annual_returns": "68b314e14ce1d8de",
+    "buy_and_hold_curve": "c03c60bbbd09fae8",
+    "current_weights": "da418d503d20371d",
+    "drawdown_curve": "fbf6f7b3a237bd8d",
+    "equity_curve": "b19aebaead07ff18",
+    "metrics": "1f8c0d90d3093fa7",
+    "monthly_returns": "9dee322ce4009eee",
+    "trade_log": "69f93731c64838b1"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 56545.57863650577
+    "value": 56545.5786365
    },
-   "sha256": "71a5041a1ca08143921a91502c455e288b696c3d4c54cc1288d0f5efcd2fb776",
    "trades": 56
   },
   "pairs_trading": {
+   "fields": {
+    "annual_returns": "3edb3520f3492546",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "92610035c0d0df34",
+    "drawdown_curve": "f591f788d11b1ca0",
+    "equity_curve": "8df996b0d69832aa",
+    "metrics": "c3eccc7e8f2c5222",
+    "monthly_returns": "ea96e2262f7ec3c5",
+    "trade_log": "b54a81146938b189"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 11830.469830798382
+    "value": 11830.4698308
    },
-   "sha256": "be1735bec16f9c5406f720194168ceaf80ee27117aa557124775bdef9dfe0187",
    "trades": 27
   },
   "portfolio_defensive_overlay": {
+   "fields": {
+    "annual_returns": "9e6e8a6fbb9f5702",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "df5674239f34869d",
+    "drawdown_curve": "3babdf80c8ac306f",
+    "equity_curve": "fbb29cdb6a20c20f",
+    "metrics": "9a5efd92a8d1f6a6",
+    "monthly_returns": "2a8e23c56222e4f0",
+    "trade_log": "c11d0eebe49b893a"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 38287.83702140208
+    "value": 38287.8370214
    },
-   "sha256": "92540aba3070088ad92afb07cd55f06d239c2e5808a6d1caccb754705c56ffa4",
    "trades": 41
   },
   "portfolio_rebalance_overlay": {
+   "fields": {
+    "annual_returns": "b28489b67c0cdcc3",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "7e7cfcf093f18e55",
+    "drawdown_curve": "94d95798b26e65fd",
+    "equity_curve": "1660905c38e6ae7b",
+    "metrics": "4b330812767dfb22",
+    "monthly_returns": "cb84386ac2e7aeb7",
+    "trade_log": "67fe552ea6176b3d"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 60576.215387577824
+    "value": 60576.2153876
    },
-   "sha256": "604926386550d9aed22d1fec68a64d209d389098a3dea22acb958eecffb9c884",
    "trades": 2
   },
   "portfolio_rotation_overlay": {
+   "fields": {
+    "annual_returns": "364d714ffd4239d6",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "c7d51b42b1367f2e",
+    "drawdown_curve": "6e1ffe8ed858a152",
+    "equity_curve": "8a83198836438b15",
+    "metrics": "17b8f50edaaa8c54",
+    "monthly_returns": "0bcb213983ee6c56",
+    "trade_log": "525529cb06025329"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 136243.86689711091
+    "value": 136243.866897
    },
-   "sha256": "d3d0181b2a6bfca469825ab179ae5c7773a8362313caad7dd488e42b0d06881a",
    "trades": 39
   },
   "sector_rotation": {
+   "fields": {
+    "annual_returns": "364d714ffd4239d6",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "c7d51b42b1367f2e",
+    "drawdown_curve": "6e1ffe8ed858a152",
+    "equity_curve": "8a83198836438b15",
+    "metrics": "17b8f50edaaa8c54",
+    "monthly_returns": "0bcb213983ee6c56",
+    "trade_log": "525529cb06025329"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 136243.86689711091
+    "value": 136243.866897
    },
-   "sha256": "d3d0181b2a6bfca469825ab179ae5c7773a8362313caad7dd488e42b0d06881a",
    "trades": 39
   },
   "short_term_reversal": {
+   "fields": {
+    "annual_returns": "99ad6d78f2923f01",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "22e15f64371029c5",
+    "drawdown_curve": "f9e50c7ed899d17b",
+    "equity_curve": "aa29839f31f1ce0b",
+    "metrics": "3781dc5b47c888fa",
+    "monthly_returns": "48afda48416af8ad",
+    "trade_log": "ff7bd47693c47138"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 8503.838639225836
+    "value": 8503.83863923
    },
-   "sha256": "90b7ece5fbf7a67def0996b07a595ce4092ea6a11615886c903f7e74d3124465",
    "trades": 610
   },
   "static_allocation": {
+   "fields": {
+    "annual_returns": "597c18b638b12705",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "174e854da56279ab",
+    "drawdown_curve": "f903b392864eb97b",
+    "equity_curve": "663484c9254d59fb",
+    "metrics": "e7129b473e2ecc9a",
+    "monthly_returns": "0bef2686fc7b57ac",
+    "trade_log": "b8e437c92e6e32a2"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 31513.166272956154
+    "value": 31513.166273
    },
-   "sha256": "b4a68e44342c1a299b7d8b8af67ed7e60fb033d57b456539c39d3dc73ce6e577",
    "trades": 2
   },
   "time_series_momentum": {
+   "fields": {
+    "annual_returns": "6b44a35b961a15f2",
+    "buy_and_hold_curve": "4f53cda18c2baa0c",
+    "current_weights": "7c0e45b290d86c8b",
+    "drawdown_curve": "e5d6759b23bca08c",
+    "equity_curve": "e205d941cbca8400",
+    "metrics": "e2ef374803705b16",
+    "monthly_returns": "9a80658146a47a7d",
+    "trade_log": "32f1eb9521768caf"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 13519.577041658085
+    "value": 13519.5770417
    },
-   "sha256": "9dc00d7de1f5062f4b417735f306e7861a3db65b53e97a2e42d35432edb6f995",
    "trades": 13
   },
   "vol_target-sizing": {
+   "fields": {
+    "annual_returns": "46f689ffbb917e2f",
+    "buy_and_hold_curve": "e3c8b3cc0910814d",
+    "current_weights": "542b4b01034a4236",
+    "drawdown_curve": "12ba46ccafc4eedb",
+    "equity_curve": "8b232c728d09aac9",
+    "metrics": "37b1ee0c56f12424",
+    "monthly_returns": "b24002c0d5cbe93c",
+    "trade_log": "2a6ab410ed32d63a"
+   },
    "last_equity": {
     "date": "2026-12-24",
-    "value": 9230.755137678727
+    "value": 9230.75513768
    },
-   "sha256": "48b4f68364124f46721deb6c10ccd7f4cf0d42d96bb8a77f680e2143388c166d",
    "trades": 34
   }
  },

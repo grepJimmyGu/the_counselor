@@ -136,15 +136,31 @@ def environment() -> Dict[str, str]:
     return {"numpy": numpy.__version__, "pandas": pandas.__version__}
 
 
+def _canonical(value: Any) -> Any:
+    """Floats to 12 significant digits. macOS and Linux agree on 22 of the
+    23 cases bit for bit; in one (a rolling standard deviation) they differ in
+    the last digits. The engine change is compared bit for bit on one machine
+    (see the module doc); across machines, 12 digits is the guarantee."""
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, dict):
+        return {k: _canonical(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_canonical(v) for v in value]
+    return value
+
+
+FIELDS = ("equity_curve", "buy_and_hold_curve", "drawdown_curve", "trade_log", "metrics", "annual_returns",
+          "monthly_returns", "current_weights")
+
+
 def _digest(result) -> Dict[str, Any]:
     payload = result.model_dump(mode="json")
-    kept = {k: payload.get(k) for k in ("equity_curve", "buy_and_hold_curve", "drawdown_curve", "trade_log",
-                                         "metrics", "annual_returns", "monthly_returns", "current_weights")}
-    text = json.dumps(kept, sort_keys=True, default=str)
+    hashes = {f: hashlib.sha256(json.dumps(_canonical(payload.get(f)), sort_keys=True, default=str).encode())
+              .hexdigest()[:16] for f in FIELDS}
     curve = payload.get("equity_curve") or []
-    return {"sha256": hashlib.sha256(text.encode()).hexdigest(),
-            "trades": len(payload.get("trade_log") or []),
-            "last_equity": curve[-1] if curve else None}
+    return {"fields": hashes, "trades": len(payload.get("trade_log") or []),
+            "last_equity": _canonical(curve[-1]) if curve else None}
 
 
 async def run_all(db) -> Dict[str, Any]:
