@@ -112,6 +112,12 @@ Railway variables, secrets. It ends when Slice L is done.
   30/70 and MACD-above-signal each only if a read source states it as a rule
   the engine runs exactly.
 
+- **D19** Today asks about all of the user's cards, not only those on screen,
+  so "unusual first" can bring up a stock from further down and the line's
+  count is the user's real number of stocks.
+- **D20** L3 starts now, before L5's table: the rule test stays reachable
+  through the third prepared question, so nothing becomes unreachable.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -230,6 +236,21 @@ Railway variables, secrets. It ends when Slice L is done.
   one machine, to 1 in 10^9 across machines, equal trades). **Rule list sent
   back (D18).** Not merged. Timings reported on synthetic bars: one rule 0.06
   to 0.09 s, six rules 0.4 s, a stored table 0.5 ms.
+
+- 09:25 #472 at 67dec96: D17 is on the server in one place
+  (`NEW_FILING_DAYS = 7`, `finding_is_new` in routes/unusual_today.py); the
+  row gains `finding_filed`, `finding_new`, `unusual_new`; `unusual` keeps its
+  meaning. Backend 3,877 passed, `swift test` 578 passed, build succeeded.
+- 09:38 **#472 merged → `53ef030`.** GitHub: API agreement and Postgres passed;
+  both Mac jobs cancelled after 15 minutes queued, no failed step. Deployed by
+  09:39.
+- 09:40 #472 on production: one POST for eight symbols, signed out, read the
+  rows stored earlier: 5 "unusual" by the old meaning, 2 by the new one. On
+  the real account Today reads "2 of your 8 stocks have something new: 2
+  unusual at the close on Dec 24."; the mark opens Ask for that stock with the
+  price question open. **Seen: the count's "8" is the cards asked about, not
+  the account's 21 (D19).**
+- 09:41 L3 and the D19 fix handed to the phone builder as one PR.
 
 ## Found outside Slice L
 
