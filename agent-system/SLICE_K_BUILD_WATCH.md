@@ -346,6 +346,37 @@ followed. From here the merge command is gated on the check's result.
 Jimmy's account into the repository's docs; the permission check refused the
 commit, rightly. Account details stay out of files, logs and messages.
 
+### K3b, #463: merged 2026-12-28 12:02am PST as `312efee`
+
+At 14a845f (contains main cae188e): backend 3,813, phone 561, simulator build
+passed on the planner's machine; GitHub's API-agreement and Postgres checks
+passed, and this time the merge command ran only after they did.
+
+### A paper bot is running on production (deployed 2026-12-28 12:05am PST)
+
+From a phone build of main, signed in as Jimmy: AAPL Price, "Test a rule on
+AAPL", default rule (above its 200-day average), ten years ($57,195 under the
+rule against $128,900 held; 26 trades, 10 gained, 16 lost; lower than holding
+in 8 of 11 years: the rule lost to holding here, and the screen says so).
+Then "Run this rule as a paper bot", $10,000. The server answered "Deployed.
+It first judges at the close on Mon, Dec 28, 2026." Plans shows the section
+"PAPER BOTS · MADE-UP MONEY" with the bot at $10,000, in cash, not yet
+judged. Apple is above its 200-day average, so the first judgement should
+buy at Monday's close. A check is scheduled for 3:47pm PST.
+Also seen on that build: K5a's row on Apple's Financials, "The company's
+release, Nov 2, 2026 · 1 day before its 10-K".
+
+### A defect found in K4 on production, 12:04am PST: sent to its builder
+
+"AAPL closed 10.8% above its 200-day average ... It has been at least this
+far below on 46% of days": the two sentences contradict. The side is taken
+against the indicator's own median while the word assumes the value's sign
+(the planner's reading, not traced). A fix PR was asked for.
+
+| Decision | |
+|---|---|
+| D38 | The bot left running on Jimmy's account is AAPL, not NVDA as first said: Apple is above its 200-day average so the first close should produce a simulated buy to check, where an NVDA bot would sit in cash and show nothing |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
