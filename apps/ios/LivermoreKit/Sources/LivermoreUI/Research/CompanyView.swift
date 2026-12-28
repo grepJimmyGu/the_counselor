@@ -275,6 +275,15 @@ struct CompanyView: View {
                         Card { SkeletonBlock(height: 120) }
                     }
                     PriceContextCard(overview: overview, read: read, trend: trend, price: price)
+                    // Slice K2: a simple rule over the stock's history.
+                    Card {
+                        NavigationLink { RuleTestView(symbol: symbol, historyStart: history?.stock.first?.date) } label: {
+                            MoreRow(title: "Test a rule on \(symbol)", detail: "A simple rule over its history, beside holding it",
+                                    systemImage: "clock.arrow.circlepath")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("test-a-rule")
+                    }
                 }
                 // Revamp A4: the "Decide yourself / Let a rule decide" card
                 // that ended both tabs is gone.

@@ -37,12 +37,20 @@ struct PlansTab: View {
             .navigationDestination(for: UncoveredHoldingsRoute.self) { _ in UncoveredHoldingsView() }
             .navigationDestination(for: HoldingRoute.self) { HoldingPricesView(symbol: $0.symbol) }
             .navigationDestination(for: String.self) { CompanyView(symbol: $0) }
+            .navigationDestination(for: RuleTestRoute.self) { RuleTestView(symbol: $0.symbol, historyStart: $0.historyStart) }
             .toolbar { ToolbarItem(placement: .primaryAction) { AccountButton() } }
             .refreshable { await session.plans.refresh() }
             #if DEBUG
             // `-demoYourTrading`: open "Your trading" at launch, for screenshots.
             .onAppear {
                 let args = ProcessInfo.processInfo.arguments
+                // `-demoRuleTestOpen` (K2): NVDA's page, then "Test a rule".
+                if path.isEmpty, args.contains("-demoRuleTestOpen") {
+                    path.append("NVDA")
+                    // `-demoRuleTestYoung`: as if its prices began four months ago.
+                    let young = args.contains("-demoRuleTestYoung") ? Date().addingTimeInterval(-120 * 86_400) : nil
+                    path.append(RuleTestRoute(symbol: "NVDA", historyStart: young))
+                }
                 if path.isEmpty, args.contains("-demoYourTrading") {
                     path.append(YourTradingRoute())
                     // `-demoHoldings` (H3b): on to the holdings with no kept
