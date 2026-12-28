@@ -92,14 +92,29 @@ struct UnusualTodayTests {
     func summaryNotChecked() {
         let rows = byID([checked("NVDA", scan: true), notChecked("AMZN"), notChecked("SPAXX", UnusualToday.notCovered)])
         #expect(UnusualToday.summary(symbols: ["NVDA", "AMZN", "SPAXX"], rows: rows, own: true, signedIn: true)
-                == "1 of your 1 stock has something new: 1 unusual at the close on Dec 24. 1 will be checked after today's close. 1 isn't a stock Livermore checks.")
+                == "1 of your 3 stocks has something new: 1 unusual at the close on Dec 24. 1 will be checked after today's close. 1 isn't a stock Livermore checks.")
         #expect(UnusualToday.summary(symbols: ["NVDA", "AMZN"], rows: rows, own: true, signedIn: false)
-                == "1 of your 1 stock has something new: 1 unusual at the close on Dec 24. Sign in so Livermore can check the other 1 now.")
+                == "1 of your 2 stocks has something new: 1 unusual at the close on Dec 24. Sign in so Livermore can check the other 1 now.")
         let none = byID([notChecked("AMZN"), notChecked("TSLA")])
         #expect(UnusualToday.summary(symbols: ["AMZN", "TSLA"], rows: none, own: true, signedIn: true)
-                == "None of your stocks has been checked yet. They will be checked after today's close.")
+                == "None of your 2 stocks has been checked yet. They will be checked after today's close.")
         #expect(UnusualToday.summary(symbols: ["AMZN"], rows: none, own: true, signedIn: false)?.contains("Sign in") == true)
         #expect(UnusualToday.summary(symbols: ["AMZN"], rows: [:], own: true, signedIn: true) == nil)
+    }
+
+    @Test("REGRESSION: the line counts every card, not the ones checked so far")
+    func summaryCountsEveryCard() {
+        // A real account with 21 cards read "of your 8 stocks" (L3 review).
+        let symbols = (1...21).map { "S\($0)" }
+        var list = (1...8).map { checked("S\($0)") }
+        list[0] = checked("S1", scan: true)
+        list[1] = checked("S2", scan: true)
+        let rows = byID(list)   // S9 to S21: no row yet, or not checked
+        #expect(UnusualToday.summary(symbols: symbols, rows: rows, own: true, signedIn: true)
+                == "2 of your 21 stocks have something new: 2 unusual at the close on Dec 24. 13 will be checked after today's close.")
+        let quiet = byID((1...8).map { checked("S\($0)") })
+        #expect(UnusualToday.summary(symbols: symbols, rows: quiet, own: true, signedIn: true)
+                == "Nothing new in the 8 of your 21 stocks checked so far: no unusual reading at the close on Dec 24, and no new filing with anything unusual. 13 will be checked after today's close.")
     }
 
     @Test("rows from two sessions name both closes, never pretending they are one")
@@ -165,33 +180,52 @@ struct UnusualTodayTests {
 
     // MARK: The store
 
-    @Test("rows are read once a session; a 'not checked' one is asked once more, never a third time")
+    @Test("signed in, a 'not checked' row is asked again once per load, three times at most; answered ones never")
     func storeCalls() async {
         let transport = MockTransport()
         transport.stub(op, .json(status: 200, #"{"session_date":"2026-12-24","rows":[\#(rowJSON("NVDA", unusual: true, finding: true)),{"symbol":"AMZN","status":"not_checked","message":"Checked after today's close."},{"symbol":"SPAXX","status":"not_checked","message":"Livermore doesn't check this stock."}],"checked":1,"unusual":1}"#))
         let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
         let store = session.unusualToday
-        await store.load(["NVDA", "AMZN", "SPAXX"])
+        for _ in 0..<6 { await store.load(["NVDA", "AMZN", "SPAXX"], signedIn: true) }
         #expect(store.rows["NVDA"]?.unusual == true && store.hasRead)
-        await store.load(["NVDA", "AMZN", "SPAXX"])
-        await store.load(["NVDA", "AMZN", "SPAXX"])
         let sent = transport.requests.filter { $0.operationID == op }.map(\.body)
-        #expect(sent.count == 2)
-        // The second asks for AMZN only: answered rows and an uncovered fund are not asked again.
-        #expect(sent.last?.contains("AMZN") == true && sent.last?.contains("NVDA") == false && sent.last?.contains("SPAXX") == false)
+        #expect(sent.count == 1 + UnusualTodayStore.notCheckedTries)
+        // Later ones ask for AMZN only: answered rows and an uncovered fund are not asked again.
+        #expect(sent.dropFirst().allSatisfy { $0.contains("AMZN") && !$0.contains("NVDA") && !$0.contains("SPAXX") })
         #expect(store.ordered.isEmpty)
         store.settleOrder()
         #expect(store.ordered == ["NVDA"])
+    }
+
+    @Test("signed out the server computes nothing, so nothing is asked again")
+    func storeSignedOut() async {
+        let transport = MockTransport()
+        transport.stub(op, .json(status: 200, #"{"session_date":"2026-12-24","rows":[{"symbol":"AMZN","status":"not_checked","message":"Checked after today's close."}],"checked":0,"unusual":0}"#))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
+        for _ in 0..<3 { await session.unusualToday.load(["AMZN"], signedIn: false) }
+        #expect(transport.requests.filter { $0.operationID == op }.count == 1)
+    }
+
+    @Test("every card is asked for, in requests of at most 60")
+    func storeChunks() async {
+        let transport = MockTransport()
+        transport.stub(op, .json(status: 200, #"{"session_date":"2026-12-24","rows":[],"checked":0,"unusual":0}"#))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
+        await session.unusualToday.load((1...70).map { "S\($0)" }, signedIn: true)
+        let sizes = transport.requests.filter { $0.operationID == op }
+            .compactMap { try? JSONSerialization.jsonObject(with: Data($0.body.utf8)) as? [String: Any] }
+            .map { ($0["symbols"] as? [String])?.count ?? 0 }
+        #expect(sizes == [60, 10])
     }
 
     @Test("a failed read says so once, and is tried once more")
     func storeFailure() async {
         let transport = MockTransport()   // no stub: every call fails
         let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
-        await session.unusualToday.load(["NVDA"])
+        await session.unusualToday.load(["NVDA"], signedIn: true)
         #expect(session.unusualToday.failed && session.unusualToday.hasRead)
-        await session.unusualToday.load(["NVDA"])
-        await session.unusualToday.load(["NVDA"])
+        await session.unusualToday.load(["NVDA"], signedIn: true)
+        await session.unusualToday.load(["NVDA"], signedIn: true)
         #expect(transport.requests.filter { $0.operationID == op }.count == 2)
     }
 }

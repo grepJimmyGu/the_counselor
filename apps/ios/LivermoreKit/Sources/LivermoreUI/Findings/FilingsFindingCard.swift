@@ -2,8 +2,8 @@ import LivermoreAPI
 import LivermoreKit
 import SwiftUI
 
-// The filings finding (K1). Shared by the stock page's Financials and by Ask's
-// first prepared question (Slice L, L1b); it leaves the stock page in L3.
+// The filings finding (K1). Since Slice L3 it is shown in Ask, under the first
+// prepared question; the stock page reaches it through its "Ask about" row.
 
 /// Where the quarterly filing analysis stands for a company.
 enum FilingsState {
