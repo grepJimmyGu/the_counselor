@@ -298,19 +298,16 @@ struct CompanyView: View {
                     financials(overview, price)
                 case .price:
                     PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
-                    if let history, let read {
+                    if let read {
                         SetupCard(read: read, isLive: endsLive)
-                        HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
-                        TrendModelCard(closes: history.stock)
-                        if let levels { LevelsCard(levels: levels, isLive: quote != nil) }
-                        // Revamp A4: the entry and exit test card is gone; the
-                        // trade screen, from the bottom bar, replaces it.
                     } else if historyFailed {
                         Card { Notice(text: "The price history isn't available right now, so the signals and models can't be worked out.", systemImage: "chart.line.downtrend.xyaxis") }
                     } else {
                         Card { SkeletonBlock(height: 120) }
                     }
-                    PriceContextCard(overview: overview, read: read, trend: trend, price: price)
+                    // D30: the scan and "Test a rule" sit under the chart and
+                    // the setup, on the first or second screen; they were at
+                    // the very bottom, four screens down.
                     // Slice K4: what is unusual today, against its own history.
                     SignalScanCard(state: signalScan, symbol: symbol, historyStart: history?.stock.first?.date)
                     // Slice K2: a simple rule over the stock's history.
@@ -322,6 +319,14 @@ struct CompanyView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("test-a-rule")
                     }
+                    if let history, let read {
+                        HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
+                        TrendModelCard(closes: history.stock)
+                        if let levels { LevelsCard(levels: levels, isLive: quote != nil) }
+                        // Revamp A4: the entry and exit test card is gone; the
+                        // trade screen, from the bottom bar, replaces it.
+                    }
+                    PriceContextCard(overview: overview, read: read, trend: trend, price: price)
                 }
                 // Revamp A4: the "Decide yourself / Let a rule decide" card
                 // that ended both tabs is gone.
