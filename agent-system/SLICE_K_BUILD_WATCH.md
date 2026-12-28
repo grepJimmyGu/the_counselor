@@ -278,6 +278,23 @@ fixed line under "What followed": it is not a forecast and the cases overlap.
 | D33 | K5b ("this stock and you") goes to the K2/K4 builder. A card on the Price section, only for a signed-in user who holds or has traded the stock: share of the account first, cost against price, the prices they set, their own record with the stock. Facts with dates only; nothing about tax, account type or horizon unless the data is there; no word that judges the size of a position; the data never leaves the app or enters a log, an event or a fixture |
 | D34 | K5b must not trigger a fresh broker read when a company page opens; it shows the read time it has and says when that is over a day old |
 
+### K4 checked on production and on a signed-in phone build, 11:29pm PST
+
+Route, Nvidia, all 27 years of stored bars: as of 2026-12-24 nothing is
+unusual, last unusual 2026-12-22; 28.2% below the 200-day average, at least
+this far below on 11% of days since Nov 2000 in 16 earlier runs; 0.2 s. With
+`as_of=2026-12-15`: volatility 134% a year (1.8% of days, 5 runs) and the
+12-day average 10.4% below the 26-day (1.8%, 9 runs, the two distance
+readings listed under it). Phone: the card sits under the chart and setup
+card with "Test a rule" beneath it.
+
+### K5a, #462: verified on a local merge with main; waiting for one push
+
+Git merges it cleanly with main after K4. On that merged tree: backend
+3,809, phone 538, simulator build passed; backend code as reviewed. The API
+file could not be confirmed locally (the planner's machine disagrees with CI
+on main itself), so the builder merges main and GitHub's check decides.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
