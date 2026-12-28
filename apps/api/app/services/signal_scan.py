@@ -70,10 +70,8 @@ class Candidate:
     # 200-day average is also far below its 50-day one, with a negative
     # oscillator): only the family's rarest is shown.
     family: str = ""
-    # How the value reads in a sentence, and the words for its two sides.
+    # How the value reads in the sentence's first half.
     phrase: Callable[[float], str] = lambda v: f"{v:.1f}"
-    high_word: str = "high"
-    low_word: str = "low"
 
 
 def _pct(v: float, decimals: int = 1) -> str:
@@ -98,42 +96,33 @@ def _side(v: float, above: str, below: str) -> str:
 CANDIDATES: List[Candidate] = [
     # Trend and distance: one fact, said several ways.
     Candidate("distance_200", "Distance from the 200-day average", _distance(200), family="trend",
-              phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 200-day average",
-              high_word="far above", low_word="far below"),
+              phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 200-day average"),
     Candidate("distance_50", "Distance from the 50-day average", _distance(50), family="trend",
-              phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 50-day average",
-              high_word="far above", low_word="far below"),
+              phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 50-day average"),
     Candidate("ppo", "12-day against 26-day average", _provider(tsp.PpoSignalProvider), family="trend",
-              phrase=lambda v: f"'s 12-day average was {_pct(v)} {_side(v, 'above', 'below')} its 26-day average",
-              high_word="far above", low_word="far below"),
+              phrase=lambda v: f"'s 12-day average was {_pct(v)} {_side(v, 'above', 'below')} its 26-day average"),
     Candidate("roc", "20-day change", _provider(tsp.RocSignalProvider), family="trend",
-              phrase=lambda v: f" closed {'up' if v >= 0 else 'down'} {_pct(v)} over 20 sessions",
-              high_word="far up", low_word="far down"),
+              phrase=lambda v: f" closed {'up' if v >= 0 else 'down'} {_pct(v)} over 20 sessions"),
     Candidate("tsmom", "12-month change, last month left out", _provider(tsp.TimeSeriesMomentumSignalProvider),
               family="trend",
-              phrase=lambda v: f" was {'up' if v >= 0 else 'down'} {_pct(v * 100)} over the 12 months to a month before",
-              high_word="far up", low_word="far down"),
+              phrase=lambda v: f" was {'up' if v >= 0 else 'down'} {_pct(v * 100)} over the 12 months to a month before"),
     # RSI is the share of up-moves in its smoothed average moves.
     Candidate("rsi", "Share of up-moves (14-day RSI)", _provider(tsp.RsiSignalProvider), family="trend",
               phrase=lambda v: f"'s gains made up {v:.0f}% of its daily moves, up and down, over about the last 14 sessions (its 14-day RSI)"),
     # Range and volatility.
     Candidate("bb_bandwidth", "Width of its 20-day band", _provider(tsp.BbBandwidthSignalProvider), family="range",
-              phrase=lambda v: f"'s band two standard deviations either side of its 20-day average was {_pct(v * 100)} of the price wide",
-              high_word="wide", low_word="narrow"),
+              phrase=lambda v: f"'s band two standard deviations either side of its 20-day average was {_pct(v * 100)} of the price wide"),
     Candidate("natr", "Average daily range", _provider(tsp.NatrSignalProvider), family="range",
-              phrase=lambda v: f"'s daily range averaged {_pct(v)} of its price over 14 sessions",
-              high_word="wide", low_word="narrow"),
+              phrase=lambda v: f"'s daily range averaged {_pct(v)} of its price over 14 sessions"),
     Candidate("realized_vol", "21-day volatility", _provider(tsp.RealizedVolSignalProvider), family="range",
               phrase=lambda v: f"'s 21-day volatility was {_pct(v * 100, 0)} a year"),
     # The 52-week pair.
     Candidate("distance_52w_high", "Distance from the 52-week high", _provider(tsp.DistanceTo52wHighProvider),
               family="year",
-              phrase=lambda v: " closed at its 52-week high" if v >= -0.05 else f" closed {_pct(v)} below its 52-week high",
-              high_word="close to its high", low_word="far below its high"),
+              phrase=lambda v: " closed at its 52-week high" if v >= -0.05 else f" closed {_pct(v)} below its 52-week high"),
     Candidate("distance_52w_low", "Distance from the 52-week low", _provider(tsp.DistanceTo52wLowProvider),
               family="year",
-              phrase=lambda v: " closed at its 52-week low" if v <= 0.05 else f" closed {_pct(v)} above its 52-week low",
-              high_word="far above its low", low_word="close to its low"),
+              phrase=lambda v: " closed at its 52-week low" if v <= 0.05 else f" closed {_pct(v)} above its 52-week low"),
     # Volume. The money flow index is the share of price-weighted volume on
     # days the price rose.
     Candidate("rvol", "Volume against its 20-day average", _provider(tsp.RvolSignalProvider), volume_based=True,
@@ -143,8 +132,7 @@ CANDIDATES: List[Candidate] = [
               phrase=lambda v: f" traded {v:.0f}% of its dollar volume over 14 sessions on days its price rose"),
     # Trend strength.
     Candidate("adx", "Trend strength (ADX)", _provider(tsp.AdxSignalProvider), family="strength",
-              phrase=lambda v: f"'s 14-day ADX, a 0-to-100 gauge of how strongly its price trended either way, was {v:.0f}",
-              high_word="strong", low_word="weak"),
+              phrase=lambda v: f"'s 14-day ADX, a 0-to-100 gauge of how strongly its price trended either way, was {v:.0f}"),
 ]
 
 # Always reported, unusual or not.
@@ -335,11 +323,15 @@ def sentence(symbol: str, c: Candidate, r: Reading) -> str:
     """Facts and dates only: what it closed at, how often it has been at
     least this extreme since when, in how many earlier runs."""
     lead = f"{symbol}{c.phrase(r.value)} on {_day(r.as_of)}."
-    word = c.high_word if r.side == "high" else c.low_word
+    # Counted against the indicator's own median, not zero: a stock that
+    # usually sits 25% above its 200-day average is on its LOW side at
+    # +10.8%. So the words say which way is counted and assume no sign
+    # ("far below" contradicted "closed 10.8% above").
+    counted = "at or above this" if r.side == "high" else "at or below this"
     runs = r.earlier_runs
     runs_text = "no earlier run" if runs == 0 else f"{runs} earlier {'run' if runs == 1 else 'runs'}"
     since = f"{r.history_start:%b} {r.history_start.year}"
-    rest = f" It has been at least this {word} on {_share(r.share)} of days since {since}, in {runs_text}."
+    rest = f" It has been {counted} on {_share(r.share)} of days since {since}, in {runs_text}."
     # One minus sign, the app's, wherever a negative figure is printed.
     return re.sub(r"(?<![\w])-(?=\d)", "\u2212", lead + rest)
 

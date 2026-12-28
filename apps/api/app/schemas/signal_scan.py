@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 
 class SignalScanRun(BaseModel):
-    """One earlier run at least this extreme, and what the price did after it."""
+    """One earlier run on the same side of the median, at or beyond this value, and what the price did after it."""
     start: date
     close: float
     change_20: Optional[float] = None        # adjusted close 20 sessions later, as a fraction
@@ -29,7 +29,7 @@ class SignalScanReading(BaseModel):
     value: float
     as_of: date
     side: str                                 # "high" | "low": the side of its own median
-    share_of_days: float                      # at least this extreme
+    share_of_days: float                      # at or beyond this, on its side of its own median
     days: int                                 # days in the history used
     earlier_runs: int                         # separate earlier runs (split after 10 quiet sessions)
     recent_runs: list[date]                   # their start dates, latest first (up to 5)

@@ -252,3 +252,53 @@ def test_the_route_reads_only_no_write_no_provider_call(db, monkeypatch):
     assert db.query(PriceBar).filter(PriceBar.symbol == "SCAN").count() == before
     # The same last bar: the cached answer.
     assert route.get_signal_scan("SCAN", as_of=None, years=None, db=db) is response
+
+
+# ── Side words that assume no sign ───────────────────────────────────────────
+
+def _side_case(key: str, usual: float, today: float) -> str:
+    """A reading of `key` whose history sits around `usual` and is `today`
+    now, worded as the scan words it."""
+    f = _walk()
+    rng = np.random.default_rng(3)
+    values = pd.Series(usual + rng.normal(0, abs(usual) * 0.2 + 0.01, len(f)), index=f.index)
+    values.iloc[-1] = today
+    c = next(c for c in svc.CANDIDATES if c.key == key)
+    r = svc._assess(c, values, f["close"].to_numpy(), f.index, len(f) - 1, with_followed=False,
+                    early=np.zeros(len(f), bool))
+    r.sentence = svc.sentence("AAPL", c, r)
+    return r
+
+
+@pytest.mark.parametrize("key, phrase", [("distance_200", "200-day"), ("distance_50", "50-day")])
+def test_REGRESSION_above_its_average_on_the_low_side_is_not_called_below(key, phrase):
+    """Production, Dec 24, 2026: "AAPL closed 10.8% above its 200-day
+    average … It has been at least this far below on 46% of days". The side
+    is counted against AAPL's own median (usually further above), so +10.8%
+    is its low side; the words must not say "below" of a value above."""
+    r = _side_case(key, usual=0.30, today=0.108)
+    assert r.side == "low"
+    assert f"closed 10.8% above its {phrase} average" in r.sentence
+    assert "It has been at or below this on" in r.sentence
+    assert "far below" not in r.sentence and "far above" not in r.sentence
+
+
+def test_below_its_average_on_the_high_side_is_not_called_above():
+    """The opposite case: a stock that usually sits 30% below its 200-day
+    average, now 5% below, is on its HIGH side."""
+    r = _side_case("distance_200", usual=-0.30, today=-0.05)
+    assert r.side == "high"
+    assert "closed 5.0% below its 200-day average" in r.sentence.replace("\u2212", "-")
+    assert "It has been at or above this on" in r.sentence
+    assert "far above" not in r.sentence
+
+
+def test_every_indicator_words_both_sides_without_a_sign():
+    f = _walk()
+    for c in svc.CANDIDATES:
+        for side in ("high", "low"):
+            r = svc.Reading(key=c.key, label=c.label, value=0.05, as_of=date(2026, 12, 24), side=side, share=0.3,
+                            days=6000, earlier_runs=7, recent_runs=[], record_value=0.0, record_date=date(2020, 1, 2),
+                            history_start=date(2000, 11, 1), unusual=False, ignored=None)
+            rest = svc.sentence("AAPL", c, r).split(". It has been ", 1)[1]
+            assert rest.startswith("at or above this on" if side == "high" else "at or below this on"), (c.key, rest)

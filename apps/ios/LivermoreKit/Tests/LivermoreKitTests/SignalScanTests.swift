@@ -72,6 +72,12 @@ struct SignalScanTests {
         #expect(reading.runsText == "1 earlier run")
         reading.earlierRuns = 0
         #expect(reading.runsText == "no earlier run")
+        // The side words assume no sign: the low side of a stock that is
+        // usually far above its average can still be above it.
+        reading.side = "low"
+        #expect(reading.counted == "at or below this")
+        reading.side = "high"
+        #expect(reading.counted == "at or above this")
     }
 
     @Test("figures: one minus sign, shares by size, each indicator in its own unit")

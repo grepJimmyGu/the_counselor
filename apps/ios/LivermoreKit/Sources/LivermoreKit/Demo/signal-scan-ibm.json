@@ -103,7 +103,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM's 21-day volatility was 51% a year on Dec 15, 2026. It has been at least this high on 4.3% of days since Nov 2000, in 10 earlier runs.",
+   "sentence": "IBM's 21-day volatility was 51% a year on Dec 15, 2026. It has been at or above this on 4.3% of days since Nov 2000, in 10 earlier runs.",
    "family": "range",
    "also": [
     "Width of its 20-day band"
@@ -214,7 +214,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM's 12-day average was 3.5% above its 26-day average on Dec 15, 2026. It has been at least this far above on 1.7% of days since Nov 2000, in 11 earlier runs.",
+   "sentence": "IBM's 12-day average was 3.5% above its 26-day average on Dec 15, 2026. It has been at or above this on 1.7% of days since Nov 2000, in 11 earlier runs.",
    "family": "trend",
    "also": []
   }
@@ -505,7 +505,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM closed 9.6% above its 200-day average on Dec 15, 2026. It has been at least this far above on 24% of days since Nov 2000, in 41 earlier runs.",
+   "sentence": "IBM closed 9.6% above its 200-day average on Dec 15, 2026. It has been at or above this on 24% of days since Nov 2000, in 41 earlier runs.",
    "family": "trend",
    "also": []
   },
@@ -842,7 +842,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM closed 7.8% above its 50-day average on Dec 15, 2026. It has been at least this far above on 10% of days since Nov 2000, in 49 earlier runs.",
+   "sentence": "IBM closed 7.8% above its 50-day average on Dec 15, 2026. It has been at or above this on 10% of days since Nov 2000, in 49 earlier runs.",
    "family": "trend",
    "also": []
   }

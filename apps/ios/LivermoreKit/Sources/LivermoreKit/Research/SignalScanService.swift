@@ -109,6 +109,13 @@ extension Components.Schemas.SignalScanReading {
         }
     }
 
+    /// Which way the days are counted, in the server's words: against the
+    /// indicator's own median, so with no sign assumed. "at or below this"
+    /// for a reading on its low side (which can still be "above its average").
+    public var counted: String {
+        side == "high" ? "at or above this" : "at or below this"
+    }
+
     /// Whether VoiceOver and the detail screen can compare what followed:
     /// the backend withholds that judgement below five earlier runs.
     public var canCompare: Bool {
