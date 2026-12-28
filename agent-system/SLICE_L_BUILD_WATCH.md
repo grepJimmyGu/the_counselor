@@ -92,6 +92,15 @@ Railway variables, secrets. It ends when Slice L is done.
 - **D16** "Deploy as a paper bot" is not offered for a rule whose daily
   judgement the bot cannot replay exactly.
 
+- **D17** The planner's design was wrong and is corrected. The plan marked a
+  card for either finding. On a real account that marked 6 of 8 stocks,
+  because a lead in a quarterly filing filed weeks ago (K1 finds one for about
+  half of all companies) marks the same card every day. On Today a card is
+  marked and counted only for an unusual indicator reading at the row's close,
+  or a filing lead whose filing was filed within 7 calendar days of the row's
+  session. Older filing leads stay in Ask. The mark says which: "Unusual at
+  the close" or "New filing, filed {date}".
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -194,6 +203,14 @@ Railway variables, secrets. It ends when Slice L is done.
   the pullback rule held 159 days where the published rule holds 315. Four of
   the eight rules at most run exactly today. Decision D15 sent.
 
+- 09:15 #472 (L1b part 2, head bf689e6) reviewed: `swift test` 577 passed, build
+  succeeded; run on a real account against production. The on-demand path
+  filled the rows (this writes `unusual_checks` rows on production, as the
+  route is built to); marks, summary line, the mark's tap and the sample all
+  work. First paint on the real account, three launches each: 2,280 / 3,082 /
+  2,234 ms against 3,012 / 2,186 / 2,790 ms for main. **Sent back for D17.**
+  Not merged.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
@@ -202,6 +219,10 @@ Railway variables, secrets. It ends when Slice L is done.
   measured for closes; unassigned.
 
 ## Slips
+
+- D17: the plan's "unusual today" rule would have marked most cards every
+  day. Not caught on paper or in -demo; caught on the first real-account run.
+
 
 - Wrote "07:40" for the merge appointment before running `date`; it was 07:28.
   Corrected in the plan the same minute.
