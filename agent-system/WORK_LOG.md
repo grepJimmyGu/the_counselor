@@ -72,9 +72,9 @@ with #453. Not verified: Jimmy's real record, VoiceOver on a device.
 by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 `range_below_floor`, SHY still rated. `main` is at `6aac0f0`. Not verified:
 `dividend_amount` on production's ex-dividend bars.
-**Open PRs:** #399 (these docs) only.
+**Open PRs:** #399 (these docs); a closed-day guard fix is expected from the builder.
 
-**Slice K (research agent) is being built, 2026-12-27 on.** Jimmy appointed
+**Slice K (research agent): every PR merged by 2026-12-28 12:14am PST (#456 to #465, `main` c99ffa1).** Left: the paper bot's first judgement after Monday's close; the closed-day guard fix for BTCUSD (not Slice K, waits for Jimmy). How it was built: Jimmy appointed
 the planner to run it to completion: decide, review and merge Slice K pull
 requests, with builders doing the work. Order and slices: `docs/RESEARCH_AGENT_PLAN.md`
 §9b-3. Decisions, reviews and merges: `agent-system/SLICE_K_BUILD_WATCH.md`.

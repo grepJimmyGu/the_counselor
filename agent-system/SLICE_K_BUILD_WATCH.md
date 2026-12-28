@@ -377,6 +377,31 @@ against the indicator's own median while the word assumes the value's sign
 |---|---|
 | D38 | The bot left running on Jimmy's account is AAPL, not NVDA as first said: Apple is above its 200-day average so the first close should produce a simulated buy to check, where an NVDA bot would sit in cash and show nothing |
 
+### K4 wording fix, #465: merged 2026-12-28 12:14am PST as `c99ffa1`; live 12:15am
+
+Cause, as the builder confirmed: the side is taken against the indicator's
+own median while the words assumed the value's sign; an unusual reading
+could carry the contradiction too, not only the two "always" rows. Fix: the
+second sentence now says "at or below this" or "at or above this" for every
+candidate, and the side words are deleted. Planner's checks: its own made-up
+stock that usually sits far above its average and is now slightly above
+reads coherently; backend 3,817, phone 561, build; both Linux checks passed
+on GitHub before the merge. Production now reads "AAPL closed 10.8% above
+its 200-day average ... It has been at or below this on 46% of days".
+
+## Slice K: every pull request is merged (2026-12-28 12:14am PST)
+
+K0 #456, K0b #457, K1 #458, K2 #459, K3a #460, K4 #461, K5a #462, K3b #463,
+K5b #464, K4 wording #465. `main` is `c99ffa1`.
+Still open inside Slice K: the paper bot's first judgement after Monday's
+close (check scheduled for 3:47pm PST). The planner's authority to merge
+covers Slice K only and has nothing left to merge.
+
+## The queue for after Slice K: handed over 12:16am PST
+
+The closed-day guard and BTCUSD: brief sent to the K2/K4 builder. It is not
+Slice K: the PR is opened and waits for Jimmy to name it.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
