@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from typing import Dict, Optional
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -116,8 +117,10 @@ class PriceDataService:
     ) -> pd.DataFrame:
         """
         Returns a DataFrame indexed by datetime, columns: open/high/low/close/adjusted_close/volume/
-        split_coefficient. Prices and volume are as the provider sent them (raw); indicators read
-        them through technical_signal_providers.adjusted_ohlcv.
+        split_coefficient/splits_after_end. Prices and volume are as the provider sent them (raw);
+        indicators read them through technical_signal_providers.adjusted_ohlcv.
+        `splits_after_end` is the product of split coefficients after `end_date` (one value,
+        repeated), so volume can be put in today's shares.
         Spans [start_date - lookback_days - buffer, end_date] so indicators computed on
         start_date have the full warmup window. Callers that need only [start_date, end_date]
         should slice themselves after computing any indicators.
@@ -153,6 +156,18 @@ class PriceDataService:
                 for row in rows
             ]
         )
+        # Splits after `end_date`, so volume can be put in TODAY's shares
+        # like the prices (adjusted_close is on today's basis). Without it a
+        # backtest ending before a later split had volume on the end date's
+        # basis and every absolute volume figure off by that split's ratio.
+        # One small query per call: only rows with a split, after the frame.
+        later = db.execute(
+            select(PriceBar.split_coefficient)
+            .where(PriceBar.symbol == symbol)
+            .where(PriceBar.trading_date > end_date)
+            .where(PriceBar.split_coefficient != 1.0)
+        ).scalars().all()
+        frame["splits_after_end"] = float(np.prod([c for c in later if c])) if later else 1.0
         frame["date"] = pd.to_datetime(frame["date"])
         return frame.set_index("date").sort_index()
 

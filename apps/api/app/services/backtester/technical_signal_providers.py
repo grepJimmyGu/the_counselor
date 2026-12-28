@@ -81,6 +81,10 @@ def adjusted_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
         splits = frame["split_coefficient"].fillna(1.0).replace(0, 1.0)
         # Splits strictly after each day: today's shares per share then.
         after = splits[::-1].cumprod()[::-1].shift(-1).fillna(1.0)
+        # And any split after the frame's last day (a backtest that ends
+        # before one), so volume is in today's shares like the prices.
+        if "splits_after_end" in frame.columns:
+            after = after * frame["splits_after_end"].fillna(1.0)
         out["volume"] = frame["volume"] * after
     return out
 
