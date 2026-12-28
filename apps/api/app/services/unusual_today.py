@@ -205,11 +205,11 @@ async def compute(symbol: str, session: date, top_up: bool) -> Computed:
 # ── writing and reading ──────────────────────────────────────────────────────
 
 
-def write(db: Session, computed: Computed, origin: str, now: Optional[datetime] = None) -> bool:
-    """Insert the row, or replace an incomplete one; a complete row is never
-    replaced. True when a row was written. Safe when two processes write the
-    same (symbol, session) at once."""
-    if db.get_bind().dialect.name == "postgresql":
+def upsert(computed: Computed, origin: str, dialect: str, now: Optional[datetime] = None):
+    """INSERT the row, or on (symbol, session_date) UPDATE it only while the
+    stored row is incomplete. RETURNING id names the row written: none comes
+    back when a complete row was left alone."""
+    if dialect == "postgresql":
         from sqlalchemy.dialects.postgresql import insert
     else:
         from sqlalchemy.dialects.sqlite import insert
@@ -220,14 +220,25 @@ def write(db: Session, computed: Computed, origin: str, now: Optional[datetime] 
         scan_as_of=computed.scan_as_of, computed_at=now or datetime.utcnow(),
     )
     stmt = insert(UnusualCheck).values(**values)
-    stmt = stmt.on_conflict_do_update(
+    return stmt.on_conflict_do_update(
         index_elements=["symbol", "session_date"],
         set_={k: stmt.excluded[k] for k in values if k not in ("symbol", "session_date")},
         where=UnusualCheck.complete.is_(False),
-    )
-    result = db.execute(stmt)
+    ).returning(UnusualCheck.id)
+
+
+def write(db: Session, computed: Computed, origin: str, now: Optional[datetime] = None) -> bool:
+    """Insert the row, or replace an incomplete one; a complete row is never
+    replaced. True when a row was written. Safe when two processes write the
+    same (symbol, session) at once.
+
+    Counted from the rows RETURNING gives, not `rowcount`: on Postgres this
+    insert carries RETURNING, and `rowcount` then said a row was written when
+    the complete row had been left alone (the smoke test at 4ca970b)."""
+    result = db.execute(upsert(computed, origin, db.get_bind().dialect.name, now))
+    written = result.first() is not None
     db.commit()
-    return bool(result.rowcount)
+    return written
 
 
 def complete_symbols(db: Session, session: date) -> set:

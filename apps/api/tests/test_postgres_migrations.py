@@ -592,6 +592,7 @@ def test_unusual_checks_upsert_replaces_only_an_incomplete_row():
     complete IS false`) replaces an incomplete row and never a complete one.
     The scheduler has no leader lock, so two processes can write the same
     row; this is what keeps that safe."""
+    import warnings
     from datetime import date
 
     from sqlalchemy.orm import sessionmaker
@@ -610,12 +611,31 @@ def test_unusual_checks_upsert_replaces_only_an_incomplete_row():
                             scan={"status": "ok"}, scan_unusual=False, scan_as_of=scan_as_of,
                             complete=complete)
 
+    def stored():
+        db.expire_all()
+        [row] = db.query(UnusualCheck).all()
+        return row.complete, row.origin, row.scan_as_of
+
     try:
         assert svc.write(db, computed(False, date(2026, 12, 23)), "on_demand")
+        assert stored() == (False, "on_demand", date(2026, 12, 23))
         assert svc.write(db, computed(True, date(2026, 12, 24)), "nightly")
+        assert stored() == (True, "nightly", date(2026, 12, 24))
+
+        # The statement itself, on a complete row: what the driver says, and
+        # what is stored afterwards. The stored row decides which bug the
+        # 4ca970b failure was: a replaced row (the WHERE not holding) or a
+        # wrong count (rowcount with RETURNING).
+        result = db.execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql"))
+        returned, rowcount = result.fetchall(), result.rowcount
+        db.commit()
+        warnings.warn(f"unusual_checks upsert on a complete row: rowcount={rowcount}, "
+                      f"rows returned={len(returned)}")
+        assert stored() == (True, "nightly", date(2026, 12, 24)), "the complete row was replaced"
+        assert returned == []
+
         assert not svc.write(db, computed(False, date(2026, 12, 23)), "on_demand")
-        [row] = db.query(UnusualCheck).all()
-        assert (row.complete, row.origin, row.scan_as_of) == (True, "nightly", date(2026, 12, 24))
+        assert stored() == (True, "nightly", date(2026, 12, 24))
     finally:
         db.close()
         engine.dispose()
