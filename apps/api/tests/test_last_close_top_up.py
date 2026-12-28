@@ -105,6 +105,11 @@ def _days(db: Session, symbol: str) -> List[date]:
     (datetime(2026, 11, 23, 9, 0, tzinfo=ET), date(2026, 11, 20)),   # Monday morning: Friday
     (datetime(2026, 11, 21, 17, 0, tzinfo=ET), date(2026, 11, 20)),  # Saturday
     (datetime(2026, 11, 22, 23, 0, tzinfo=ET), date(2026, 11, 20)),  # Sunday
+    # Exchange holidays are stepped over too (2026-12-27): Thanksgiving names
+    # the Wednesday before it, and Saturday after a Friday Christmas names
+    # Thursday the 24th, not the 25th.
+    (datetime(2026, 11, 26, 17, 0, tzinfo=ET), WEDNESDAY),
+    (datetime(2026, 12, 26, 17, 0, tzinfo=ET), date(2026, 12, 24)),
     # The same instant read from a UTC clock, as on the server.
     (datetime(2026, 11, 25, 21, 30, tzinfo=ZoneInfo("UTC")), WEDNESDAY),
     (datetime(2026, 11, 26, 2, 0, tzinfo=ZoneInfo("UTC")), WEDNESDAY),

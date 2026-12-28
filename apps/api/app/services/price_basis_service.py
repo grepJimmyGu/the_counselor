@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.concurrency import PerLoop, SingleFlight
 from app.core.config import get_settings
 from app.models.data_fetch_log import DataFetchLog
+from app.services.market_calendar import is_trading_day, is_us_listed
 from app.models.price_bar import PriceBar
 from app.services.alpha_vantage import (
     AlphaVantageClient,
@@ -158,6 +159,11 @@ def apply_provider_bars(db: Session, symbol: str, bars: List[dict], fetched_at: 
     for bar in bars:
         day = bar["trading_date"]
         if day > newest:
+            continue
+        # A closed day is not "a hole inside the stored history": the store
+        # path refuses it (price_cache_service._upsert_bars), and this path
+        # would otherwise put it back.
+        if is_us_listed(symbol) and not is_trading_day(day):
             continue
         row = {
             "symbol": symbol,

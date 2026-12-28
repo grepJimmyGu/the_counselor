@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -10,7 +11,15 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.data_fetch_log import DataFetchLog
 from app.models.price_bar import PriceBar
+from app.services.market_calendar import is_trading_day, is_us_listed
 from app.services.alpha_vantage import AlphaVantageClient, AlphaVantageError, AlphaVantageRateLimitError
+
+logger = logging.getLogger(__name__)
+
+# (symbol, day) pairs already warned about in this process: the provider's
+# series can repeat a closed-day row on every fetch, and sweeps fetch
+# thousands of symbols, so each pair is said once per process.
+_warned_closed_days: set = set()
 
 
 class PriceCacheService:
@@ -128,6 +137,27 @@ class PriceCacheService:
     _UPSERT_CHUNK_SIZE = 1000
 
     def _upsert_bars(self, db: Session, symbol: str, bars: list[dict]) -> int:
+        # No bar for a day the exchange was closed. The provider's daily series
+        # held a 2026-12-25 row for AAPL and MSFT repeating the 24th's close;
+        # stored, it was a session that never happened inside every average
+        # and range. Rows are never updated once written, so it has to be kept
+        # out here, on the one path every provider bar takes.
+        kept = [bar for bar in bars if not is_us_listed(bar.get("symbol") or symbol)
+                or is_trading_day(bar["trading_date"])]
+        if len(kept) < len(bars):
+            # Said, not silent: rows are never updated once written, so if the
+            # calendar were ever wrong about a real session its bar would be
+            # gone for good. This line is how that would show. WARNING, not
+            # INFO: production prints INFO only for the loggers in
+            # core/app_logging.INFO_LOGGERS, and a provider bar on a closed
+            # day is an anomaly. Once per symbol and day per process.
+            dropped = sorted({bar["trading_date"] for bar in bars} - {bar["trading_date"] for bar in kept})
+            new = [d for d in dropped if (symbol, d) not in _warned_closed_days]
+            if new:
+                _warned_closed_days.update((symbol, d) for d in new)
+                logger.warning("%s: %d bar(s) on days the exchange was closed not stored: %s",
+                               symbol, len(new), ", ".join(d.isoformat() for d in new[-5:]))
+        bars = kept
         if not bars:
             return 0
 

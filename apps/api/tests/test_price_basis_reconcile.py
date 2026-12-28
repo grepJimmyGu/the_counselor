@@ -26,6 +26,7 @@ from sqlalchemy import select
 
 import app.services.price_basis_service as pb
 from app.models.data_fetch_log import DataFetchLog
+from app.services.market_calendar import is_trading_day
 from app.models.price_bar import PriceBar
 from app.services.alpha_vantage import AlphaVantageError
 from app.services.price_basis_service import PriceBasisService
@@ -37,14 +38,21 @@ SYM = "TEST"
 def _weekdays(start: date, count: int) -> List[date]:
     days: List[date] = []
     day = start
+    # Trading days, not weekdays: changed openly on 2026-12-27, when bars on
+    # days the exchange was closed stopped being stored. The sample ran from
+    # 2026-01-05 over MLK Day, Presidents' Day and Good Friday, and the fake
+    # provider's bars for those three days are now refused.
     while len(days) < count:
-        if day.weekday() < 5:
+        if is_trading_day(day):
             days.append(day)
         day += timedelta(days=1)
     return days
 
 
 DAYS = _weekdays(date(2026, 1, 5), 70)
+# The first trading day after the sample (was "the last day + 3", which
+# assumed the sample ended on a Friday).
+NEXT_DAY = _weekdays(DAYS[-1] + timedelta(days=1), 1)[0]
 EX_DIVIDEND = DAYS[50]
 SPLIT = DAYS[60]
 
@@ -209,7 +217,7 @@ async def test_a_dividend_amount_the_provider_fills_in_late_is_picked_up(db):
     assert _logs(db)[-1].bars_upserted == 0
 
     provider.dividends[EX_DIVIDEND] = 0.5  # the amount arrives
-    provider.closes[DAYS[-1] + timedelta(days=3)] = 104.0  # and so does a new day
+    provider.closes[NEXT_DAY] = 104.0  # and so does a new day
     provider.through = max(provider.closes)
     await cache.ensure_history(db, SYM, DAYS[0], force=True)
     await service.settle(db.get_bind(), [SYM])
@@ -241,7 +249,7 @@ async def test_a_symbol_is_due_only_when_a_bar_has_arrived_since(db):
     assert provider.calls == calls
 
     # A new bar is stored: it may carry a dividend or a split.
-    provider.closes[DAYS[-1] + timedelta(days=3)] = 26.0
+    provider.closes[NEXT_DAY] = 26.0
     provider.through = max(provider.closes)
     await PriceCacheService(provider).ensure_history(db, SYM, DAYS[0], force=True)
     assert pb.reconcile_due(db, SYM)
