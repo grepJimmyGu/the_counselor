@@ -1,0 +1,64 @@
+# Slice L — build watch
+
+The planner's log for Slice L: the appointment, every decision, every review
+and merge, and anything found on the way. Times are PST from `date`.
+Plan: `docs/SLICE_L_PLAN.md`. Jimmy's page: `agent-system/SLICE_L_FOR_JIMMY.md`.
+
+## The appointment
+
+2026-12-28. Jimmy, in order:
+
+- "写进计划，然后就开始实施吧，直到做完为止" (the go).
+- 07:28 "是的，Slice L 也由你评审后合并，和K一样" (merge authority).
+- 07:33 "继续 L 的工作，直到完成，记录需要我做的事情，和K一样的，工作留痕".
+
+Scope: the planner decides, reviews and merges Slice L PRs; builders
+implement; stop and wait if usage runs out. Not covered: anything outside
+Slice L (#399 and #466 wait for him to name them), production writes by hand,
+Railway variables, secrets. It ends when Slice L is done.
+
+## Decisions
+
+- **D1** The review rule from Slice K carries over (K's D28): the Linux checks
+  must pass on GitHub; for the two iOS checks, the planner's own `swift test`
+  and the workflow's build command at the exact head are accepted when the
+  hosted job has not started within 15 minutes. Every merge command is gated on
+  the check result (K's slip on #464 is not to be repeated).
+- **D2** Two builders, the ones that built K: "IOS: Livermore" for phone steps,
+  "Builder K1" for backend steps. No new builder is started while both have
+  quota.
+- **D3** L4 and L0+L1 start together (no shared files). L3 is last so the three
+  findings are never unreachable.
+- **D4** L4's five details accepted as the phone builder proposed them (see
+  Jimmy's page, section 三, item 8). Added: the price line must say which kind
+  of price it is.
+- **D5** The classic-rules list in the plan is from the planner's memory. The
+  backend builder verifies each against its source or drops it.
+
+## Log
+
+- 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
+  team passed on the build command, nothing in the repo changed. The phone
+  refused the remote launch (profile trust); he opened it himself.
+- 07:08 Ask was off on production (phone: "Ask isn't switched on yet"). He set
+  the Railway variables himself afterwards and reported answers on his phone.
+  Not re-checked by the planner.
+- 07:20 Reproduced locally why "anything new about Google" found nothing:
+  `find_subject` resolves "GOOGL" and "Alphabet", not "Google" or "Facebook".
+  The production log of his question was not read.
+- 07:26 L4 handed to "IOS: Livermore"; L0+L1 handed to "Builder K1". Both
+  delivered and started.
+- 07:30 GitHub "failed" e-mails checked: 17 runs since last night, every
+  non-successful job was a macOS job cancelled after waiting 1 to 2 hours for
+  a runner (10 CodeQL Swift, 6 iOS tests, 3 iOS builds). No code failure.
+  Jimmy removed Swift from CodeQL's default setup at 07:32; confirmed through
+  the API (languages: actions, javascript-typescript, python).
+
+## Found outside Slice L
+
+(none yet)
+
+## Slips
+
+- Wrote "07:40" for the merge appointment before running `date`; it was 07:28.
+  Corrected in the plan the same minute.
