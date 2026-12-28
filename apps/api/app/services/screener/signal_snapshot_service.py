@@ -114,18 +114,22 @@ class SnapshotFrame:
 
 
 def _engine_frame(raw: pd.DataFrame) -> pd.DataFrame:
-    """Rebuild the OHLCV frame the way `BacktestEngine` feeds providers: close =
-    adjusted_close (so close-based indicators match the backtest exactly), with
-    real open/high/low/volume."""
-    close = raw["adjusted_close"]
+    """Rebuild the OHLCV frame the way `BacktestEngine` feeds providers: every
+    price on the adjusted basis (close = adjusted_close, so close-based
+    indicators match the backtest exactly) and volume in today's shares
+    (`adjusted_ohlcv`). Raw open/high/low/volume broke every range and volume
+    indicator across a split (2026-12-27)."""
+    from app.services.backtester.technical_signal_providers import adjusted_ohlcv
+    adj = adjusted_ohlcv(raw)
+    close = adj["close"]
     return pd.DataFrame(
         {
-            "open": raw["open"],
-            "high": raw["high"],
-            "low": raw["low"],
+            "open": adj["open"],
+            "high": adj["high"],
+            "low": adj["low"],
             "close": close,
             "adjusted_close": close,
-            "volume": raw["volume"],
+            "volume": adj["volume"],
         }
     )
 

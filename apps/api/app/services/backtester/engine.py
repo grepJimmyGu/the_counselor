@@ -60,7 +60,7 @@ from app.services.exit_ladder import Bar, evaluate_bar, weight_delta_for
 #       SESSION of the period. They rebalanced only when the period opened
 #       on a trading day, so a "monthly" strategy skipped about five months
 #       a year and the first quarter always.
-BACKTEST_ENGINE_VERSION = "2026.11.30"
+BACKTEST_ENGINE_VERSION = "2026.12.27"   # range and volume indicators split-adjusted
 from app.schemas.backtest import (
     AnnualReturnItem,
     BacktestMetrics,
@@ -545,16 +545,21 @@ class BacktestEngine:
                     f"custom_build: OHLCV frame for '{symbol}' is missing "
                     f"{missing} — refusing to fabricate them."
                 )
-            # close = the engine's adjusted close (unchanged behavior for
-            # close-based primitives). Real OHLV/volume for the rest.
+            # close = the engine's adjusted close (unchanged for close-based
+            # primitives). Open/high/low on the same basis and volume in
+            # today's shares (adjusted_ohlcv): raw, a split mixed pre-split
+            # highs and lows with post-split closes for every range and
+            # volume indicator (2026-12-27).
+            from app.services.backtester.technical_signal_providers import adjusted_ohlcv
+            adj = adjusted_ohlcv(src)
             close = close_matrix[symbol].reindex(index).ffill()
             frame = pd.DataFrame({
-                "open": src["open"].reindex(index).ffill(),
-                "high": src["high"].reindex(index).ffill(),
-                "low": src["low"].reindex(index).ffill(),
+                "open": adj["open"].reindex(index).ffill(),
+                "high": adj["high"].reindex(index).ffill(),
+                "low": adj["low"].reindex(index).ffill(),
                 "close": close,
                 "adjusted_close": close,
-                "volume": src["volume"].reindex(index).ffill(),
+                "volume": adj["volume"].reindex(index).ffill(),
             })
             return provider._compute(frame)
 
@@ -672,7 +677,11 @@ class BacktestEngine:
         elif strategy.strategy_type == "breakout":
             rule = strategy.rules[0]
             symbol = strategy.universe[0]
-            highs = aligned_frames[symbol]["high"].reindex(index).ffill()
+            # Highs on the adjusted closes' basis: raw, a split's pre-split
+            # highs sat ten times above the price and blocked every breakout
+            # for the whole entry window (2026-12-27).
+            from app.services.backtester.technical_signal_providers import adjusted_ohlcv
+            highs = adjusted_ohlcv(aligned_frames[symbol])["high"].reindex(index).ffill()
             closes = close_matrix[symbol]
             rolling_high = highs.rolling(window=rule.entry_window or 60).max().shift(1)
             rolling_low = closes.rolling(window=rule.exit_window or 20).min().shift(1)

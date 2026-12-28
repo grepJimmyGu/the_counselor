@@ -197,9 +197,13 @@ async def preview_signal_primitive(
             raise HTTPException(status_code=404, detail=str(exc))
 
     end = date.today()
-    start = end - timedelta(days=days)
+    # `days` is trading days: read enough calendar days (5 sessions a week,
+    # plus room for holidays), then keep the last `days` of them. It was
+    # applied as calendar days, so 2,000 returned 1,375 sessions.
+    start = end - timedelta(days=days * 7 // 5 + 14)
     try:
         series = await provider.get_signal_frame(db, symbol.upper(), start, end)
+        series = series.iloc[-days:]
     except AlphaVantageError as exc:
         raise HTTPException(
             status_code=502,
