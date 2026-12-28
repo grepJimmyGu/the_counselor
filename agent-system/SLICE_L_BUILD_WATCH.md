@@ -74,6 +74,10 @@ Railway variables, secrets. It ends when Slice L is done.
   about 90 MB a session); a 21:45 run is added beside 18:45, as the paper bots
   have 21:30; the agent profile's `watchlist` column is checked as a source.
 
+- **D14** #470's copy "Livermore's figures, not counted." is merged as is and
+  fixed in the next phone PR, not sent back: the screen works and the wording
+  is one line.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -140,6 +144,35 @@ Railway variables, secrets. It ends when Slice L is done.
   not show it. Sent back: find whether the row is really replaced or only the
   count is wrong. Not merged. This is the case the "Linux checks must pass on
   GitHub" rule (D1) exists for.
+
+- 08:25 #470 (L1b part 1, head 6f5e074) reviewed: diff and screenshots read;
+  `swift test` 565 passed and the build succeeded; run on a real account
+  against production: the Ask bar opens four prepared questions for the first
+  card's stock with the account's stocks above; the price question drew the
+  scan's "nothing unusual at the close on Dec 24, 2026" answer, matching the
+  route. Not run: the fourth question (it costs a question), signed out.
+- 08:37 **#470 merged → `d7da243`.** GitHub: Postgres passed; both Mac jobs
+  cancelled after 15 minutes queued, no failed step.
+- 08:35 #469 at 1aa5af5: the Postgres failure was the count, not the row.
+  On Postgres SQLAlchemy adds RETURNING to this insert and the driver's
+  rowcount is −1, which `bool()` reads as true; the complete row was never
+  replaced. Fix: count rows from an explicit RETURNING at Core level; the test
+  reads the stored row after each write. The builder said its first head was
+  never green on GitHub and it had not checked. Backend 3,869 passed locally;
+  merged with `d7da243`, `swift test` 565 passed and the build succeeded.
+- 08:44 **#469 merged → `df3e742`.** GitHub: API agreement, Postgres and iOS
+  package tests passed; the Mac build job queued 15 minutes. Deployed by 08:46.
+- 08:46 #469 on production, signed out, one POST with five entries: 200 in
+  0.2 s; three known symbols "Checked after today's close."; a made-up
+  nine-character identifier and "NOT A TICKER" each "Livermore doesn't check
+  this stock."; nothing computed. No rows exist until the first run at 18:45
+  New York (15:45 PST) today. **The planner cannot read production logs: the
+  run's WARNING line is for Jimmy to read.**
+- 08:47 L5 backend handed to the backend builder (prove the engine's entry-plus-
+  exit path and time it first; verify each rule against its source). L1b part
+  2 handed to the phone builder (copy fix, Today marks, samples).
+- 08:47 Tried to install `df3e742` on Jimmy's iPhone: the build for the device
+  could not find it (not reachable). Not installed; his phone is on `6d57344`.
 
 ## Found outside Slice L
 
