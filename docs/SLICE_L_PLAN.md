@@ -70,53 +70,94 @@ figures match the two routes exactly; a stock with no filings page still
 answers from the rest; the reply is refused when it carries a number not in an
 item; no route is slower than today when Ask is off.
 
-### L2 — "Unusual today" on Today (backend job, then phone)
+### L1b — Ask leads with prepared questions (phone, small backend)
 
-One line between the Ask bar and the tiles:
-"2 of your 12 stocks have something unusual today: AAA, BBB."
+Jimmy, 2026-12-28: the user should not be left to ask whatever comes to mind.
+Ask must show which questions to ask and, with a sample, what each one returns.
+
+Ask opens on **four prepared questions about one stock**, not on an empty field:
+
+| Prepared question | Answered from | Needs the model |
+|---|---|---|
+| What is unusual in {SYMBOL}'s latest filing? | the filings finding | no |
+| Is {SYMBOL}'s price doing anything unusual? | the indicator scan | no |
+| Would a simple rule have beaten holding {SYMBOL}? | the rule test, then "Deploy as a paper bot" | no |
+| Why did {SYMBOL} move today? | news and the day's move | yes |
+
+- The first three are answered by the computed cards, so they are instant, do
+  not count against the daily limit and work while Ask is off. The model's
+  paragraph is added above the cards when it is available.
+- **The sample:** under each prepared question, one real, dated answer for one
+  well-known stock, taken from the stored results of the nightly job (L2), for
+  example the S&P 500 stock with the strongest finding that day. A real result
+  with its date, never an invented one.
+- The stock is the one the user came from (a stock's page, a card on Today). On
+  Today's Ask bar with no stock chosen, the user picks from their own stocks
+  first.
+- Typing a question stays, as a secondary "Ask something else" line under the
+  prepared questions.
+
+Done when: a first-time user reaches a computed answer in two taps from Today
+without typing; each sample shows its stock and date and matches the route.
+
+### L2 — The nightly job behind "unusual today" (backend)
 
 - Computed **after the close by a job**, never when Today opens. The scan and
   the filings finding do not depend on the user, so the job computes once per
-  symbol over the union of all followed and held symbols and stores one row per
-  symbol and session. Today reads the stored rows for the user's symbols in one
-  call.
-- Tapping a symbol opens **the stock's answer screen**: the stored finding and
-  scan drawn at once as cards (no model call, no wait), Ask's paragraph above
-  them when Ask is on and the user has questions left, and the "Test a rule"
-  action. It is never a dead end when Ask is off or the daily limit is reached.
-- When nothing is unusual the line says so with the date. It does not
-  disappear.
+  symbol over the union of all followed and held symbols (plus the S&P 500 for
+  the samples) and stores one row per symbol and session. Today reads the
+  stored rows for the user's symbols in one call.
+- Where it shows: a mark on the stock's card on Today (L4) and one summary line
+  above the list, "2 of your stocks have something unusual today". When nothing
+  is unusual the line says so with the date.
+- Tapping the mark opens Ask for that stock with the matching prepared question
+  already answered.
 
 Done when: Today's first paint is no slower (measure before and after); the
-line's count matches the two routes for every one of his symbols on one
-session; a symbol added during the day shows "checked after today's close".
+marks match the two routes for every followed symbol on one session; a symbol
+added during the day shows "checked after today's close".
 
-### L3 — The stock page gives up its three cards (phone)
+### L3 — The stock page: the three cards go, an Ask row comes (phone)
 
 Removed: the unusual lead card at the top of Financials (K1), the scan card
 under the chart on Price (K4), and the "Test a rule" button under it (K2).
-The rule-test screen itself stays; only its entry moves to L1 and L2.
+Added in their place: one row, "Ask about {SYMBOL}", that opens the four
+prepared questions for this stock. It carries a mark when the nightly job found
+something unusual. This is the page's one path to the deeper features.
 
-Order matters: **L3 ships with or after L1 and L2**, so the three are never
-unreachable. Until Ask is on in production, L2's answer screen is the only
-way in, which is why it must work without the model.
+**L3 ships with or after L1b and L2**, so the three are never unreachable.
 
-### L4 — Today from "Prices you care about" down (phone)
+### L4 — Today: one list, each stock once (phone)
 
-| Now | After |
+Jimmy, 2026-12-28: each stock appears once; tapping it opens the stock's page;
+a price you care about is a line inside that stock's card, present on some
+cards and absent on others. Simple, and it should lead to the deeper features
+and to Ask.
+
+"Your stocks" (the tiles) and "Prices you care about" become **one list,
+"Your stocks"**, one card per followed or held stock:
+
+| On every card | Only when it applies |
 |---|---|
-| Plan prices, hand-added prices, then every followed and held stock | **Only rows that carry a price**: a kept plan's entry or a price added by hand |
-| A stock with two plans is two rows | One row per stock, the nearest price shown, "2 plans" on the row |
-| A plan row opens the plan; other rows open the stock | **Every row opens the stock.** The plan is in Plans and on the stock's "You and {SYMBOL}" card |
-| Three plain rows, "Show all" | Five rows, nearest first, "Show all" |
-| Recently viewed chips at the bottom | Shown under the search field when it is focused |
+| Symbol, price, today's move, the month line | **A price you care about:** "Entry $138.81 · $0.24 below", the nearest one when there are several, with "2 plans" |
+| | **Unusual today:** a mark that opens Ask for this stock |
 
-Today then reads: Market today, Ask, Unusual today, Your stocks, Prices you
-care about, Where money moved. Each stock appears once per section and no
-stock is listed twice for the same reason.
+- Tap the card: the stock's page, always. Tap the mark: Ask.
+- Order: unusual today first, then cards with a price, nearest first, then the
+  rest by the size of today's move. Six shown, "Show all".
+- "Add" stays on the section header: add a stock, optionally with a price.
+- Swipe actions stay: remove a followed stock, stop watching a price.
+- Recently viewed moves under the search field when it is focused.
+
+Today then reads: **Market today, Ask, Your stocks, Where money moved.**
+
+Removed from Today: the tile block and the separate "Prices you care about"
+section. This changes existing screens; Jimmy asked for it.
 
 ## Defaults the planner chose (say so if any is wrong)
 
+0. The tile block is removed, not kept beside the list. "Each stock once"
+   rules out showing both.
 1. Ask stays one question and one answer. A running conversation with history
    is a later slice: it changes what is stored and what is sent.
 2. Nothing about the user is sent to the model, as now. The "You and {SYMBOL}"
@@ -134,7 +175,12 @@ stock is listed twice for the same reason.
 - Say whether the 20-a-day limit should be different once Ask carries the
   findings.
 
-## Order and size
+## Order and size (revised 07:20 PST after Jimmy's two points)
+
+L4 → L1 backend → L2 job → L1b phone → L3. L4 goes first: it depends on nothing
+and the marks are added to its cards when L2 lands.
+
+## Order and size (first draft, superseded)
 
 L1 backend → L1 phone and L2 job in parallel → L2 phone → L3 and L4 (phone
 only, can be one PR each). Five PRs. L4 does not depend on the others and can
