@@ -1,9 +1,9 @@
 # Slice L — the three findings move into Ask, and Today is reorganised
 
-Written 2026-12-28 by the planning session; last revised 07:30 PST.
+Written 2026-12-28 by the planning session; last revised 07:28 PST.
 **Jimmy said go on 2026-12-28: "写进计划，然后就开始实施吧，直到做完为止".**
 Builders implement; the planner writes the plan, reviews every PR and merges
-it. **Merge appointment, Jimmy, 2026-12-28 07:40 PST: "是的，Slice L 也由你评审后
+it. **Merge appointment, Jimmy, 2026-12-28 07:28 PST: "是的，Slice L 也由你评审后
 合并，和K一样".** Same terms as Slice K: Slice L PRs only; no production writes
 by hand, no Railway variables, no secrets; #399 and #466 still wait for him to
 name them; the appointment ends when Slice L is done.
