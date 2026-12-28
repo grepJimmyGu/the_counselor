@@ -35,6 +35,21 @@ Railway variables, secrets. It ends when Slice L is done.
 - **D5** The classic-rules list in the plan is from the planner's memory. The
   backend builder verifies each against its source or drops it.
 
+- **D6** A general question about a company ("anything new about X") must
+  fetch every source, not the model's narrowed choice: otherwise L1's finding
+  and scan are never fetched for exactly the question Jimmy complained about.
+- **D7** The scan item sends each earlier case as a date only. Measured with
+  the check's own walk: with the scan cited for NVDA on 2026-12-15 the item
+  supported 146 values and 38 of the 101 whole numbers from 0 to 100 would
+  pass the number check (CRM today: 22). Per-case figures also invite quoting
+  one past case, which reads as a prediction. The plan's L1 table said "the
+  earlier cases and what followed": this narrows it to the summary of what
+  followed. The same weakness exists today for the 30-closes item; recorded
+  under "Found outside Slice L".
+- **D8** Phones already installed cannot decode an answer that cites the two
+  new kinds. Accepted: the app is not in the App Store; Jimmy's phone is
+  rebuilt from main after the deploy.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -54,9 +69,17 @@ Railway variables, secrets. It ends when Slice L is done.
   Jimmy removed Swift from CodeQL's default setup at 07:32; confirmed through
   the API (languages: actions, javascript-typescript, python).
 
+- 07:41 #467 (L0 + L1 backend, head 93af637) reviewed: whole diff read; backend
+  suite 3,843 passed; items built from production's /filings and /signal-scan
+  (NVDA today, NVDA as of 2026-12-15, CRM; safe reads, 0.2 to 0.3 s each).
+  **Sent back with two changes (D6, D7).** Not merged.
+
 ## Found outside Slice L
 
-(none yet)
+- Ask's number check is loose for any item that carries many figures: a value
+  passes when it is within rounding of any number in a cited item, or of 100
+  times it. The existing 30-closes item already has this property. Not
+  measured for closes; unassigned.
 
 ## Slips
 
