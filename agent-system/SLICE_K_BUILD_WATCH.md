@@ -50,6 +50,8 @@ The planner still does not write application code. It addresses Jimmy as
 | D12 | 12-27 9:20pm | K3 fills at the close of the session the rule changed on, as the backtest does, and stores the next session's open beside it to show what a real order placed after the close would have got | The bot and its backtest must agree by construction; the difference must be visible, not hidden |
 | D13 | 12-27 9:20pm | K3 notices are in-app only at first. E-mail is behind a flag that is off; push is not built | No push exists in backend or app (needs Jimmy's Apple developer setup); signal e-mails are held behind a flag for legal review, which is his to lift |
 | D14 | 12-27 9:20pm | K3: sign-in required to deploy; three bots per user for now | Needs a user to own the account; the number is a placeholder Jimmy can change |
+| D15 | 12-27 9:20pm | K3 is split: K3a (backend: tables, ledger, daily job, routes) goes to the K1 builder when K1 is done; K3b (the phone) goes to the K2 builder after K2 | The backend does not depend on K2's screens; at most two builders at once, to spare usage |
+| D16 | 12-27 9:20pm | A page for Jimmy, `agent-system/SLICE_K_FOR_JIMMY.md`, in Chinese, lists what only he can do | Jimmy: "我需要做的事情log下我明天早上来查看" |
 
 ## Reviews and merges
 
