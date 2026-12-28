@@ -226,6 +226,19 @@ Own code identical to the reviewed ee26d2a; backend 3,758, 219 routes, phone
 522, simulator build passed. Conflicts with main in the API file after K2
 landed.
 
+### K2 checked on a phone build against production, 10:55pm PST, signed in as Jimmy
+
+NVDA, above its 200-day average, default ten years (2016-12-28 to
+2026-12-24): $687,137 under the rule, $529,230 held; largest falls −41.8% and
+−66.3%; 17 finished trades, 8 gained, 9 lost; median −1.4%; two best trades
+65% of the growth; lower in 5 of 11 years, level in 3; in cash since
+2026-11-04. Consistent with the run saved at 8:41pm where the periods
+overlap. It stored one backtest row under Jimmy's user.
+
+| Decision | |
+|---|---|
+| D30 | "Test a rule" and the K4 card move up the Price section, to just under the chart and setup. At the bottom it takes four screens of scrolling to find, and it is the clearest difference Livermore has |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
