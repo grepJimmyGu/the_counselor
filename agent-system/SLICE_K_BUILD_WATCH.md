@@ -310,6 +310,19 @@ against production before merging.
 | D36 | K5b sits directly under the chart, not above it |
 | D37 | Confirmed missing and therefore unsaid on the card: tax lots, account type, anything about tax, dated purchase lots, the horizon |
 
+### K5a, #462: merged 2026-12-27 11:38pm PST as `68f587b`; checked on production 11:40pm
+
+At ac2ea02 the tree was file for file the merge the planner had tested;
+GitHub's API-agreement and Postgres checks passed on the real merge.
+Production: RPO for CRM $65.3B (1.42 years of revenue, +9.7% on a year),
+MSFT $683B (1.87, +71.6%), ORCL $638B (7.2, +21.9%), NVDA $3.9B; none for
+COST. Release link and day count for all five (1, 0, 1, 22, 6). Leads
+unchanged; 0.2 to 1.1 s.
+Observation left for Jimmy: MSFT's RPO up 71.6% on a year does not lead,
+because the jump is three quarters old and sits inside its own eight-quarter
+range. That is K1's rule working as written; whether a large one-year move
+should rank higher is a product choice.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
