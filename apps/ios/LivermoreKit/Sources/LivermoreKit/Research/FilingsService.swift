@@ -6,6 +6,7 @@ public typealias FilingAnalysis = Components.Schemas.FilingAnalysisResponse
 public typealias FilingQuarter = Components.Schemas.FilingQuarter
 public typealias FilingMetric = Components.Schemas.FilingMetric
 public typealias FilingFinding = Components.Schemas.FilingFinding
+public typealias FilingUnusual = Components.Schemas.FilingUnusual
 
 extension ResearchService {
     /// What the latest 10-Q or 10-K shows, against the quarters before it.
