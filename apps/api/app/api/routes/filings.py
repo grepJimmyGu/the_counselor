@@ -14,6 +14,7 @@ route awaits a slow external call, so it deliberately takes no session
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 
@@ -22,6 +23,7 @@ from app.schemas.filing_analysis import (
     FilingFinding,
     FilingMetric,
     FilingQuarter,
+    FilingRelease,
     FilingUnusual,
 )
 from app.services import sec_company_facts
@@ -51,6 +53,17 @@ def _unusual(fact: UnusualFact) -> FilingUnusual:
     return FilingUnusual(**fields)
 
 
+def _release(analysis: FilingAnalysis) -> Optional[FilingRelease]:
+    r = analysis.release
+    if r is None:
+        return None
+    return FilingRelease(
+        filed=r.filed.isoformat(), url=r.url, exhibit_found=r.exhibit_found, accession=r.accession,
+        report_form=r.report_form, report_filed=r.report_filed.isoformat() if r.report_filed else None,
+        days_before_report=r.days_before_report,
+    )
+
+
 def to_response(analysis: FilingAnalysis) -> FilingAnalysisResponse:
     quarters = [_quarter(quarter) for quarter in analysis.quarters]
     return FilingAnalysisResponse(
@@ -67,6 +80,8 @@ def to_response(analysis: FilingAnalysis) -> FilingAnalysisResponse:
         lead=_unusual(analysis.lead) if analysis.lead else None,
         also_unusual=[_unusual(fact) for fact in analysis.also_unusual],
         nothing_unusual=analysis.nothing_unusual,
+        release=_release(analysis),
+        release_unavailable=analysis.release_unavailable,
         computed_at=datetime.now(timezone.utc).isoformat(),
     )
 

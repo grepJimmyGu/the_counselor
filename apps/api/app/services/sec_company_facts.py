@@ -28,6 +28,7 @@ from typing import Optional
 import httpx
 
 from app.core.concurrency import PerLoop, SingleFlight
+from app.services import earnings_release as releases
 from app.services.filing_financials import FilingAnalysis, NoQuarterlyData, analyse
 from app.services.sec_edgar_client import _HEADERS
 
@@ -70,6 +71,19 @@ class SecUnavailable(RuntimeError):
 def _sec_symbol(symbol: str) -> str:
     """The SEC lists class shares with a hyphen: BRK.B is BRK-B."""
     return symbol.strip().upper().replace(".", "-")
+
+
+async def _get_text(url: str) -> Optional[str]:
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
+            response = await client.get(url)
+    except httpx.HTTPError as exc:
+        raise SecUnavailable(f"SEC EDGAR did not answer: {exc}") from exc
+    if response.status_code == 404:
+        return None
+    if response.status_code >= 400:
+        raise SecUnavailable(f"SEC EDGAR returned {response.status_code}")
+    return response.text
 
 
 async def _get_json(url: str):
@@ -116,16 +130,60 @@ async def filing_analysis(symbol: str) -> FilingAnalysis:
     return await _fetches.run(key, lambda: _fetch_analysis(symbol, key))
 
 
+async def _submissions(cik: str):
+    """The company's filing list (K5a), or the SecUnavailable it raised."""
+    try:
+        async with _fetch_slots.get():
+            return await _get_json(releases.SUBMISSIONS_URL.format(cik=cik))
+    except SecUnavailable as exc:
+        return exc
+
+
+async def _attach_release(analysis: FilingAnalysis, cik: str, submissions) -> None:
+    """The latest quarter's earnings release (K5a): one more request, for the
+    filing's index, and only when an Item 2.02 8-K is found. Cached with the
+    analysis; a failure leaves the analysis whole and says why."""
+    if isinstance(submissions, Exception) or not isinstance(submissions, dict):
+        analysis.release_unavailable = releases.NO_FILING_LIST
+        _log.warning("sec_company_facts: no filing list for %s (%s)", analysis.symbol, submissions)
+        return
+    latest = analysis.quarters[-1]
+    filing = releases.find_release_filing(submissions, latest)
+    if filing is None:
+        analysis.release_unavailable = releases.NO_RELEASE
+        return
+    try:
+        async with _fetch_slots.get():
+            html = await _get_text(releases.index_url(cik, filing["accession"]))
+    except SecUnavailable:
+        html = None
+    analysis.release = releases.build_release(cik, filing, latest, html)
+
+
 async def _fetch_analysis(symbol: str, key: str) -> FilingAnalysis:
     cik = await cik_for(symbol)
-    async with _fetch_slots.get():
-        facts = await _get_json(_FACTS_URL.format(cik=cik))
+    # The filing list is fetched alongside the facts, so a cold call costs
+    # about as long as the facts alone (0.6 s for a large company, measured
+    # 2026-12-27) plus the filing index (about 0.2 s).
+    submissions_task = asyncio.ensure_future(_submissions(cik))
+    try:
+        async with _fetch_slots.get():
+            facts = await _get_json(_FACTS_URL.format(cik=cik))
+    except BaseException:
+        submissions_task.cancel()
+        raise
     if facts is None:
+        submissions_task.cancel()
         if len(_no_data) >= _MAX_CACHED:
             _no_data.clear()
         _no_data[key] = time.monotonic()
         raise NoQuarterlyData(f"The SEC has no XBRL financial data for {symbol.upper()}.")
-    analysis = analyse(facts, symbol, cik)
+    try:
+        analysis = analyse(facts, symbol, cik)
+    except BaseException:
+        submissions_task.cancel()
+        raise
+    await _attach_release(analysis, cik, await submissions_task)
 
     if len(_analyses) >= _MAX_CACHED:
         oldest = min(_analyses, key=lambda item: _analyses[item][0])

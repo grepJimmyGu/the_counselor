@@ -401,6 +401,14 @@ struct FilingAnalysisTests {
         #expect(lead.filingUrl?.hasPrefix("https://www.sec.gov/Archives/edgar/data/1045810/") == true)
         #expect((analysis.alsoUnusual ?? []).map(\.key) == ["net_cash", "operating_margin"])
         #expect(analysis.nothingUnusual == nil)
+        // K5a: NVIDIA's own release, 22 days before its 10-Q; and its RPO.
+        let release = try #require(analysis.release)
+        #expect(release.filed == "2026-11-17" && release.daysBeforeReport == 22 && release.exhibitFound)
+        #expect(release.url == "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm")
+        #expect(analysis.metric("remaining_performance_obligation")?.latest == 3_900_000_000)
+        let multiple = try #require(analysis.metric("rpo_to_revenue"))
+        #expect(multiple.formattedChange(-0.0004) == "0.00")
+        #expect(multiple.formattedChange(0.31) == "+0.31")
     }
 
     @Test("the sample account's Costco has no lead and says nothing is far from its last eight")
@@ -409,6 +417,9 @@ struct FilingAnalysisTests {
         #expect(analysis.lead == nil)
         #expect((analysis.alsoUnusual ?? []).isEmpty)
         #expect(analysis.nothingUnusual == "Nothing in the latest quarter is far from its last eight.")
+        // Costco states no RPO: no row, nothing claimed. Its release, 6 days before.
+        #expect(analysis.metric("remaining_performance_obligation") == nil)
+        #expect(analysis.release?.daysBeforeReport == 6)
     }
 
     @Test("a response from before the lead existed still decodes, with no lead")

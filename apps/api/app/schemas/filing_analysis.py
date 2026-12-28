@@ -72,6 +72,19 @@ class FilingUnusual(BaseModel):
     sentence: str
 
 
+class FilingRelease(BaseModel):
+    """The company's own earnings release for the latest quarter (K5a): the
+    8-K with Item 2.02 and its Exhibit 99.1. Offered to open and read; no
+    figure is taken out of it."""
+    filed: str                              # ISO date the 8-K reached the SEC
+    url: str                                # Exhibit 99.1 on sec.gov, or the filing's index
+    exhibit_found: bool                     # False: `url` is the filing; the exhibit was not identified
+    accession: str
+    report_form: Optional[str] = None       # the 10-Q or 10-K it came before
+    report_filed: Optional[str] = None
+    days_before_report: Optional[int] = None   # 0 = the same day as the report
+
+
 class FilingAnalysisResponse(BaseModel):
     symbol: str
     company_name: str
@@ -86,4 +99,7 @@ class FilingAnalysisResponse(BaseModel):
     lead: Optional[FilingUnusual] = None
     also_unusual: list[FilingUnusual] = Field(default_factory=list)
     nothing_unusual: Optional[str] = None
+    # K5a: the latest quarter's earnings release, or null with the reason.
+    release: Optional[FilingRelease] = None
+    release_unavailable: Optional[str] = None
     computed_at: str
