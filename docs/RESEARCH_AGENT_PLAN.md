@@ -265,6 +265,48 @@ What does not exist: a paper account (cash, simulated fills, a trade log of
 its own); a phone screen for it; a per-user limit on running bots. Whether
 the forward tracking works on production has not been verified by anyone.
 
+## 9b-3. Slices in the agreed order (written 2026-12-27; none handed to the builder)
+
+Jimmy on when the bot decides: "收盘后判断" (after the close). So the bot
+judges once per trading day on the finished daily bar, as the backtest does.
+
+These replace J1 as the first things built. J2 to J5 (share, connector,
+grants) keep their order after them.
+
+| Slice | What the user gets | Stands on | Missing |
+|---|---|---|---|
+| K0 | Correct indicators across share splits | Sent to the builder 2026-12-27 as a defect | The fix |
+| K1 | **The filings finding.** A company's brief opens with the one fact furthest from its own last nine quarters, with its date and filing | `/api/company/{s}/filings` (read-only, under 0.7 s) | A rule that ranks facts by how unusual they are; a place on the phone |
+| K2 | **Test a rule.** A rule said in one sentence, run over history, shown beside holding the stock | The backtest engine (4.4 s for 11 years on one stock); the existing sentence-to-strategy parsers | The way in; the honest figures beside the result |
+| K3 | **Paper trading bot.** The same rule deployed with made-up money, judged after each close, running on the server | The daily signal job (22:00 UTC), `strategy_live_performance`, signal e-mail and banner; production has the signal routes mounted, so the flag is on there | A paper account; the phone screen; a limit per user |
+| K4 | **Indicator scan.** What is unusual about a stock's trend and signals, with how often it happened before and what followed | 93 indicators computed from stored prices | K0; a count of separate past runs; a past-cases route; a list of what to ignore |
+| K5 | Earnings releases as a source; the personal question with a real account | SEC 8-K exhibits; holdings | Both |
+
+**K2, what must sit beside every result** (from the second paper test): the
+same money held throughout; the largest fall of each; how many trades, how
+many gained and lost, the median trade; how much of the result came from the
+two best trades; that taxes are not counted; that it is one stock chosen
+with hindsight. No sentence says or implies it will work again.
+
+**K3, defaults the planner proposes (Jimmy has agreed only the timing):**
+- One paper account per bot, starting at $10,000, which the user can change.
+- Judged after the close. Fills follow the engine's own rule for the same
+  strategy, so the bot and its backtest can be laid side by side. The builder
+  states that rule; the planner has not traced it.
+- The bot's page shows what it holds, every simulated trade with its date and
+  price, its value against holding, and against what the backtest expected.
+- A notice at each simulated trade.
+- Paper positions are never shown among real holdings, and no real order is
+  ever placed. This does not change the earlier decision that the monitors of
+  real positions never simulate a sale.
+- A limit on bots per user. The number, and whether it differs by plan, is
+  Jimmy's.
+- Before building: confirm on production, read-only, that the daily signal
+  job runs and fills `strategy_live_performance`. Nobody has verified it.
+
+**Words to settle before K2 or K3 ships:** "bot" and "can it make money" read
+as a promise. Every screen says made-up money, past results, not advice.
+
 ## 9c. What four hedge funds publish, and what to borrow (2026-12-14)
 
 Jimmy asked for a pass over the public GitHub organisations of Two Sigma,
