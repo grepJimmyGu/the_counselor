@@ -313,13 +313,14 @@ struct CompanyView: View {
                 case .financials:
                     financials(overview, price)
                 case .price:
-                    // K5b: this stock and you, first, for a stock held or
-                    // traded before; absent otherwise.
+                    PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
+                    // K5b: this stock and you, under the chart (the chart is
+                    // what the section is for), for a stock held or traded
+                    // before; absent otherwise.
                     if let position = yourPosition {
                         // The header's price, so the card and the header agree.
                         YourPositionCard(position: position, now: price)
                     }
-                    PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
                     if let read {
                         SetupCard(read: read, isLive: endsLive)
                     } else if historyFailed {
