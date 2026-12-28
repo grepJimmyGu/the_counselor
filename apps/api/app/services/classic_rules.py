@@ -1,9 +1,12 @@
 """Slice L5: every rule in `data/classic_rules.CLASSIC_RULES`, run on one
 stock over the same period with the same money and costs as the rule test.
 
-**Period:** up to ten years ending on the last completed session. It starts
-later for a stock with less stored history: at its first stored bar plus
-WARM_UP_DAYS, so the stored history covers what the engine loads before the
+**Period:** one of PERIODS (Slice M2a; default 18 months), ending on the
+last completed session and starting that many calendar months before it (the
+engine's first day is the first session on or after). Ten years of a stock is
+mostly a rise, so the default looks at the recent past. It starts later for a
+stock with less stored history (and `note` says so): at its first stored bar
+plus WARM_UP_DAYS, so the stored history covers what the engine loads before the
 test (the data check asks for 315 calendar days for a 200-day rule). What the
 engine then loads is its own choice per rule type: for `custom_build` it is
 252 calendar days, about 186 sessions, so a custom_build rule's 200-day
@@ -37,11 +40,16 @@ from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
 from app.data.classic_rules import CLASSIC_RULES, ClassicRule
-from app.schemas.classic_rules import ClassicRuleRow, ClassicRuleTest, ClassicRulesView
+from app.schemas.classic_rules import ClassicRulePeriod, ClassicRuleRow, ClassicRuleTest, ClassicRulesView
 
 _log = logging.getLogger("livermore.classic_rules")
 
-YEARS = 10
+# (id, label, calendar months), in the order the phone shows them.
+PERIODS = (("6m", "6 months", 6), ("1y", "1 year", 12), ("18m", "18 months", 18),
+           ("3y", "3 years", 36), ("5y", "5 years", 60), ("10y", "10 years", 120))
+DEFAULT_PERIOD = "18m"
+MONTHS = {pid: months for pid, _, months in PERIODS}
+LABELS = {pid: label for pid, label, _ in PERIODS}
 STARTING_VALUE = 10000.0
 BENCHMARK = "SPY"
 # Calendar days of stored history a test needs before its first day: the
@@ -71,11 +79,26 @@ def when(day: date) -> str:
     return f"{day.strftime('%b')} {day.day}, {day.year}"
 
 
-def _ten_years_before(day: date) -> date:
-    try:
-        return day.replace(year=day.year - YEARS)
-    except ValueError:               # Feb 29
-        return day.replace(year=day.year - YEARS, day=28)
+def periods_offered() -> List[ClassicRulePeriod]:
+    return [ClassicRulePeriod(id=pid, label=label) for pid, label, _ in PERIODS]
+
+
+def months_before(day: date, months: int) -> date:
+    """The same day `months` calendar months earlier, or that month's last
+    day when it is shorter (Aug 31 less 6 months is Feb 28)."""
+    index = day.year * 12 + day.month - 1 - months
+    year, month = divmod(index, 12)
+    month += 1
+    for d in (day.day, 30, 29, 28):
+        try:
+            return date(year, month, d)
+        except ValueError:
+            continue
+    raise ValueError(day)
+
+
+def period_start(session: date, period: str) -> date:
+    return months_before(session, MONTHS[period])
 
 
 def strategy_body(rule: ClassicRule, symbol: str, start: date, end: date) -> dict:
@@ -101,7 +124,10 @@ def _row(rule: ClassicRule, symbol: str, summary=None, reason: Optional[str] = N
         return ClassicRuleRow(status="could_not_run", reason=reason or "The rule could not be run.", **base)
     held = summary.held
     against = None
-    if held is not None:
+    # Never in the stock: the ending value is the starting cash, which says
+    # nothing about the rule, so the row says so and is counted as neither.
+    no_trade = summary.trades.finished == 0 and summary.open_trade is None
+    if held is not None and not no_trade:
         gap = summary.rule.ending_value - held.ending_value
         against = "level" if abs(gap) < LEVEL else ("above" if gap > 0 else "below")
     return ClassicRuleRow(
@@ -110,7 +136,8 @@ def _row(rule: ClassicRule, symbol: str, summary=None, reason: Optional[str] = N
         largest_fall=summary.rule.largest_fall, held_largest_fall=held.largest_fall if held else None,
         trades=summary.trades.finished,
         share_of_days_in_stock=summary.share_of_days_holding, in_stock_at_end=summary.in_stock_at_end,
-        against_holding=against, **base,
+        against_holding=against, no_trade=no_trade,
+        note="No trade in this period." if no_trade else None, **base,
     )
 
 
@@ -119,7 +146,9 @@ def count_line(symbol: str, rows: List[ClassicRuleRow], first: date, last: date)
     above = sum(1 for r in ran if r.against_holding == "above")
     below = sum(1 for r in ran if r.against_holding == "below")
     level = sum(1 for r in ran if r.against_holding == "level")
-    parts = [f"{above} ended above holding", f"{below} below"] + ([f"{level} level"] if level else [])
+    idle = sum(1 for r in ran if r.no_trade)
+    parts = ([f"{above} ended above holding", f"{below} below"] + ([f"{level} level"] if level else [])
+             + ([f"{idle} had no trade in this period"] if idle else []))
     line = (f"{len(rows)} published {'rule' if len(rows) == 1 else 'rules'} on {symbol}, "
             f"{when(first)} to {when(last)}: " + ", ".join(parts) + ".")
     missing = len(rows) - len(ran)
@@ -145,16 +174,18 @@ async def _bring_up_to_date(db, symbol: str, required_from: date, session: date)
     await prices.ensure_last_close(db, symbol)   # never raises
 
 
-async def _compute(symbol: str, session: date) -> ClassicRulesView:
+async def _compute(symbol: str, session: date, period: str) -> ClassicRulesView:
     from sqlalchemy import func, select
 
     from app.models.price_bar import PriceBar
     from app.schemas.strategy import StrategyJSON
 
     started = time.monotonic()
-    view = dict(symbol=symbol, session_date=session, starting_value=STARTING_VALUE)
+    view = dict(symbol=symbol, session_date=session, starting_value=STARTING_VALUE, period=period,
+                periods=periods_offered())
+    wanted = period_start(session, period)
     with _session_local()() as db:
-        wanted_from = _ten_years_before(session) - timedelta(days=WARM_UP_DAYS)
+        wanted_from = wanted - timedelta(days=WARM_UP_DAYS)
         for sym in (symbol, BENCHMARK):
             await _bring_up_to_date(db, sym, wanted_from, session)
         first, latest = db.execute(select(func.min(PriceBar.trading_date), func.max(PriceBar.trading_date))
@@ -166,7 +197,11 @@ async def _compute(symbol: str, session: date) -> ClassicRulesView:
             return ClassicRulesView(status="stale", last_date=latest, **view,
                                     message=f"Livermore's stored prices for {symbol} end on {when(latest)}, so the "
                                             f"rules were not run.")
-        start = max(_ten_years_before(session), first + timedelta(days=WARM_UP_DAYS))
+        start = max(wanted, first + timedelta(days=WARM_UP_DAYS))
+        note = None
+        if start > wanted:
+            note = (f"Livermore's stored prices for {symbol} begin on {when(first)}, so the test starts on "
+                    f"{when(start)}, not {when(wanted)}: the rules need their averages worked out first.")
         if (session - start).days < MIN_DAYS:
             return ClassicRulesView(status="too_little_history", first_date=first, last_date=latest, **view,
                                     message=f"Too little stored history for {symbol} to test the rules.")
@@ -191,25 +226,25 @@ async def _compute(symbol: str, session: date) -> ClassicRulesView:
                 rows.append(_row(rule, symbol, reason="The test of this rule could not be run."))
     first_day, last_day = first_day or start, last_day or session
     seconds = time.monotonic() - started
-    _log.warning("classic rules for %s through %s: %d rules, %d ran, %.2f s", symbol, session, len(rows),
-                 sum(1 for r in rows if r.status == "ran"), seconds)
+    _log.warning("classic rules for %s through %s over %s: %d rules, %d ran, %.2f s", symbol, session, period,
+                 len(rows), sum(1 for r in rows if r.status == "ran"), seconds)
     return ClassicRulesView(
-        status="ready", rows=rows, first_date=first_day, last_date=last_day,
+        status="ready", rows=rows, first_date=first_day, last_date=last_day, note=note,
         count_line=count_line(symbol, rows, first_day, last_day),
         transaction_cost_bps=costs[0], slippage_bps=costs[1],
         computed_at=datetime.now(timezone.utc), **view,
     )
 
 
-def compute_sync(symbol: str, session: date) -> ClassicRulesView:
+def compute_sync(symbol: str, session: date, period: str = DEFAULT_PERIOD) -> ClassicRulesView:
     """Entry point for `asyncio.to_thread`: its own loop, its own session."""
-    return asyncio.run(_compute(symbol, session))
+    return asyncio.run(_compute(symbol, session, period))
 
 
 # ── storage ──────────────────────────────────────────────────────────────────
 
 
-def stored(symbol: str, session: date) -> Optional[ClassicRulesView]:
+def stored(symbol: str, session: date, period: str = DEFAULT_PERIOD) -> Optional[ClassicRulesView]:
     from sqlalchemy import select
 
     from app.models.classic_rule_table import ClassicRuleTable
@@ -217,13 +252,18 @@ def stored(symbol: str, session: date) -> Optional[ClassicRulesView]:
     with _session_local()() as db:
         row = db.execute(select(ClassicRuleTable).where(
             ClassicRuleTable.symbol == symbol, ClassicRuleTable.session_date == session,
+            ClassicRuleTable.period == period,
             ClassicRuleTable.rules_version == RULES_VERSION)).scalar_one_or_none()
-        return ClassicRulesView(**row.table) if row is not None else None
+        if row is None:
+            return None
+        # Tables stored before periods existed are ten-year tables and carry
+        # no `period`; the column says which. The offered list is today's.
+        return ClassicRulesView(**{**row.table, "period": row.period, "periods": periods_offered()})
 
 
 def store(view: ClassicRulesView) -> bool:
-    """Keep a ready table for its session; drop the stock's older ones and any
-    from another rule list. True
+    """Keep a ready table for its session and period; drop the stock's older
+    sessions (every period) and any table from another rule list. True
     when this call stored it (a second process computing the same table at
     once stores nothing)."""
     from sqlalchemy import delete, or_
@@ -242,9 +282,9 @@ def store(view: ClassicRulesView) -> bool:
         else:
             from sqlalchemy.dialects.sqlite import insert
         stmt = insert(ClassicRuleTable).values(
-            symbol=view.symbol, session_date=view.session_date, rules_version=RULES_VERSION,
+            symbol=view.symbol, session_date=view.session_date, period=view.period, rules_version=RULES_VERSION,
             table=view.model_dump(mode="json"), computed_at=datetime.utcnow(),
-        ).on_conflict_do_nothing(index_elements=["symbol", "session_date"]).returning(ClassicRuleTable.id)
+        ).on_conflict_do_nothing(index_elements=["symbol", "session_date", "period"]).returning(ClassicRuleTable.id)
         written = db.connection().execute(stmt).first() is not None
         db.commit()
         return written
