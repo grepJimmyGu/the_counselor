@@ -48,19 +48,6 @@ public struct AskService: Sendable {
 public enum Ask {
     /// The server refuses longer questions.
     public static let maxLength = 500
-    /// Starting questions shown before the first one.
-    public static let starters = 3
-
-    /// "What's going on with MSFT?" for the first symbols in Today's tile order.
-    public static func starterQuestions(from tiles: [String]) -> [(question: String, symbol: String)] {
-        var seen: [String] = []
-        for symbol in tiles where !seen.contains(symbol) {
-            seen.append(symbol)
-            if seen.count == starters { break }
-        }
-        return seen.map { ("What's going on with \($0)?", $0) }
-    }
-
     /// The line shown before the first question, from the status route.
     public static func privacyLine(providerHost: String?) -> String {
         let host = providerHost.flatMap { $0.isEmpty ? nil : $0 } ?? "the model provider"
