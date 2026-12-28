@@ -622,15 +622,21 @@ def test_unusual_checks_upsert_replaces_only_an_incomplete_row():
         assert svc.write(db, computed(True, date(2026, 12, 24)), "nightly")
         assert stored() == (True, "nightly", date(2026, 12, 24))
 
-        # The statement itself, on a complete row: what the driver says, and
-        # what is stored afterwards. The stored row decides which bug the
-        # 4ca970b failure was: a replaced row (the WHERE not holding) or a
-        # wrong count (rowcount with RETURNING).
-        result = db.execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql"))
-        returned, rowcount = result.fetchall(), result.rowcount
+        # On the complete row, the 4ca970b form (no explicit RETURNING, through
+        # the session's ORM path, counted by rowcount) and then the statement
+        # at Core level: what each reports, and what is stored afterwards. The
+        # stored row decides which bug the 4ca970b failure was: a replaced row
+        # (the WHERE not holding) or a wrong count.
+        old = db.execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql",
+                                    returning=False))
+        old_rowcount = getattr(old, "rowcount", "none")
         db.commit()
-        warnings.warn(f"unusual_checks upsert on a complete row: rowcount={rowcount}, "
-                      f"rows returned={len(returned)}")
+        assert stored() == (True, "nightly", date(2026, 12, 24)), "the complete row was replaced (old form)"
+        core = db.connection().execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql"))
+        returned, core_rowcount = core.fetchall(), core.rowcount
+        db.commit()
+        warnings.warn(f"unusual_checks upsert on a complete row: 4ca970b form rowcount={old_rowcount} "
+                      f"({type(old).__name__}); Core rowcount={core_rowcount}, rows returned={len(returned)}")
         assert stored() == (True, "nightly", date(2026, 12, 24)), "the complete row was replaced"
         assert returned == []
 

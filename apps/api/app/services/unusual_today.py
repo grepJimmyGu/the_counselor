@@ -205,7 +205,8 @@ async def compute(symbol: str, session: date, top_up: bool) -> Computed:
 # ── writing and reading ──────────────────────────────────────────────────────
 
 
-def upsert(computed: Computed, origin: str, dialect: str, now: Optional[datetime] = None):
+def upsert(computed: Computed, origin: str, dialect: str, now: Optional[datetime] = None,
+           returning: bool = True):
     """INSERT the row, or on (symbol, session_date) UPDATE it only while the
     stored row is incomplete. RETURNING id names the row written: none comes
     back when a complete row was left alone."""
@@ -220,11 +221,12 @@ def upsert(computed: Computed, origin: str, dialect: str, now: Optional[datetime
         scan_as_of=computed.scan_as_of, computed_at=now or datetime.utcnow(),
     )
     stmt = insert(UnusualCheck).values(**values)
-    return stmt.on_conflict_do_update(
+    stmt = stmt.on_conflict_do_update(
         index_elements=["symbol", "session_date"],
         set_={k: stmt.excluded[k] for k in values if k not in ("symbol", "session_date")},
         where=UnusualCheck.complete.is_(False),
-    ).returning(UnusualCheck.id)
+    )
+    return stmt.returning(UnusualCheck.id) if returning else stmt
 
 
 def write(db: Session, computed: Computed, origin: str, now: Optional[datetime] = None) -> bool:
@@ -232,10 +234,13 @@ def write(db: Session, computed: Computed, origin: str, now: Optional[datetime] 
     replaced. True when a row was written. Safe when two processes write the
     same (symbol, session) at once.
 
-    Counted from the rows RETURNING gives, not `rowcount`: on Postgres this
-    insert carries RETURNING, and `rowcount` then said a row was written when
-    the complete row had been left alone (the smoke test at 4ca970b)."""
-    result = db.execute(upsert(computed, origin, db.get_bind().dialect.name, now))
+    Run at Core level (`db.connection()`), not through `Session.execute`: an
+    insert of an ORM model through the session takes SQLAlchemy's ORM bulk
+    path, whose result is not the driver's. Counted from the rows RETURNING
+    gives: none comes back when the complete row was left alone. (At 4ca970b
+    this returned `bool(result.rowcount)` from the ORM path, and the Postgres
+    smoke test showed it True on a complete row.)"""
+    result = db.connection().execute(upsert(computed, origin, db.get_bind().dialect.name, now))
     written = result.first() is not None
     db.commit()
     return written
