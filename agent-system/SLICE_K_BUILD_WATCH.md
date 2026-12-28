@@ -295,6 +295,21 @@ Git merges it cleanly with main after K4. On that merged tree: backend
 file could not be confirmed locally (the planner's machine disagrees with CI
 on main itself), so the builder merges main and GitHub's check decides.
 
+### K5b, #464: "You and {stock}". First review at df5d5b8, 11:40pm PST
+
+Phone only; no backend change (the builder's report found every figure
+already served). Phone 547 and the simulator build pass on the planner's
+machine. The card reads as briefed in the PR's demo screenshots. Sent back
+for placement: it sat above the chart and pushed it a screen down; it goes
+directly under the chart. The planner will run the head signed in as Jimmy
+against production before merging.
+
+| Decision | |
+|---|---|
+| D35 | K5b may read the trading record once per app session (shared with "Your trading"), for signed-in linked users only, without holding up the page. On a server-cache miss that is one broker positions read and a sync-time write |
+| D36 | K5b sits directly under the chart, not above it |
+| D37 | Confirmed missing and therefore unsaid on the card: tax lots, account type, anything about tax, dated purchase lots, the horizon |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
