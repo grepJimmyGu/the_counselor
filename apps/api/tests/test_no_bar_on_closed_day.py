@@ -127,10 +127,17 @@ def test_reconciling_does_not_put_a_closed_day_back(db: Session):
 
 
 @pytest.mark.asyncio
-async def test_a_dropped_bar_is_said_in_the_log(db: Session, caplog):
+async def test_a_dropped_bar_is_said_once_at_warning(db: Session, caplog, monkeypatch):
+    # WARNING, because production prints INFO only for the loggers in
+    # core/app_logging.INFO_LOGGERS; once per symbol and day per process,
+    # because the provider can repeat the row on every fetch.
     import logging
-    caplog.set_level(logging.INFO, logger="app.services.price_cache_service")
-    await _service([date(2026, 12, 24), CHRISTMAS]).ensure_history(
-        db, "NVDA", required_from=date(2026, 12, 24), force=True)
-    assert any("NVDA: 1 bar(s) on days the exchange was closed not stored: 2026-12-25" in r.getMessage()
-               for r in caplog.records)
+    from app.services import price_cache_service as pcs
+    monkeypatch.setattr(pcs, "_warned_closed_days", set())
+    caplog.set_level(logging.WARNING, logger="app.services.price_cache_service")
+    for _ in range(3):
+        await _service([date(2026, 12, 24), CHRISTMAS]).ensure_history(
+            db, "NVDA", required_from=date(2026, 12, 24), force=True)
+    said = [r for r in caplog.records
+            if "NVDA: 1 bar(s) on days the exchange was closed not stored: 2026-12-25" in r.getMessage()]
+    assert len(said) == 1 and said[0].levelno == logging.WARNING

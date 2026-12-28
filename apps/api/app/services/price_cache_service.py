@@ -16,6 +16,11 @@ from app.services.alpha_vantage import AlphaVantageClient, AlphaVantageError, Al
 
 logger = logging.getLogger(__name__)
 
+# (symbol, day) pairs already warned about in this process: the provider's
+# series can repeat a closed-day row on every fetch, and sweeps fetch
+# thousands of symbols, so each pair is said once per process.
+_warned_closed_days: set = set()
+
 
 class PriceCacheService:
     def __init__(self, client: AlphaVantageClient) -> None:
@@ -142,10 +147,16 @@ class PriceCacheService:
         if len(kept) < len(bars):
             # Said, not silent: rows are never updated once written, so if the
             # calendar were ever wrong about a real session its bar would be
-            # gone for good. This line is how that would show.
+            # gone for good. This line is how that would show. WARNING, not
+            # INFO: production prints INFO only for the loggers in
+            # core/app_logging.INFO_LOGGERS, and a provider bar on a closed
+            # day is an anomaly. Once per symbol and day per process.
             dropped = sorted({bar["trading_date"] for bar in bars} - {bar["trading_date"] for bar in kept})
-            logger.info("%s: %d bar(s) on days the exchange was closed not stored: %s",
-                        symbol, len(bars) - len(kept), ", ".join(d.isoformat() for d in dropped[-5:]))
+            new = [d for d in dropped if (symbol, d) not in _warned_closed_days]
+            if new:
+                _warned_closed_days.update((symbol, d) for d in new)
+                logger.warning("%s: %d bar(s) on days the exchange was closed not stored: %s",
+                               symbol, len(new), ", ".join(d.isoformat() for d in new[-5:]))
         bars = kept
         if not bars:
             return 0
