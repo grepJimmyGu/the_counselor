@@ -138,6 +138,14 @@ Recorded from Jimmy's report; the planner did not connect to production.
   run: its "no dot in the symbol means a US listing" test also matches
   BTCUSD, which trades every day. It should not be used as written.
 - Other dates in the history have not been fully checked.
-- Open, not assigned: the runtime guard added in #455 uses the same test, so
+- Queued by Jimmy ("把BTCUSD守卫的修复交给builder, 等到K完全完成之后"): hand the
+  fix to a builder AFTER Slice K is completely finished, not before. The
+  fault: the runtime guard added in #455 uses the same test, so
   BTCUSD's weekend and holiday bars are now refused. The planner missed this
   in review (it checked only the symbols named in the repository).
+
+## Queue for after Slice K is complete
+
+1. The #455 guard and BTCUSD (above). One small PR: the closed-day guard must
+   apply only to symbols known to follow the US exchange calendar, not to
+   every symbol without a dot. Code only; no production data touched.
