@@ -458,3 +458,12 @@ the compact fetch window and return on the next read; no production action.
 Trade-offs to tell Jimmy: three stray weekend rows would switch a US share's
 guard off; the paper bot's pattern still passes five-letter round-the-clock
 codes to its metadata check. The planner has no authority to merge it.
+
+- 2026-12-28 15:41 PST. **Paper bot's first judgement: passed.** Seen on the
+  signed-in simulator against production. The bot judged the Dec 28 close,
+  found its rule true and bought at that close; the fill equals the close from
+  `/api/company/AAPL/trend` (also above that route's 200-day average), shares
+  equal (start minus cost) over the close, cost is 0.1% of the money moved, and
+  the held comparison starts from the same close. "Against the backtest" says
+  it needs two judged sessions and shows no figure. This was Slice K's last
+  open check.
