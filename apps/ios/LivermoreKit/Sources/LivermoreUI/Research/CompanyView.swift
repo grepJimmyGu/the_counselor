@@ -316,8 +316,8 @@ struct CompanyView: View {
                     // K5b: this stock and you, first, for a stock held or
                     // traded before; absent otherwise.
                     if let position = yourPosition {
-                        YourPositionCard(position: position,
-                                         now: HoldingPriceNow.of(symbol: symbol, quote: quote, holdings: session.brokerageLink.holdings))
+                        // The header's price, so the card and the header agree.
+                        YourPositionCard(position: position, now: price)
                     }
                     PerformanceCard(symbol: symbol, trend: trend, history: history, historyFailed: historyFailed, endsLive: endsLive)
                     if let read {

@@ -7,8 +7,8 @@ import SwiftUI
 /// the record. It has no share action, and its figures are never logged.
 struct YourPositionCard: View {
     let position: YourPosition
-    /// The price now: the live quote, else the broker's last price.
-    let now: HoldingPriceNow?
+    /// The price now: the same latest price the page header shows.
+    let now: Double?
 
     /// Whether the company page reads the record (`/api/mirror/timing`)
     /// itself, once per app session through the store "Your trading" uses.
@@ -33,7 +33,7 @@ struct YourPositionCard: View {
                 NavigationLink { TradeDetailView(tradeID: trade.id) } label: {
                     linkRow {
                         WordFlowText(YourPositionText.plan(trade)).font(.subheadline.weight(.medium))
-                        ForEach(YourPositionText.levels(trade, price: now?.price), id: \.self) { line in
+                        ForEach(YourPositionText.levels(trade, price: now), id: \.self) { line in
                             WordFlowText(line).font(.footnote).foregroundStyle(.inkSecondary)
                         }
                     }

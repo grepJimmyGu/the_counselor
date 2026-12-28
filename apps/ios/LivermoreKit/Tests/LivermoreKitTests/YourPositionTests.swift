@@ -54,8 +54,7 @@ struct YourPositionTests {
                                                plans: [try plan()], timing: try timing(nvdaRecord)))
         #expect(p.held.count == 1)   // the sweep fund is not a holding
         #expect(YourPositionText.held(p.held[0]) == "15.6% of this account, Sample Brokerage ···4821: 40 shares, $6,245.60.")
-        let now = HoldingPriceNow(price: 156.14, time: nil, source: "your broker")
-        #expect(YourPositionText.cost(p, now: now) == "Your average cost $142.50; the price now $156.14 (your broker), +9.6%. Held since Jul 1, 2026.")
+        #expect(YourPositionText.cost(p, now: 156.14) == "Your average cost $142.50; the price now $156.14, +9.6%. Held since Jul 1, 2026.")
         #expect(YourPositionText.plan(p.plans[0]) == "Your kept plan: entry $138.81, give-up $124.30, target $171.22.")
         #expect(YourPositionText.levels(p.plans[0], price: 156.14) == ["Entry $138.81: $17.33 below the price (11.1%)."])
         #expect(YourPositionText.record(p) == [
@@ -138,7 +137,7 @@ struct YourPositionTests {
         let p = try #require(YourPosition.make(symbol: "NVDA", holdings: try holdings(), accountValue: try value(),
                                                plans: [try plan()], timing: try timing(nvdaRecord)))
         var text = p.held.map { YourPositionText.held($0) } + YourPositionText.record(p) + YourPositionText.source(p)
-        text += [YourPositionText.cost(p, now: HoldingPriceNow(price: 150, time: nil, source: "live quote")) ?? ""]
+        text += [YourPositionText.cost(p, now: 150) ?? ""]
         text += p.plans.flatMap { [YourPositionText.plan($0)] + YourPositionText.levels($0, price: 150) }
         let all = text.joined(separator: " ").lowercased()
         for banned in ["sell", "trim", "consider", "should", "concentrat", "too much", "overweight", "tax", "risk", "hold onto", "you may want"] {

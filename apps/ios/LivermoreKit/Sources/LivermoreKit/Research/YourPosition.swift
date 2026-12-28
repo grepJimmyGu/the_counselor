@@ -123,22 +123,23 @@ public enum YourPositionText {
         return "\(shares(h.units))\(worth), in \(h.account)."
     }
 
-    /// Line 2: the cost against the price now, and since when.
-    /// "Your average cost $142.50; the price now $156.14 (live quote), +9.6%. Held since Jul 23, 2026."
-    public static func cost(_ p: YourPosition, now: HoldingPriceNow?) -> String? {
+    /// Line 2: the cost against the price now, and since when. `now` is the
+    /// same latest price the page header shows, so the two never disagree.
+    /// "Your average cost $142.50; the price now $156.14, +9.6%. Held since Jul 23, 2026."
+    public static func cost(_ p: YourPosition, now: Double?) -> String? {
         let costs = p.held.compactMap { h in h.cost.map { (h.account, $0) } }
         var parts: [String] = []
         if costs.count == 1, p.held.count == 1 {
             var text = "Your average cost \(MoneyText.plain(costs[0].1))"
-            if let now {
-                text += "; the price now \(MoneyText.plain(now.price)) (\(now.source))"
-                if costs[0].1 > 0 { text += ", \(change(now.price / costs[0].1 - 1))" }
+            if let now, now > 0 {
+                text += "; the price now \(MoneyText.plain(now))"
+                if costs[0].1 > 0 { text += ", \(change(now / costs[0].1 - 1))" }
             }
             parts.append(text + ".")
         } else if !costs.isEmpty {
             // Each account's own cost; none is blended.
             var text = "Your average cost " + costs.map { "\(MoneyText.plain($0.1)) in \($0.0)" }.joined(separator: ", ")
-            if let now { text += "; the price now \(MoneyText.plain(now.price)) (\(now.source))" }
+            if let now, now > 0 { text += "; the price now \(MoneyText.plain(now))" }
             parts.append(text + ".")
         }
         if let since = p.heldSince { parts.append("Held since \(day(since)).") }
