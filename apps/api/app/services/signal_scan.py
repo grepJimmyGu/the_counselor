@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Callable, Dict, List, Optional, Tuple
 
+import re
+
 import numpy as np
 import pandas as pd
 from sqlalchemy import select
@@ -64,6 +66,10 @@ class Candidate:
     label: str
     compute: Callable[[pd.DataFrame], pd.Series]
     volume_based: bool = False
+    # Readings in one family say the same thing (a stock far below its
+    # 200-day average is also far below its 50-day one, with a negative
+    # oscillator): only the family's rarest is shown.
+    family: str = ""
     # How the value reads in a sentence, and the words for its two sides.
     phrase: Callable[[float], str] = lambda v: f"{v:.1f}"
     high_word: str = "high"
@@ -90,42 +96,55 @@ def _side(v: float, above: str, below: str) -> str:
 
 
 CANDIDATES: List[Candidate] = [
-    Candidate("distance_200", "Distance from the 200-day average", _distance(200),
+    # Trend and distance: one fact, said several ways.
+    Candidate("distance_200", "Distance from the 200-day average", _distance(200), family="trend",
               phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 200-day average",
               high_word="far above", low_word="far below"),
-    Candidate("distance_50", "Distance from the 50-day average", _distance(50),
+    Candidate("distance_50", "Distance from the 50-day average", _distance(50), family="trend",
               phrase=lambda v: f" closed {_pct(v * 100)} {_side(v, 'above', 'below')} its 50-day average",
               high_word="far above", low_word="far below"),
+    Candidate("ppo", "12-day against 26-day average", _provider(tsp.PpoSignalProvider), family="trend",
+              phrase=lambda v: f"'s 12-day average was {_pct(v)} {_side(v, 'above', 'below')} its 26-day average",
+              high_word="far above", low_word="far below"),
+    Candidate("roc", "20-day change", _provider(tsp.RocSignalProvider), family="trend",
+              phrase=lambda v: f" closed {'up' if v >= 0 else 'down'} {_pct(v)} over 20 sessions",
+              high_word="far up", low_word="far down"),
+    Candidate("tsmom", "12-month change, last month left out", _provider(tsp.TimeSeriesMomentumSignalProvider),
+              family="trend",
+              phrase=lambda v: f" was {'up' if v >= 0 else 'down'} {_pct(v * 100)} over the 12 months to a month before",
+              high_word="far up", low_word="far down"),
+    # RSI is the share of up-moves in its smoothed average moves.
+    Candidate("rsi", "Share of up-moves (14-day RSI)", _provider(tsp.RsiSignalProvider), family="trend",
+              phrase=lambda v: f"'s gains made up {v:.0f}% of its daily moves, up and down, over about the last 14 sessions (its 14-day RSI)"),
+    # Range and volatility.
+    Candidate("bb_bandwidth", "Width of its 20-day band", _provider(tsp.BbBandwidthSignalProvider), family="range",
+              phrase=lambda v: f"'s band two standard deviations either side of its 20-day average was {_pct(v * 100)} of the price wide",
+              high_word="wide", low_word="narrow"),
+    Candidate("natr", "Average daily range", _provider(tsp.NatrSignalProvider), family="range",
+              phrase=lambda v: f"'s daily range averaged {_pct(v)} of its price over 14 sessions",
+              high_word="wide", low_word="narrow"),
+    Candidate("realized_vol", "21-day volatility", _provider(tsp.RealizedVolSignalProvider), family="range",
+              phrase=lambda v: f"'s 21-day volatility was {_pct(v * 100, 0)} a year"),
+    # The 52-week pair.
     Candidate("distance_52w_high", "Distance from the 52-week high", _provider(tsp.DistanceTo52wHighProvider),
+              family="year",
               phrase=lambda v: " closed at its 52-week high" if v >= -0.05 else f" closed {_pct(v)} below its 52-week high",
               high_word="close to its high", low_word="far below its high"),
     Candidate("distance_52w_low", "Distance from the 52-week low", _provider(tsp.DistanceTo52wLowProvider),
+              family="year",
               phrase=lambda v: " closed at its 52-week low" if v <= 0.05 else f" closed {_pct(v)} above its 52-week low",
               high_word="far above its low", low_word="close to its low"),
-    Candidate("rsi", "14-day RSI", _provider(tsp.RsiSignalProvider),
-              phrase=lambda v: f"'s 14-day RSI was {v:.0f}"),
-    Candidate("roc", "20-day change", _provider(tsp.RocSignalProvider),
-              phrase=lambda v: f" closed {'up' if v >= 0 else 'down'} {_pct(v)} over 20 sessions",
-              high_word="far up", low_word="far down"),
-    Candidate("ppo", "Percentage price oscillator", _provider(tsp.PpoSignalProvider),
-              phrase=lambda v: f"'s 12/26-day price oscillator was {v:.1f}"),
-    Candidate("adx", "Trend strength (ADX)", _provider(tsp.AdxSignalProvider),
-              phrase=lambda v: f"'s 14-day ADX was {v:.0f}", high_word="strong", low_word="weak"),
-    Candidate("bb_bandwidth", "Bollinger band width", _provider(tsp.BbBandwidthSignalProvider),
-              phrase=lambda v: f"'s 20-day Bollinger bands were {_pct(v * 100)} of the price apart",
-              high_word="wide", low_word="narrow"),
-    Candidate("natr", "Average daily range", _provider(tsp.NatrSignalProvider),
-              phrase=lambda v: f"'s average daily range was {_pct(v)} of the price",
-              high_word="wide", low_word="narrow"),
-    Candidate("realized_vol", "21-day volatility", _provider(tsp.RealizedVolSignalProvider),
-              phrase=lambda v: f"'s 21-day volatility was {_pct(v * 100, 0)} a year"),
+    # Volume. The money flow index is the share of price-weighted volume on
+    # days the price rose.
     Candidate("rvol", "Volume against its 20-day average", _provider(tsp.RvolSignalProvider), volume_based=True,
-              phrase=lambda v: f"'s volume was {v:.1f} times its 20-day average"),
-    Candidate("mfi", "Money flow index", _provider(tsp.MfiSignalProvider), volume_based=True,
-              phrase=lambda v: f"'s 14-day money flow index was {v:.0f}"),
-    Candidate("tsmom", "12-month change, last month left out", _provider(tsp.TimeSeriesMomentumSignalProvider),
-              phrase=lambda v: f" was {'up' if v >= 0 else 'down'} {_pct(v * 100)} over the 12 months to a month before",
-              high_word="far up", low_word="far down"),
+              family="volume", phrase=lambda v: f"'s volume was {v:.1f} times its 20-day average"),
+    Candidate("mfi", "Volume on rising days (money flow)", _provider(tsp.MfiSignalProvider), volume_based=True,
+              family="volume",
+              phrase=lambda v: f" traded {v:.0f}% of its dollar volume over 14 sessions on days its price rose"),
+    # Trend strength.
+    Candidate("adx", "Trend strength (ADX)", _provider(tsp.AdxSignalProvider), family="strength",
+              phrase=lambda v: f"'s 14-day ADX, a 0-to-100 gauge of how strongly its price trended either way, was {v:.0f}",
+              high_word="strong", low_word="weak"),
 ]
 
 # Always reported, unusual or not.
@@ -169,6 +188,9 @@ class Reading:
     baseline: Optional[Followed] = None
     too_few: bool = False
     sentence: str = ""
+    family: str = ""
+    # Other unusual readings in the same family, by label (not shown apart).
+    also: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -318,7 +340,8 @@ def sentence(symbol: str, c: Candidate, r: Reading) -> str:
     runs_text = "no earlier run" if runs == 0 else f"{runs} earlier {'run' if runs == 1 else 'runs'}"
     since = f"{r.history_start:%b} {r.history_start.year}"
     rest = f" It has been at least this {word} on {_share(r.share)} of days since {since}, in {runs_text}."
-    return lead + rest
+    # One minus sign, the app's, wherever a negative figure is printed.
+    return re.sub(r"(?<![\w])-(?=\d)", "\u2212", lead + rest)
 
 
 # ── The scan ─────────────────────────────────────────────────────────────────
@@ -355,15 +378,24 @@ def scan_frame(symbol: str, raw: pd.DataFrame, as_of: Optional[date] = None,
         if r is None:
             continue
         r.sentence = sentence(symbol, c, r)
+        r.family = c.family
         readings.append(r)
 
-    unusual = sorted((r for r in readings if r.unusual), key=lambda r: (r.earlier_runs, r.share))[:MAX_ITEMS]
+    # The rarest of each family, its other unusual members listed under it.
+    rarest = sorted((r for r in readings if r.unusual), key=lambda r: (r.earlier_runs, r.share))
+    shown: Dict[str, Reading] = {}
+    for r in rarest:
+        if r.family in shown:
+            shown[r.family].also.append(r.label)
+        else:
+            shown[r.family] = r
+    unusual = list(shown.values())[:MAX_ITEMS]
     always = [r for r in readings if r.key in ALWAYS]
 
     nothing: Optional[str] = None
     last_unusual: Optional[date] = None
     if not unusual:
-        nothing = "Nothing in its trend or indicators is unusual today."
+        nothing = f"Nothing in its trend or indicators was unusual at the close on {_day(last)}."
         for back in range(1, LAST_UNUSUAL_LOOKBACK + 1):
             pos = at - back
             if pos <= WARMUP:

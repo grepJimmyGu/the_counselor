@@ -48,6 +48,7 @@ def _reading(r: svc.Reading) -> SignalScanReading:
               for x in r.runs],
         followed=_followed(r.followed), baseline=_followed(r.baseline),
         too_few_cases=r.too_few, too_few_note=TOO_FEW_NOTE if r.too_few else None, sentence=r.sentence,
+        family=r.family, also=r.also,
     )
 
 

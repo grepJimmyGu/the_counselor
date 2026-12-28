@@ -48,6 +48,11 @@ class SignalScanReading(BaseModel):
     too_few_cases: bool = False
     too_few_note: Optional[str] = None
     sentence: str
+    # trend | range | year | volume | strength. Only each family's rarest
+    # unusual reading is an item; `also` names the family's other unusual
+    # readings, which would say the same thing again.
+    family: str = ""
+    also: list[str] = []
 
 
 class SignalScanResponse(BaseModel):

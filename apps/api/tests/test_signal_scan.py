@@ -115,7 +115,8 @@ def test_a_quiet_day_says_nothing_is_unusual_and_when_the_last_unusual_reading_w
     assert s.items, "the drop day itself is unusual"
     later = svc.scan_frame("TEST", f)
     if not later.items:
-        assert later.nothing_unusual == "Nothing in its trend or indicators is unusual today."
+        # The as-of date, always: "today" is wrong after the close.
+        assert later.nothing_unusual == "Nothing in its trend or indicators was unusual at the close on Dec 24, 2026."
         assert later.last_unusual is not None and later.last_unusual >= f.index[-12].date()
 
 
@@ -172,6 +173,23 @@ def test_what_followed_each_earlier_run_and_the_baseline_are_plain_arithmetic():
     assert d200.baseline.days > d200.followed.days
 
 
+# ── One per family ───────────────────────────────────────────────────────────
+
+def test_REGRESSION_one_reading_per_family_the_others_listed_under_it():
+    """On NVDA's Dec 15, 2026 the three shown were distance from the 50-day
+    average, the 12/26 oscillator and distance from the 200-day average: one
+    fact said three times. Only the family's rarest is shown."""
+    f = _walk()
+    f.iloc[-1, f.columns.get_loc("close")] *= 0.55
+    f.iloc[-1, f.columns.get_loc("adjusted_close")] = f["close"].iloc[-1]
+    s = svc.scan_frame("TEST", f)
+    families = [r.family for r in s.items]
+    assert len(families) == len(set(families)), families
+    trend = next(r for r in s.items if r.family == "trend")
+    others = [c.label for c in svc.CANDIDATES if c.family == "trend" and c.key != trend.key]
+    assert trend.also and set(trend.also) <= set(others)
+
+
 # ── Words ────────────────────────────────────────────────────────────────────
 
 def test_sentences_state_facts_and_dates_only():
@@ -184,6 +202,24 @@ def test_sentences_state_facts_and_dates_only():
     for banned in ("oversold", "overbought", "bullish", "bearish", "signal", "opportunity", "warning",
                    "will ", "expect", "likely", "buy", "sell"):
         assert banned not in text, banned
+
+
+def test_every_phrase_is_plain_and_negative_figures_use_one_minus_sign():
+    r = svc.Reading(key="ppo", label="", value=-10.4, as_of=date(2026, 12, 15), side="low", share=0.02, days=6000,
+                    earlier_runs=3, recent_runs=[], record_value=-20.0, record_date=date(2002, 7, 23),
+                    history_start=date(2000, 11, 1), unusual=True, ignored=None)
+    by = {c.key: c for c in svc.CANDIDATES}
+    assert svc.sentence("NVDA", by["ppo"], r).startswith(
+        "NVDA's 12-day average was 10.4% below its 26-day average on Dec 15, 2026.")
+    assert "% of its daily moves" in by["rsi"].phrase(23) and "RSI" in by["rsi"].phrase(23)
+    assert "dollar volume" in by["mfi"].phrase(82) and "days its price rose" in by["mfi"].phrase(82)
+    assert "0-to-100 gauge" in by["adx"].phrase(45)
+    assert "standard deviations" in by["bb_bandwidth"].phrase(0.329)
+    # A hyphen before a figure becomes the minus sign; words keep theirs.
+    c = svc.Candidate("x", "x", lambda f: f, phrase=lambda v: f"'s 12-day figure was {v:.1f}")
+    r.value = -3.2
+    text = svc.sentence("NVDA", c, r)
+    assert "\u22123.2" in text and "12-day" in text and "-3.2" not in text
 
 
 # ── The route ────────────────────────────────────────────────────────────────

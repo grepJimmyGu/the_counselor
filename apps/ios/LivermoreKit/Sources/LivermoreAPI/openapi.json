@@ -10272,6 +10272,14 @@
    },
    "SignalScanReading": {
     "properties": {
+     "also": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
      "as_of": {
       "format": "date",
       "title": "As Of",
@@ -10287,6 +10295,11 @@
      "earlier_runs": {
       "title": "Earlier Runs",
       "type": "integer"
+     },
+     "family": {
+      "default": "",
+      "title": "Family",
+      "type": "string"
      },
      "followed": {
       "$ref": "#/components/schemas/SignalScanFollowed"
