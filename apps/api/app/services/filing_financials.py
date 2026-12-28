@@ -106,7 +106,16 @@ INSTANT_TAGS: dict[str, list[str]] = {
 _NOT_ADDITIVE = {"diluted_shares"}
 
 _PERIODIC_FORMS = {"10-Q", "10-K", "10-Q/A", "10-K/A"}
-_QUARTER_DAYS = (75, 105)
+# A quarter is 12 to 17 weeks. Most filers' quarters are 13 weeks (90-92
+# days), but a 52/53-week year can split as 12, 12, 12 and 16 or 17 weeks
+# (Costco). The upper bound was 105 days, which dropped every such fourth
+# quarter and left those companies with no quarters at all.
+_QUARTER_DAYS = (75, 125)
+# Two quarters are the same length within this many days (calendar quarters
+# run 90 to 92). Beyond it, a flow figure such as revenue is not compared
+# across them: a 16-week quarter has a third more selling days than a 12-week
+# one, and its "growth" would be the calendar, not the business.
+SAME_LENGTH_DAYS = 3
 _MAX_CUMULATIVE_DAYS = 380
 # A dropped investment line makes "cash and investments" unknown only if it
 # was ever at least this share of the total.
@@ -229,15 +238,24 @@ def quarterly_values(facts: list[dict], derive: bool = True) -> dict[date, float
             result[end] = value
 
     if not derive:
-        # An average over the year is close to the mean of the four quarterly
-        # averages, so the quarter the 10-K leaves out is four times the
-        # year's figure less the other three.
+        # An average over the year is close to the day-weighted mean of the
+        # four quarterly averages, so the quarter the 10-K leaves out is the
+        # year's figure times its days, less the other three times theirs,
+        # over its own days. (With four equal quarters this is four times the
+        # year less the other three; weighting matters for a 16-week fourth.)
+        # Periods are inclusive of both dates: a 13-week quarter is 91 days.
+        lengths = {
+            end: (end - start).days + 1 for (start, end) in spans
+            if _QUARTER_DAYS[0] <= (end - start).days <= _QUARTER_DAYS[1]
+        }
         for (start, end), value in spans.items():
             if end in result or not 350 <= (end - start).days <= _MAX_CUMULATIVE_DAYS:
                 continue
-            others = [result[other] for other in result if start < other < end]
+            others = sorted(other for other in result if start < other < end)
             if len(others) == 3:
-                result[end] = 4 * value - sum(others)
+                own_days = (end - others[-1]).days
+                weighted = sum(result[other] * lengths.get(other, 91) for other in others)
+                result[end] = (value * ((end - start).days + 1) - weighted) / own_days
         return result
 
     # Year-to-date and full-year figures: subtract the previous year-to-date
@@ -302,12 +320,34 @@ def build_quarters(company_facts: dict, cik: str) -> list[Quarter]:
     instants = {key: _by_priority(us_gaap, tags, instant_values) for key, tags in INSTANT_TAGS.items()}
     revenue = flows["revenue"]
 
-    # Quarter ends must be about a quarter apart: a stray short period (a
-    # stub year, a restated month) is not a quarter of this series.
     ends = sorted(revenue)
+
+    # Each quarter's length: the period the filing states for it, or, for a
+    # quarter derived from the year, the days since the quarter before.
+    # Inclusive of both dates, as the gap between period ends is.
+    reported_days = {
+        end: (end - start).days + 1 for (start, end) in _latest_by_period(revenue_facts)
+        if start is not None and _QUARTER_DAYS[0] <= (end - start).days <= _QUARTER_DAYS[1]
+    }
+
+    def quarter_days(end: date) -> int:
+        if end in reported_days:
+            return reported_days[end]
+        earlier = [other for other in ends if other < end]
+        return (end - earlier[-1]).days if earlier else 91
+
+    # Quarter ends must be about a quarter apart: a stray short period (a
+    # stub year, a restated month) is not a quarter of this series. And the
+    # gap to the quarter before must be the later quarter's own length: a
+    # 3-month quarter four months after the one before leaves a month out
+    # (FedEx's change of fiscal year reported June 2026 on its own), and the
+    # run stops there rather than present the two as consecutive.
     kept = [ends[-1]]
     for end in reversed(ends[:-1]):
-        if _QUARTER_DAYS[0] <= (kept[-1] - end).days <= _QUARTER_DAYS[1]:
+        gap = (kept[-1] - end).days
+        if _QUARTER_DAYS[0] <= gap <= _QUARTER_DAYS[1]:
+            if gap > quarter_days(kept[-1]) + SAME_LENGTH_DAYS:
+                break
             kept.append(end)
         if len(kept) == QUARTERS_RETURNED:
             break
@@ -327,7 +367,7 @@ def build_quarters(company_facts: dict, cik: str) -> list[Quarter]:
             period_end=end, label=label, fiscal_year=fiscal_year, fiscal_period=fiscal_period,
             form=(identity or {}).get("form"), filed=_day((identity or {}).get("filed")),
             filing_url=_filing_url(cik, (identity or {}).get("accn")),
-            days=(end - kept[index - 1]).days if index else 91,
+            days=quarter_days(end),
             values=values,
         ))
     # An investment line a company tagged in some quarters and not others is
@@ -436,9 +476,19 @@ def _derive(q: Quarter, sometimes: frozenset = frozenset()) -> None:
     )
 
 
+def comparable_lengths(days: int, other_days: int) -> bool:
+    return abs(days - other_days) <= SAME_LENGTH_DAYS
+
+
+def _weeks(days: int) -> str:
+    return f"{round(days / 7)} weeks"
+
+
 def _add_growth(quarters: list[Quarter]) -> None:
     for index, quarter in enumerate(quarters):
         year_ago = quarters[index - 4] if index >= 4 else None
+        if year_ago is not None and not comparable_lengths(quarter.days, year_ago.days):
+            year_ago = None
         base = year_ago.get("revenue") if year_ago else None
         now = quarter.get("revenue")
         quarter.values["revenue_growth_yoy"] = now / base - 1 if now is not None and base and base > 0 else None
@@ -507,8 +557,24 @@ def _run_note(values: list[Optional[float]]) -> Optional[str]:
     return None
 
 
+# Figures that add up over the days of a quarter, so a longer quarter has more
+# of them. Margins, balance-sheet amounts, share counts and day counts do not,
+# and nor does year-over-year growth, which `_add_growth` only computes
+# against a quarter of the same length.
+LENGTH_DEPENDENT = {
+    "revenue", "net_income", "eps_diluted", "operating_expenses",
+    "operating_cash_flow", "capital_expenditure", "free_cash_flow", "returned_to_shareholders",
+}
+
+
 def build_metrics(quarters: list[Quarter]) -> list[MetricTrend]:
     trends: list[MetricTrend] = []
+    latest_q = quarters[-1]
+    prior_q = quarters[-2] if len(quarters) >= 2 else None
+    year_ago_q = quarters[-5] if len(quarters) >= 5 else None
+    qoq_ok = prior_q is not None and comparable_lengths(latest_q.days, prior_q.days)
+    yoy_ok = year_ago_q is not None and comparable_lengths(latest_q.days, year_ago_q.days)
+    mixed = len({round(q.days / 7) for q in quarters}) > 1
     for key, label, group, unit, better in METRICS:
         values = [quarter.get(key) for quarter in quarters]
         if all(value is None for value in values):
@@ -517,11 +583,25 @@ def build_metrics(quarters: list[Quarter]) -> list[MetricTrend]:
         if key == "net_cash":
             kind = "absolute"   # it crosses zero, where a percentage means nothing
         latest = values[-1]
+        change_qoq = _change(latest, values[-2] if len(values) >= 2 else None, kind)
+        change_yoy = _change(latest, values[-5] if len(values) >= 5 else None, kind)
+        note = _run_note(values)
+        if key in LENGTH_DEPENDENT:
+            # Not compared across quarters of different lengths, and no high
+            # or low claimed when the longer quarters would win by length.
+            if not qoq_ok:
+                change_qoq = None
+            if not yoy_ok:
+                change_yoy = None
+            if prior_q is not None and not qoq_ok:
+                note = (f"This quarter was {_weeks(latest_q.days)} and the one before {_weeks(prior_q.days)}, "
+                        "so the change from last quarter is left out.")
+            elif mixed:
+                note = "Quarters here run from " + _weeks(min(q.days for q in quarters)) + " to " + \
+                    _weeks(max(q.days for q in quarters)) + ", so highs, lows and runs are not compared."
         trends.append(MetricTrend(
             key=key, label=label, group=group, unit=unit, better=better, values=values, latest=latest,
-            change_qoq=_change(latest, values[-2] if len(values) >= 2 else None, kind),
-            change_yoy=_change(latest, values[-5] if len(values) >= 5 else None, kind),
-            change_kind=kind, note=_run_note(values),
+            change_qoq=change_qoq, change_yoy=change_yoy, change_kind=kind, note=note,
         ))
     return trends
 
@@ -557,6 +637,9 @@ def build_findings(quarters: list[Quarter]) -> list[Finding]:
     findings: list[Finding] = []
 
     def rel(key: str, base: Optional[Quarter]) -> Optional[float]:
+        # A flow figure is not compared across quarters of different lengths.
+        if base is not None and key in LENGTH_DEPENDENT and not comparable_lengths(now.days, base.days):
+            return None
         return _change(now.get(key), base.get(key) if base else None, "relative")
 
     def diff(key: str, base: Optional[Quarter]) -> Optional[float]:
@@ -572,6 +655,9 @@ def build_findings(quarters: list[Quarter]) -> list[Finding]:
         if revenue_qoq is not None:
             parts.append(f"{_pct(revenue_qoq, True)} from last quarter")
         detail = f"Revenue was {_money(revenue)}, {' and '.join(parts)}."
+        if not comparable_lengths(now.days, prior.days):
+            detail += (f" This quarter was {_weeks(now.days)} and the one before {_weeks(prior.days)}, "
+                       "so it is not compared with last quarter.")
         severity = "info"
         growth_now, growth_before = now.get("revenue_growth_yoy"), prior.get("revenue_growth_yoy")
         if growth_now is not None and growth_before is not None:
@@ -803,6 +889,16 @@ def analyse(company_facts: dict, symbol: str, cik: str, today: Optional[date] = 
             f"{quarters[-1].period_end.isoformat()}, which is too old to present as the latest quarter."
         )
     if len(quarters) < 2:
+        us_gaap = (company_facts.get("facts") or {}).get("us-gaap") or {}
+        filed_revenue = any(fact.get("form") in _PERIODIC_FORMS for fact in _pool(us_gaap, FLOW_TAGS["revenue"]))
+        if filed_revenue:
+            # The company files 10-Qs and 10-Ks with revenue in them; this
+            # reader could not put them together as quarters. Say that, not a
+            # reason that is untrue for it.
+            raise NoQuarterlyData(
+                f"{symbol} files revenue in its 10-Q / 10-K reports, but Livermore could not assemble "
+                "at least two quarters from them."
+            )
         raise NoQuarterlyData(
             f"{symbol} has no quarterly 10-Q / 10-K revenue data in the SEC's XBRL records. "
             "Foreign filers (20-F, 6-K) and very recent listings are not covered."
