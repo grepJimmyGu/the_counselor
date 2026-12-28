@@ -21,11 +21,12 @@ struct UnusualLeadCard: View {
     let analysis: FilingAnalysis
 
     var body: some View {
-        if analysis.lead != nil || analysis.nothingUnusual != nil {
+        if analysis.lead != nil || analysis.nothingUnusual != nil || analysis.release != nil {
             Card {
                 Text("Against its own history").eyebrowStyle()
                 if let lead = analysis.lead {
                     UnusualFactText(fact: lead, prominent: true)
+                    ReleaseRow(release: analysis.release)
                     if let link = lead.filingUrl.flatMap(URL.init(string:)) {
                         Link(destination: link) {
                             Label("Open the \(lead.form ?? "filing") on sec.gov", systemImage: "doc.text.magnifyingglass")
@@ -48,6 +49,9 @@ struct UnusualLeadCard: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("nothing-unusual")
+                    ReleaseRow(release: analysis.release)
+                } else {
+                    ReleaseRow(release: analysis.release)
                 }
             }
         }
@@ -58,6 +62,40 @@ struct UnusualLeadCard: View {
         var parts = [label, "quarter ended \(FilingDate.long(periodEnd))"]
         if let filed { parts.append("\(form ?? "filing") filed \(FilingDate.long(filed))") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// The company's own earnings release for the quarter (K5a): opens its
+/// Exhibit 99.1 on sec.gov. Nothing is read out of it. Hidden when the
+/// company filed none.
+private struct ReleaseRow: View {
+    let release: FilingRelease?
+
+    var body: some View {
+        if let release, let link = URL(string: release.url) {
+            Link(destination: link) {
+                Label(Self.text(release), systemImage: "newspaper")
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("open-release")
+        }
+    }
+
+    /// "The company's release, Nov 17, 2026 · 22 days before its 10-Q"
+    static func text(_ release: FilingRelease) -> String {
+        var line = (release.exhibitFound ? "The company's release, " : "The company's release filing, ")
+            + FilingDate.long(release.filed)
+        if let days = release.daysBeforeReport, let form = release.reportForm {
+            switch days {
+            case 0: line += " · the same day as its \(form)"
+            case 1: line += " · 1 day before its \(form)"
+            default: line += " · \(days) days before its \(form)"
+            }
+        }
+        if !release.exhibitFound { line += " (the release itself could not be identified)" }
+        return line
     }
 }
 
@@ -423,6 +461,8 @@ struct MetricDetailView: View {
         case "diluted_shares": "Weighted average diluted shares. The 10-K gives only the year's average, so the fourth quarter is four times that less the other three."
         case "returned_to_shareholders": "Cash paid for share repurchases plus dividends."
         case "stock_compensation_share": "Stock-based compensation as a share of revenue."
+        case "remaining_performance_obligation": "Remaining performance obligation: revenue the company is owed under contracts it has signed and not yet recognised, as stated in its 10-Q or 10-K. A quarter the company did not state is missing, not zero."
+        case "rpo_to_revenue": "Remaining performance obligation divided by a year of revenue at the quarter's rate (the quarter's revenue times 365 over its days)."
         case "eps_diluted": "Diluted earnings per share. The fourth quarter is the year's figure less the first three quarters'."
         default: "As reported in the company's 10-Q and 10-K filings, from the SEC's XBRL data."
         }
