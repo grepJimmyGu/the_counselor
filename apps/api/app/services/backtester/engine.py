@@ -75,6 +75,24 @@ from app.services.market_data import MarketDataService
 from app.services.strategy_validator import validate_strategy
 
 
+def hold_until_exit(entry: pd.Series, exit_: pd.Series) -> pd.Series:
+    """In from a close where `entry` is true (and `exit_` is not) until a close
+    where `exit_` is true (Slice L5, custom_build exit rules). On a close with
+    both true: when in, the exit wins; when out, it stays out. Both series are
+    boolean on the same index; a warm-up NaN is false."""
+    entry = entry.fillna(False).astype(bool)
+    exit_ = exit_.reindex(entry.index).fillna(False).astype(bool)
+    held, inside = [], False
+    for go_in, go_out in zip(entry.to_numpy(), exit_.to_numpy()):
+        if inside:
+            if go_out:
+                inside = False
+        elif go_in and not go_out:
+            inside = True
+        held.append(inside)
+    return pd.Series(held, index=entry.index)
+
+
 def compute_rsi(series: pd.Series, window: int = 14) -> pd.Series:
     delta = series.diff()
     gains = delta.clip(lower=0).rolling(window=window).mean()
@@ -1208,6 +1226,12 @@ class BacktestEngine:
             block = self._evaluate_custom_build_block(
                 strategy.rules, close_matrix, symbol, aligned_frames,
             )
+            if strategy.exit_rules:
+                # Slice L5: held from an entry close until an exit close.
+                exit_block = self._evaluate_custom_build_block(
+                    strategy.exit_rules, close_matrix, symbol, aligned_frames,
+                )
+                block = hold_until_exit(block, exit_block)
             weights[symbol] = block.astype(float)
 
         # ── Post-processing (shared for all strategies) ───────────────────────
