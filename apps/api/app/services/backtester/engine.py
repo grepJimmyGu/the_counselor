@@ -1453,80 +1453,17 @@ class BacktestEngine:
             logger.debug("Microcap check failed: %s", exc)
         return []
 
-    async def run(
-        self,
-        db: Session,
-        strategy: StrategyJSON,
-        bar_resolution: Optional[str] = None,
-    ) -> BacktestResult:
-        """Run the backtest. `bar_resolution` is one of 'daily', '5min',
-        '15min', '30min', or '60min' (PRD-16c).
+    async def test_period_weights(
+        self, db: Session, strategy: StrategyJSON
+    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, dict[str, pd.DataFrame]]:
+        """What the strategy holds on each session of its test period.
 
-        Resolution priority:
-          1. Explicit `bar_resolution=...` kwarg (caller wins; useful for
-             monitor / robustness reruns at a forced resolution).
-          2. `strategy.bar_resolution` (composer writes this; default
-             'daily' for the 22 pre-existing strategy_types).
-
-        Non-daily today: the engine soft-degrades to daily bars and
-        prepends a warning to the BacktestResult explaining why. The
-        intraday data path through `_load_prices` is the remaining gap
-        before backtests run on the actual intraday bars from
-        `IntradayBarService`. The user's choice is still persisted on
-        the saved strategy and consumed by the intraday monitor cron;
-        only the BACKTEST surface degrades.
+        Returns (weights, close_matrix, benchmark_close, aligned_frames),
+        each cut to [start_date, end_date]. The last row of `weights` is
+        `current_weights` of a `run` with the same strategy. `run` builds its
+        result on this, and the paper bots (K3a) read their daily holding
+        from it, so the two cannot disagree. Stores nothing.
         """
-        # Resolution priority: explicit kwarg overrides the strategy's
-        # persisted choice. Defaults to the strategy field which is
-        # 'daily' for everything except PRD-16c custom builds.
-        resolution = bar_resolution if bar_resolution is not None else getattr(
-            strategy, "bar_resolution", "daily"
-        )
-        intraday_warning: Optional[str] = None
-        if resolution != "daily":
-            intraday_warning = (
-                f"Backtest was requested at bar_resolution={resolution!r}, "
-                "but intraday backtests fall back to daily bars today. "
-                "Your bar resolution choice is still saved on the strategy and "
-                "consumed by the live monitor cron once the strategy is saved."
-            )
-        # PRD-13b: For portfolio overlays, the user's holdings (inherited_universe)
-        # ARE the universe. Swap once at the top so every downstream helper
-        # (_load_prices, _generate_weights, _check_microcap, trade log, etc.)
-        # reads the right set of tickers without each branch needing to know.
-        if (
-            strategy.strategy_type in PORTFOLIO_OVERLAY_TYPES
-            and strategy.inherited_universe
-        ):
-            strategy = strategy.model_copy(
-                update={"universe": list(strategy.inherited_universe)}
-            )
-
-        warnings = list(validate_strategy(strategy))
-        # PRD-16c soft-degrade: surface the intraday->daily fallback so
-        # the user knows their non-daily choice was persisted but the
-        # backtest ran on daily bars.
-        if intraday_warning is not None:
-            warnings.append(intraday_warning)
-
-        # Microcap warning for PEAD strategies (requires DB access)
-        if strategy.strategy_type == "pead_drift":
-            warnings.extend(await self._check_microcap(strategy, db))
-
-        # CN A-share detection: if every ticker in the universe is a CN
-        # stock (.SS / .SZ), swap the benchmark from SPY to a CN proxy
-        # (FXI — iShares China Large-Cap ETF). SPY returns are
-        # meaningless as a benchmark for Shanghai/Shenzhen stocks.
-        universe_suffixes = {s.split(".")[-1].upper() if "." in s else "" for s in strategy.universe}
-        if universe_suffixes.issubset({"SS", "SZ"}):
-            old_benchmark = strategy.benchmark
-            strategy = strategy.model_copy(update={"benchmark": "FXI"})
-            warnings.append(
-                "CN stock universe detected — benchmark switched from "
-                f"{old_benchmark} to FXI (iShares China Large-Cap ETF). "
-                "S&P 500 returns are not meaningful for A-share stocks."
-            )
-
         universe_frames, benchmark_frame = await self._load_prices(db, strategy)
         close_matrix, aligned_frames = self._build_price_matrix(universe_frames)
         if close_matrix.empty:
@@ -1626,6 +1563,86 @@ class BacktestEngine:
             sym: frame[frame.index >= strategy_start]
             for sym, frame in aligned_frames.items()
         }
+        return weights, close_matrix, benchmark_close, aligned_frames
+
+    async def run(
+        self,
+        db: Session,
+        strategy: StrategyJSON,
+        bar_resolution: Optional[str] = None,
+        persist: bool = True,
+    ) -> BacktestResult:
+        """Run the backtest. `bar_resolution` is one of 'daily', '5min',
+        '15min', '30min', or '60min' (PRD-16c).
+
+        Resolution priority:
+          1. Explicit `bar_resolution=...` kwarg (caller wins; useful for
+             monitor / robustness reruns at a forced resolution).
+          2. `strategy.bar_resolution` (composer writes this; default
+             'daily' for the 22 pre-existing strategy_types).
+
+        Non-daily today: the engine soft-degrades to daily bars and
+        prepends a warning to the BacktestResult explaining why. The
+        intraday data path through `_load_prices` is the remaining gap
+        before backtests run on the actual intraday bars from
+        `IntradayBarService`. The user's choice is still persisted on
+        the saved strategy and consumed by the intraday monitor cron;
+        only the BACKTEST surface degrades.
+
+        `persist=False` returns the result without storing a `backtests` row.
+        """
+        # Resolution priority: explicit kwarg overrides the strategy's
+        # persisted choice. Defaults to the strategy field which is
+        # 'daily' for everything except PRD-16c custom builds.
+        resolution = bar_resolution if bar_resolution is not None else getattr(
+            strategy, "bar_resolution", "daily"
+        )
+        intraday_warning: Optional[str] = None
+        if resolution != "daily":
+            intraday_warning = (
+                f"Backtest was requested at bar_resolution={resolution!r}, "
+                "but intraday backtests fall back to daily bars today. "
+                "Your bar resolution choice is still saved on the strategy and "
+                "consumed by the live monitor cron once the strategy is saved."
+            )
+        # PRD-13b: For portfolio overlays, the user's holdings (inherited_universe)
+        # ARE the universe. Swap once at the top so every downstream helper
+        # (_load_prices, _generate_weights, _check_microcap, trade log, etc.)
+        # reads the right set of tickers without each branch needing to know.
+        if (
+            strategy.strategy_type in PORTFOLIO_OVERLAY_TYPES
+            and strategy.inherited_universe
+        ):
+            strategy = strategy.model_copy(
+                update={"universe": list(strategy.inherited_universe)}
+            )
+
+        warnings = list(validate_strategy(strategy))
+        # PRD-16c soft-degrade: surface the intraday->daily fallback so
+        # the user knows their non-daily choice was persisted but the
+        # backtest ran on daily bars.
+        if intraday_warning is not None:
+            warnings.append(intraday_warning)
+
+        # Microcap warning for PEAD strategies (requires DB access)
+        if strategy.strategy_type == "pead_drift":
+            warnings.extend(await self._check_microcap(strategy, db))
+
+        # CN A-share detection: if every ticker in the universe is a CN
+        # stock (.SS / .SZ), swap the benchmark from SPY to a CN proxy
+        # (FXI — iShares China Large-Cap ETF). SPY returns are
+        # meaningless as a benchmark for Shanghai/Shenzhen stocks.
+        universe_suffixes = {s.split(".")[-1].upper() if "." in s else "" for s in strategy.universe}
+        if universe_suffixes.issubset({"SS", "SZ"}):
+            old_benchmark = strategy.benchmark
+            strategy = strategy.model_copy(update={"benchmark": "FXI"})
+            warnings.append(
+                "CN stock universe detected — benchmark switched from "
+                f"{old_benchmark} to FXI (iShares China Large-Cap ETF). "
+                "S&P 500 returns are not meaningful for A-share stocks."
+            )
+
+        weights, close_matrix, benchmark_close, aligned_frames = await self.test_period_weights(db, strategy)
 
         # PRD-16c: apply multi-tier exit ladder (if configured) before
         # computing returns. Position-aware: tracks entry price + which
@@ -1756,6 +1773,10 @@ class BacktestEngine:
             logger.exception("backtest summary failed for %s; returned without one", strategy.universe)
             result.summary = None
 
+        if not persist:
+            # A comparison computed on request (the paper bots' detail, K3a)
+            # stores no `backtests` row.
+            return result
         db.add(
             BacktestRecord(
                 id=result.backtest_id,

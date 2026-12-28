@@ -45,6 +45,8 @@ CodeT = Literal[
     "portfolio_diagnose_rate_limit",
     # PRD-23c (2026-06-17) — standing-screen tracking (Strategist+)
     "screen_tracking_locked",
+    # K3a (2026-12-27) — running paper bots per user (same on every tier)
+    "paper_bots_limit_reached",
 ]
 
 
@@ -80,6 +82,7 @@ _CTA_COPY: dict[str, str] = {
     "screener_preset_locked": "Upgrade to unlock this preset screen",
     "portfolio_diagnose_rate_limit": "Upgrade for more portfolio diagnoses per hour",
     "screen_tracking_locked": "Upgrade to Strategist to track standing screens",
+    "paper_bots_limit_reached": "Stop a running bot to deploy another",
 }
 
 # Which tier unlocks each code.
