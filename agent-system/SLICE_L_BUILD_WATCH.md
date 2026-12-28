@@ -291,6 +291,22 @@ Railway variables, secrets. It ends when Slice L is done.
 - 10:01 `main` (`89dc85b`) built and installed on Jimmy's iPhone (it became
   reachable again at about 10:00).
 
+- 10:06 #474 (L5 phone, head 09e9af6) reviewed: merged with `89dc85b` locally,
+  `swift test` 587 passed, build succeeded; run on a real account. **First
+  run of the five rules on real bars** (NVDA, computed and stored on
+  production by asking the third question): "5 published rules on NVDA, Dec
+  27, 2016 to Dec 24, 2026: 2 ended above holding, 3 below." Holding $492,826;
+  200-day $639,872 (17 trades); golden cross $502,334 (4); 50-day breakout
+  $163,870 (15); MACD $44,052 (102); pullback $22,275 (39 trades, in the stock
+  6% of days). Cross-check of row 1 against the existing rule test's
+  production result from 2026-12-27 ($687,137 against $529,230 held, from Dec
+  28, 2016): same 17 trades, same largest falls (−41.8%, −66.3%), and both
+  ending values differ by the same factor 0.9312, the table's one extra first
+  day. Rows 2 to 5 are not cross-checked on real bars against anything
+  independent; they rest on the builder's hand-check on synthetic bars. Sent
+  back for the fixture and two small points (the period said twice; the rule
+  test opened from a row should use the row's period). Not merged.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
@@ -316,6 +332,8 @@ Railway variables, secrets. It ends when Slice L is done.
   this stock" for them. Accepted for Slice L; unassigned.
 
 - On 2026-12-24's close five of fifteen checked stocks on one account were
-  marked for the same indicator ("Average daily range"), a quiet holiday week
-  across large stocks. Plausible, not shown to be wrong; if one indicator
+  marked for the same indicator ("Average daily range"). Correction to what
+  the planner first told Jimmy: the reading is a HIGH range, not a quiet week
+  (the sample reads "MSFT's daily range averaged 6.9% of its price over 14
+  sessions ... at or above this on 0.8% of days"). Not shown to be wrong; if one indicator
   often marks many stocks at once the mark carries little. Not changed.
