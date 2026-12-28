@@ -444,3 +444,17 @@ Recorded from Jimmy's report; the planner did not connect to production.
 1. The #455 guard and BTCUSD (above). One small PR: the closed-day guard must
    apply only to symbols known to follow the US exchange calendar, not to
    every symbol without a dot. Code only; no production data touched.
+
+## The closed-day guard fix, #466 (not Slice K): reviewed 2026-12-28 12:24am PST, waits for Jimmy
+
+At f606284. The guard now asks `follows_us_calendar(symbol, days)`: the name
+first (a plain-letter symbol of six or more letters is not a US listing;
+GCUSD and BZUSD are listed), then the bars (three or more distinct weekend
+bars in the batch or the store mean it trades outside the US calendar). An
+unclassifiable symbol is treated as US. `closed_day_bars.sql` is deleted.
+Planner's checks: read the diff; 17 symbol and date cases by hand, all as
+intended; backend 3,825 passed. BTCUSD's refused bars since #455 are inside
+the compact fetch window and return on the next read; no production action.
+Trade-offs to tell Jimmy: three stray weekend rows would switch a US share's
+guard off; the paper bot's pattern still passes five-letter round-the-clock
+codes to its metadata check. The planner has no authority to merge it.
