@@ -288,6 +288,9 @@ Railway variables, secrets. It ends when Slice L is done.
   package tests and the iOS build all ran and passed.
 - 10:00 The backend builder removed its four merged worktrees and is idle.
 
+- 10:01 `main` (`89dc85b`) built and installed on Jimmy's iPhone (it became
+  reachable again at about 10:00).
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
