@@ -215,6 +215,16 @@ an answer* as the first thing built (the checker exists; it needs the
 facts to check against, including earnings releases, §9a); the engine and
 objectives after it.
 
+**Paper test run 2026-12-27; see `RESEARCH_AGENT_PAPER_TEST.md`.** It
+changes the order proposed above. The chatbot with web search had no wrong
+figure in 70, so *Check an answer* is not the hook. What landed in four of
+five questions was a fact from the filings that bears on the question and
+that the chatbot left out. *It ran the numbers* and *It keeps watching* have
+no route behind them today. *It is about you* was not tested (needs a
+signed-in account). Proposed order now: the filings finding first; earnings
+releases to keep level; then the three missing pieces (valuation history,
+past-cases route, alert on a filing figure). Nothing agreed.
+
 ## 9c. What four hedge funds publish, and what to borrow (2026-12-14)
 
 Jimmy asked for a pass over the public GitHub organisations of Two Sigma,

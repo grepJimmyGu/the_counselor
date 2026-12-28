@@ -74,6 +74,12 @@ by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 `dividend_amount` on production's ex-dividend bars.
 **Open PRs:** #399 (these docs) only.
 
+**Research agent (discussion, nothing agreed):** paper test run 2026-12-27,
+result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. Six production defects were
+met on the way (Costco filings 404, a holiday price bar on AAPL and MSFT, a
+fiscal-year label, undated valuation figures); listed there, not sent to the
+builder.
+
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the
 phone), rows W0 to W6, builder "Website: LivermoreAlpha".
