@@ -36,16 +36,18 @@ struct TodayFloorTests {
         #expect(order == ["KO", "NVDA", "SPY", "OLD", "SGOV", "NEW"])
     }
 
-    @Test("Prices you care about: a floored holding after every rated one, before no reading")
+    /// Was a test of `PricesYouCareAbout.rows`' plain rows; Slice L (L4)
+    /// moved the same order onto Today's one list of cards.
+    @Test("Your stocks: a floored holding after every rated one, before no reading")
     func rowOrder() {
         let moves: [String: TodayMove] = [
             "SGOV": move("SGOV", floor: true), "AAPL": move("AAPL", ratio: -0.39),
             "KO": move("KO", ratio: -0.55), "SPY": move("SPY", ratio: 0.14),
         ]
-        let rows = PricesYouCareAbout.rows(
-            trades: [], watchlist: ["SGOV", "AAPL"], holdings: ["KO", "SPY", "NEW"], watched: [:], moves: moves
+        let cards = YourStocks.cards(
+            watchlist: ["SGOV", "AAPL"], holdings: ["KO", "SPY", "NEW"], trades: [], watched: [:], moves: moves
         )
-        #expect(rows.plain.map(\.symbol) == ["KO", "AAPL", "SPY", "SGOV", "NEW"])
+        #expect(cards.map(\.symbol) == ["KO", "AAPL", "SPY", "SGOV", "NEW"])
     }
 
     @Test("the ex-dividend line: with the rating clause on a rated row, without it on a floored one")

@@ -79,7 +79,7 @@ struct AskView: View {
     // MARK: Starting questions
 
     @ViewBuilder private var starters: some View {
-        let questions = Ask.starterQuestions(from: TodaySections.tileMoves(session).map(\.symbol))
+        let questions = Ask.starterQuestions(from: TodaySections.cards(session).map(\.symbol))
         if !questions.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Try").sectionByline() // F4

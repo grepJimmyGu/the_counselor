@@ -2,8 +2,8 @@ import LivermoreAPI
 import LivermoreKit
 import SwiftUI
 
-/// Today: Market today, Ask, your stocks, the prices you care about, where
-/// money moved, and what you looked at last (revamp E3); search for anything else.
+/// Today: Market today, Ask, Your stocks, Where money moved (Slice L, L4);
+/// search for anything else, with what you looked at last under the field.
 struct ResearchView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -15,13 +15,6 @@ struct ResearchView: View {
     @State private var searchOpen = false
     /// Where the tab has navigated: Today's tiles push onto it.
     @State private var path = NavigationPath()
-    /// The screen's height including its safe areas, for the tile block's
-    /// fixed frame. The List's own height changes by ~52 pt when the large
-    /// title collapses, which re-laid the treemap out mid-scroll and squeezed
-    /// small tiles below the size that shows their move (F1, T6); the height
-    /// with its insets does not change with the title.
-    @State private var screenHeight: Double = 844
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// What Today has open: a method card, a sector, the screenshot import.
     @State private var todaySheet: TodaySheet?
     /// Today's load under way: a second trigger (the tab opening and the app
@@ -37,7 +30,9 @@ struct ResearchView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if trimmedQuery.isEmpty {
+                if trimmedQuery.isEmpty, searchOpen {
+                    Group { recentlyViewed }.listRowBackground(Color.surface)
+                } else if trimmedQuery.isEmpty {
                     // Every card on the app's own surface; in dark mode the
                     // system list grey (#1C1C1E) sat beside it (F1, K12).
                     Group { home }.listRowBackground(Color.surface)
@@ -65,7 +60,6 @@ struct ResearchView: View {
             #if os(iOS)
             .listSectionSpacing(.compact)
             #endif
-            .onGeometryChange(for: Double.self) { ($0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom).rounded() } action: { screenHeight = $0 }
             .sheet(item: $todaySheet) { $0.content(present: { todaySheet = $0 }) }
             .screenBackground()
             .navigationTitle("Today")
@@ -148,36 +142,26 @@ struct ResearchView: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowBackground(Color.clear)
         }
-        // The tile block: about a third of the visible height, never over half.
-        TodaySections(
-            open: { path.append($0) },
-            // A quarter of the screen: the height the block had under the inline
-            // title. Twice that at accessibility text sizes, so more tiles have
-            // room for their move (F1, T6).
-            blockHeight: (screenHeight / 4 * (typeSize.isAccessibilitySize ? 2 : 1)).rounded(),
-            sheet: $todaySheet
-        )
+        // Your stocks, then Where money moved (Slice L, L4).
+        TodaySections(open: { path.append($0) }, sheet: $todaySheet)
+    }
 
-        let recents = watchlist.recents.filter { !watchlist.contains($0.symbol) }
+    /// Recently viewed, under the search field while it is focused and empty
+    /// (Slice L, L4): it no longer sits on Today beside the list.
+    @ViewBuilder
+    private var recentlyViewed: some View {
+        let recents = watchlist.recents
         if !recents.isEmpty {
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(recents) { entry in
-                            NavigationLink(value: entry.symbol) {
-                                Text(entry.symbol)
-                                    .font(.subheadline.weight(.semibold).monospaced())
-                                    .padding(.horizontal, 14).padding(.vertical, 9)
-                                    .background(Color.surface, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(Color.hairline.opacity(0.8), lineWidth: 0.5))
-                            }
-                            .buttonStyle(.plain)
+                ForEach(recents) { entry in
+                    NavigationLink(value: entry.symbol) {
+                        HStack(spacing: 10) {
+                            Text(entry.symbol).font(.headline.monospaced())
+                            Text(entry.name).font(.subheadline).foregroundStyle(.inkSecondary).lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, Metrics.screenPadding)
+                    .accessibilityIdentifier("recent-\(entry.symbol)")
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             } header: {
                 Text("Recently viewed").sectionByline() // F4
             }
@@ -247,14 +231,10 @@ struct ResearchView: View {
         }
     }
 
-    /// The month lines for the plain rows on screen: after everything else,
-    /// only those not kept yet, with a time limit (MonthLines).
+    /// The month lines for the cards on screen: after everything else, only
+    /// those not kept yet, with a time limit (MonthLines).
     private func loadMonthLines() async {
-        let holdings = session.brokerageLink.holdings.map(\.symbol)
-        let watchlist = !session.showsOwnStocks ? [] : session.watchlist.symbols
-        let rows = PricesYouCareAbout.rows(trades: PricesYouCareAbout.tradeLevels(session.plans.trades), watchlist: watchlist, holdings: holdings,
-                                           watched: session.watchedPrices.levels, moves: session.today.moves)
-        let shown = rows.plain.prefix(PricesYouCareAbout.shown).map(\.symbol)
+        let shown = TodaySections.cards(session).prefix(YourStocks.shown).map(\.symbol)
         if !shown.isEmpty { await session.monthLines.load(Array(shown)) }
     }
 
