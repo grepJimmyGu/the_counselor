@@ -21,9 +21,6 @@ struct CompanyView: View {
     @State private var trendFailed = false
     @State private var tab: CompanyTab = .financials
     @State private var filings: FilingsState = .loading
-    @State private var signalScan: SignalScanState = .loading
-    /// `-demoSignalReading` (K4, DEBUG): open the scan's lead reading.
-    @State private var demoSignalReading = false
     /// The stock's and the benchmark's daily closes, once fetched: the chart
     /// and the signals both read these.
     @State private var history: (stock: [DailyClose], benchmark: [DailyClose])?
@@ -90,12 +87,9 @@ struct CompanyView: View {
         }
         .task(id: symbol) { await keepHistoryCurrent() }
         .task(id: symbol) { await loadFilings() }
-        .task(id: symbol) { await loadSignalScan() }
-        .navigationDestination(isPresented: $demoSignalReading) {
-            if case .loaded(let scan) = signalScan, let lead = scan.items?.first {
-                SignalReadingView(reading: lead, symbol: symbol, historyStart: nil)
-            }
-        }
+        // L3: this stock's "unusual today" row, for the Ask row's mark. A
+        // stored row is read at once; signed in, a missing one is computed.
+        .task(id: symbol) { await session.unusualToday.load([symbol], signedIn: session.isSignedIn) }
         #if DEBUG
         // `-demoPriceTab` (K4): start on the Price tab, for screenshots.
         .onAppear { if ProcessInfo.processInfo.arguments.contains("-demoPriceTab") { tab = .price } }
@@ -157,20 +151,6 @@ struct CompanyView: View {
         )
     }
 
-    /// What is unusual in its trend and indicators (K4). The backend reads
-    /// stored prices only; on any failure the card stays hidden.
-    private func loadSignalScan() async {
-        if case .loaded(let scan) = signalScan, scan.symbol == symbol.uppercased() { return }
-        if session.recentSignalScans.value(for: symbol) == nil { signalScan = .loading }
-        signalScan = await FindingsLoader.signalScan(session, symbol)
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demoSignalReading"), case .loaded(let scan) = signalScan,
-           scan.items?.first != nil {
-            demoSignalReading = true
-        }
-        #endif
-    }
-
     /// Loads the closes, then looks again every five minutes while the page
     /// is open: a close that passes (or is published late) joins the history
     /// without the app being reopened. Each look after the first is answered
@@ -206,7 +186,6 @@ struct CompanyView: View {
             Card { SkeletonBlock(height: 22, width: 160); SkeletonBlock(height: 150) }
             Card { SkeletonBlock(); SkeletonBlock(); SkeletonBlock() }
         case .loaded(let analysis):
-            UnusualLeadCard(analysis: analysis)
             LatestQuarterCard(analysis: analysis)
             FindingsCard(analysis: analysis)
             ForEach(analysis.metricGroups, id: \.name) { group in
@@ -282,6 +261,10 @@ struct CompanyView: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 CompanyHeader(overview: overview, quote: quote, fallbackPrice: price)
+                // Slice L3: the page's one path to the deeper features, above
+                // the tabs so it is on both and needs no scrolling. The filings
+                // finding, the indicator scan and the rule test moved into it.
+                AskAboutRow(symbol: symbol, row: session.unusualToday.rows[symbol.uppercased()])
                 CompanyTabBar(selection: $tab)
 
                 switch tab {
@@ -303,20 +286,8 @@ struct CompanyView: View {
                     } else {
                         Card { SkeletonBlock(height: 120) }
                     }
-                    // D30: the scan and "Test a rule" sit under the chart and
-                    // the setup, on the first or second screen; they were at
-                    // the very bottom, four screens down.
-                    // Slice K4: what is unusual today, against its own history.
-                    SignalScanCard(state: signalScan, symbol: symbol, historyStart: history?.stock.first?.date)
-                    // Slice K2: a simple rule over the stock's history.
-                    Card {
-                        NavigationLink { RuleTestView(symbol: symbol, historyStart: history?.stock.first?.date) } label: {
-                            MoreRow(title: "Test a rule on \(symbol)", detail: "A simple rule over its history, beside holding it",
-                                    systemImage: "clock.arrow.circlepath")
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("test-a-rule")
-                    }
+                    // Slice L3: the scan (K4) and "Test a rule" (K2) that sat
+                    // here are answered from the Ask row above the tabs.
                     if let history, let read {
                         HorizonSignalsCard(read: read, closes: history.stock, benchmark: history.benchmark)
                         TrendModelCard(closes: history.stock)
@@ -946,5 +917,51 @@ private struct CompanySkeleton: View {
         }
         .scrollDisabled(true)
         .accessibilityLabel("Loading")
+    }
+}
+
+// MARK: - Ask about this stock (L3)
+
+/// "Ask about NVDA": opens Ask on the four prepared questions for this stock.
+/// With something new in its row (D17, the same flag and words as Today's
+/// mark), the mark is shown under it and those questions open at once.
+private struct AskAboutRow: View {
+    let symbol: String
+    let row: UnusualTodayRow?
+
+    var body: some View {
+        let mark = UnusualToday.mark(row)
+        NavigationLink {
+            AskView(startSymbol: symbol, startOpen: UnusualToday.questions(row))
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                MoreRow(title: "Ask about \(symbol)",
+                        detail: "Its latest filing, its price against its own history, a simple rule, today's move",
+                        systemImage: "sparkle.magnifyingglass")
+                if let mark {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "sparkle.magnifyingglass").accessibilityHidden(true)
+                        Text(mark).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.brand)
+                    .padding(.vertical, 8).padding(.horizontal, 10)
+                    .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityIdentifier("company-ask-mark")
+                }
+            }
+            .padding(Metrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                    .strokeBorder(Color.hairline.opacity(0.6), lineWidth: 0.5)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(mark == nil ? "Opens Ask about \(symbol)." : "Opens Ask about \(symbol), with what is new open.")
+        .accessibilityIdentifier("company-ask")
     }
 }
