@@ -239,6 +239,29 @@ overlap. It stored one backtest row under Jimmy's user.
 |---|---|
 | D30 | "Test a rule" and the K4 card move up the Price section, to just under the chart and setup. At the bottom it takes four screens of scrolling to find, and it is the clearest difference Livermore has |
 
+### K3a, #460: merged 2026-12-27 11:03pm PST as `d9dd9f7`
+
+At d467dcf (main merged in twice): own code line for line what was reviewed;
+backend 3,770, phone 532, simulator build passed on the planner's machine;
+both Linux checks passed on GitHub. Not verified: any bot on production (no
+way to deploy one until K3b is on the phone).
+
+### K5a, #462: review at d3de42c: passes, needs main merged in (11:02pm PST)
+
+Planner ran the reader live against the SEC for six companies. RPO: CRM
+$65.3B (1.42 years of revenue), MSFT $683B (1.87), ORCL $638B (7.2), NVDA
+$3.9B (does not lead); COST and AAPL tag none. Release found for all six with
+its Exhibit 99.1: CRM 1 day before its 10-Q, MSFT the same day, ORCL 1, NVDA
+22, COST 6, AAPL 1. Leads unchanged. Backend 3,738, phone 522, build passed.
+Seen in the data, not acted on: MSFT's RPO went from $398B to $631B in the
+quarter to 2025-12-31, ORCL's from $138B to $455B in the quarter to
+2025-08-31; neither leads now because the jump is more than a year old.
+
+| Decision | |
+|---|---|
+| D31 | K3b (the bot on the phone) goes to the K1 builder, who built its backend. Bots are created only from K2's result screen; they live in the Plans tab in their own section "Paper bots · made-up money", absent when there are none; unseen simulated trades show on the bot's row and are not added to the tab's badge, which is for real reminders |
+| D32 | The deploy sheet states: made-up money; judged after each close at the closing price; a real order after the close would get the next open; in-app only; at most three |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
