@@ -11173,7 +11173,7 @@
     "type": "object"
    },
    "SignalScanRun": {
-    "description": "One earlier run at least this extreme, and what the price did after it.",
+    "description": "One earlier run on the same side of the median, at or beyond this value, and what the price did after it.",
     "properties": {
      "change_20": {
       "title": "Change 20",

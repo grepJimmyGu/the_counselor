@@ -142,14 +142,14 @@ struct SignalReadingView: View {
                     }
                 }
                 Card("Against its history") {
-                    FactRow("Days at least this extreme", SignalScanFormat.share(reading.shareOfDays))
+                    FactRow("Days \(reading.counted)", SignalScanFormat.share(reading.shareOfDays))
                     FactRow("Separate earlier runs", "\(reading.earlierRuns)")
                     FactRow("Its record", "\(SignalScanFormat.value(key: reading.key, reading.recordValue)), \(SignalScanFormat.day(reading.recordDate))")
                     FactRow("History from", SignalScanFormat.day(reading.historyStart))
                 }
                 .accessibilityIdentifier("signal-reading-facts")
                 Card("Each earlier run") {
-                    Text("A run begins on the first day at least this extreme and ends after more than 10 sessions without one. Beside each, the change 20 and 60 sessions after it began. Closes are adjusted for later splits and dividends.")
+                    Text("A run begins on the first day \(reading.counted) and ends after more than 10 sessions without one. Beside each, the change 20 and 60 sessions after it began. Closes are adjusted for later splits and dividends.")
                         .font(.footnote).foregroundStyle(.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     RunsTable(runs: Array((reading.runs ?? []).reversed().prefix(Self.runsShown)))
@@ -164,7 +164,7 @@ struct SignalReadingView: View {
                 .accessibilityIdentifier("signal-reading-runs")
                 Card("What followed") {
                     if reading.canCompare, let followed = reading.followed, let baseline = reading.baseline {
-                        FollowedBlock(title: "After the \(followed.days.formatted()) earlier days at least this extreme", followed: followed)
+                        FollowedBlock(title: "After the \(followed.days.formatted()) earlier days \(reading.counted)", followed: followed)
                         Divider()
                         FollowedBlock(title: "After every one of its \(baseline.days.formatted()) days since \(SignalScanFormat.day(reading.historyStart))", followed: baseline)
                     } else {

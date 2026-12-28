@@ -158,7 +158,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM closed 16.9% above its 200-day average on Dec 24, 2026. It has been at least this far above on 6% of days since Nov 2000, in 19 earlier runs.",
+   "sentence": "IBM closed 16.9% above its 200-day average on Dec 24, 2026. It has been at or above this on 6% of days since Nov 2000, in 19 earlier runs.",
    "family": "trend",
    "also": []
   },
@@ -327,7 +327,7 @@
    },
    "too_few_cases": false,
    "too_few_note": null,
-   "sentence": "IBM closed 12.1% above its 50-day average on Dec 24, 2026. It has been at least this far above on 2.7% of days since Nov 2000, in 21 earlier runs.",
+   "sentence": "IBM closed 12.1% above its 50-day average on Dec 24, 2026. It has been at or above this on 2.7% of days since Nov 2000, in 21 earlier runs.",
    "family": "trend",
    "also": []
   }
