@@ -194,12 +194,29 @@ struct AskTests {
 
     // MARK: Starting questions and the privacy line
 
-    @Test("at most three starting questions, in tile order, each sending its symbol")
-    func starters() {
-        let q = Ask.starterQuestions(from: ["MSFT", "NVDA", "MSFT", "AAPL", "AMD"])
-        #expect(q.map(\.question) == ["What's going on with MSFT?", "What's going on with NVDA?", "What's going on with AAPL?"])
-        #expect(q.map(\.symbol) == ["MSFT", "NVDA", "AAPL"])
-        #expect(Ask.starterQuestions(from: []).isEmpty)
+    // Slice L1b replaced the three "What's going on with {S}?" starting
+    // questions (and their test) with four prepared questions about one stock.
+
+    @Test("four prepared questions about one stock; only today's move goes to the model")
+    func prepared() {
+        #expect(PreparedQuestion.allCases.map { $0.question("NVDA") } == [
+            "What is unusual in NVDA's latest filing?",
+            "Is NVDA's price doing anything unusual?",
+            "Would a simple rule have beaten holding NVDA?",
+            "Why did NVDA move today?",
+        ])
+        #expect(PreparedQuestion.allCases.filter { !$0.isComputed } == [.move])
+        #expect(PreparedQuestion.move.source.contains("Uses one of your questions"))
+        for q in PreparedQuestion.allCases where q.isComputed { #expect(q.source.contains("not counted")) }
+    }
+
+    @Test("no prepared question or its line recommends or predicts")
+    func preparedWording() {
+        let words = ["buy", "sell", "should", "will ", "forecast", "predict", "expect", "target", "recommend"]
+        for q in PreparedQuestion.allCases {
+            let text = (q.question("NVDA") + " " + q.source).lowercased()
+            for word in words { #expect(!text.contains(word), "\(q) says \(word)") }
+        }
     }
 
     @Test("the privacy line names the host the status route gives, not a hard-coded one")

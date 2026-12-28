@@ -4,13 +4,32 @@ import SwiftUI
 /// Ask (revamp D2): a question about a stock or the market, answered only
 /// from the news and market data Livermore collected, with what it used.
 /// This visit's questions stay in memory; nothing is kept on the phone.
+///
+/// Slice L, L1b: Ask opens on four prepared questions about one stock, the
+/// one the user came from or, from Today's Ask bar, the first of their own
+/// stocks (switchable above the questions). Two are answered at once by
+/// Livermore's computed findings, one opens the rule test, and one goes to
+/// the language model. Typing stays, below them, as "Ask something else".
 struct AskView: View {
     @Environment(AppSession.self) private var session
+    /// The stock the user came from; nil from Today's Ask bar.
+    var startSymbol: String? = nil
+
     @State private var draft = ""
     @State private var sheet: TodaySheet?
+    /// The stock chosen in the row above the questions.
+    @State private var chosen: String?
+    /// The computed answers open under their question, by stock.
+    @State private var open: Set<OpenAnswer> = []
+    @State private var filings: [String: FilingsState] = [:]
+    @State private var scans: [String: SignalScanState] = [:]
     @FocusState private var focused: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    struct OpenAnswer: Hashable {
+        let symbol: String
+        let question: PreparedQuestion
+    }
 
     private var ask: AskStore { session.ask }
     private var state: AskBarState { ask.barState(signedIn: session.isSignedIn) }
@@ -19,22 +38,48 @@ struct AskView: View {
         return false
     }
 
+    /// The user's own stocks, in Today's order (the largest companies for a
+    /// new user), with the stock they came from first when it is not one.
+    private var choices: [String] {
+        var list = TodaySections.cards(session).map(\.symbol)
+        if let startSymbol {
+            let s = startSymbol.uppercased()
+            list.removeAll { $0 == s }
+            list.insert(s, at: 0)
+        }
+        return list
+    }
+
+    private var symbol: String? { chosen ?? startSymbol?.uppercased() ?? choices.first }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    // At the accessibility sizes the note is a screen long, so
-                    // it follows the conversation there instead of pushing it
-                    // off the screen (F3, A2). Same words, same scroll.
-                    if !typeSize.isAccessibilitySize { privacyNote }
-                    if ask.exchanges.isEmpty, canType {
-                        starters
+                    if startSymbol == nil, choices.count > 1 { stockRow }
+                    if let symbol {
+                        PreparedQuestionsView(
+                            symbol: symbol, canAsk: canType, moveNote: moveNote,
+                            isOpen: { open.contains(OpenAnswer(symbol: symbol, question: $0)) },
+                            filings: filings[symbol] ?? .loading, scan: scans[symbol] ?? .loading,
+                            choose: { choose($0, for: symbol) }
+                        )
+                        .id("prepared")
+                    } else {
+                        Text("Add a stock on Today to see questions about it here, or ask something else below.")
+                            .font(.subheadline).foregroundStyle(.inkSecondary)
                     }
                     ForEach(ask.exchanges) { exchange in
-                        ExchangeView(exchange: exchange, sheet: $sheet, retry: { Task { await ask.retry(exchange) } })
+                        ExchangeView(exchange: exchange, sheet: $sheet, retry: { Task { await ask.retry(exchange) } },
+                                     prepared: { question, stock in
+                                         chosen = stock
+                                         choose(question, for: stock)
+                                         withMotion(reduceMotion) { proxy.scrollTo("prepared", anchor: .top) }
+                                     })
                             .id(exchange.id)
                     }
-                    if typeSize.isAccessibilitySize { privacyNote }
+                    // The model's privacy line, under the questions it covers.
+                    privacyNote
                 }
                 .padding(16)
             }
@@ -57,16 +102,14 @@ struct AskView: View {
         #endif
         .sheet(item: $sheet) { $0.content(present: { sheet = $0 }) }
         .task {
-            if ask.status == nil { await ask.refreshStatus() }
+            if session.isSignedIn, ask.status == nil { await ask.refreshStatus() }
             #if DEBUG
             // `-demoAskDraft <question>`: fills the field, for screenshots.
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-demoAskDraft"), i + 1 < args.count, ask.exchanges.isEmpty {
                 draft = args[i + 1]
-                return
             }
             #endif
-            if ask.exchanges.isEmpty, canType { focused = true }
         }
     }
 
@@ -76,28 +119,69 @@ struct AskView: View {
             .accessibilityIdentifier("ask-privacy")
     }
 
-    // MARK: Starting questions
+    // MARK: Which stock
 
-    @ViewBuilder private var starters: some View {
-        let questions = Ask.starterQuestions(from: TodaySections.cards(session).map(\.symbol))
-        if !questions.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Try").sectionByline() // F4
-                ForEach(questions, id: \.symbol) { starter in
-                    Button {
-                        focused = false
-                        Task { await ask.ask(starter.question, symbol: starter.symbol) }
-                    } label: {
-                        Text(starter.question)
-                            .font(.subheadline)
-                            .padding(.vertical, 8).padding(.horizontal, 12)
-                            .background(Color.brand.opacity(0.1), in: Capsule())
+    /// The user's stocks, one tap each; the questions below follow.
+    private var stockRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your stocks").sectionByline() // F4
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(choices, id: \.self) { stock in
+                        let selected = stock == symbol
+                        Button { chosen = stock } label: {
+                            Text(stock)
+                                .font(.subheadline.weight(.semibold).monospaced())
+                                .padding(.horizontal, 14).padding(.vertical, 9)
+                                .foregroundStyle(selected ? Color.white : Color.primary)
+                                .background(selected ? Color.brand : Color.surface, in: Capsule())
+                                .overlay(Capsule().strokeBorder(Color.hairline.opacity(selected ? 0 : 0.8), lineWidth: 0.5))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("ask-stock-\(stock)")
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.brand)
-                    .accessibilityIdentifier("ask-starter-\(starter.symbol)")
                 }
             }
+        }
+    }
+
+    // MARK: A prepared question
+
+    private func choose(_ question: PreparedQuestion, for symbol: String) {
+        switch question {
+        case .filing, .price:
+            let key = OpenAnswer(symbol: symbol, question: question)
+            withMotion(reduceMotion) {
+                if open.contains(key) { open.remove(key) } else { open.insert(key) }
+            }
+            Task { await load(question, symbol) }
+        case .rule:
+            break // a NavigationLink in the row
+        case .move:
+            if !session.isSignedIn {
+                sheet = .signIn
+            } else if canType, !ask.isAsking {
+                focused = false
+                Task { await ask.ask(question.question(symbol), symbol: symbol) }
+            }
+        }
+    }
+
+    /// Reads a computed answer once per visit; its card shows a skeleton
+    /// meanwhile and never blocks the screen.
+    private func load(_ question: PreparedQuestion, _ symbol: String) async {
+        switch question {
+        case .filing:
+            if case .loaded = filings[symbol] { return }
+            filings[symbol] = .loading
+            filings[symbol] = await FindingsLoader.filings(session, symbol)
+        case .price:
+            if case .loaded = scans[symbol] { return }
+            scans[symbol] = .loading
+            scans[symbol] = await FindingsLoader.signalScan(session, symbol)
+        case .rule, .move:
+            break
         }
     }
 
@@ -108,7 +192,7 @@ struct AskView: View {
             Divider()
             if canType {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Ask about a stock or the market", text: $draft, axis: .vertical)
+                    TextField("Ask something else", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .focused($focused)
                         .submitLabel(.send)
@@ -133,6 +217,12 @@ struct AskView: View {
                         .foregroundStyle(draft.count >= Ask.maxLength ? Color.caution : Color.inkSecondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+            } else if !session.isSignedIn {
+                Button("Sign in to ask something else") { sheet = .signIn }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("ask-sign-in")
             } else {
                 Text(closedReason)
                     .font(.subheadline).foregroundStyle(.inkSecondary)
@@ -145,10 +235,25 @@ struct AskView: View {
         .background(.bar)
     }
 
+    /// Why "Why did {S} move today?" can't be asked right now, under it.
+    private var moveNote: String {
+        switch state {
+        case .signedOut: "Sign in to ask this one. It uses one of your questions."
+        case .off: "This one needs Ask, which isn't switched on yet."
+        case .noModel: "This one needs Ask's language model, which isn't set up on this server."
+        case .used(let resetsAt): "This one needs a question; you have more after \(AskTime.short(resetsAt))."
+        case .loading, .unknown: "Checking whether Ask can answer this one."
+        case .ready: PreparedQuestion.move.source
+        }
+    }
+
+    /// Why a question can't be typed or sent to the model right now.
     private var closedReason: String {
         switch state {
         case .used(let resetsAt): "You've used today's questions. Ask again after \(AskTime.short(resetsAt))."
         case .signedOut: "Sign in to ask."
+        case .off: "Typed questions aren't switched on yet."
+        case .noModel: "Typed questions have no language model on this server."
         default: AskBar.title(state)
         }
     }
@@ -162,6 +267,155 @@ struct AskView: View {
     }
 }
 
+// MARK: - The prepared questions
+
+/// The four questions about one stock, each with where its answer comes
+/// from. The computed answers open under their question.
+private struct PreparedQuestionsView: View {
+    let symbol: String
+    let canAsk: Bool
+    /// Under the model's question when it can't be asked now.
+    let moveNote: String
+    let isOpen: (PreparedQuestion) -> Bool
+    let filings: FilingsState
+    let scan: SignalScanState
+    let choose: (PreparedQuestion) -> Void
+    @Environment(AppSession.self) private var session
+    private var signedIn: Bool { session.isSignedIn }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ask about \(symbol)").sectionByline() // F4
+            ForEach(PreparedQuestion.allCases) { question in
+                VStack(alignment: .leading, spacing: 10) {
+                    row(question)
+                    if isOpen(question) { answer(question) }
+                }
+            }
+            NavigationLink(value: symbol) {
+                Label("Open \(symbol)", systemImage: "building.columns")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .accessibilityIdentifier("ask-open-stock")
+        }
+    }
+
+    @ViewBuilder private func row(_ question: PreparedQuestion) -> some View {
+        let label = QuestionLabel(question: question, symbol: symbol, open: isOpen(question),
+                                  note: question == .move && !canAsk ? moveNote : nil)
+        switch question {
+        case .rule:
+            // For now the rule test; the table of classic rules (L5) takes
+            // this row when its backend exists. The seam is `RuleDestination`.
+            NavigationLink { RuleDestination(symbol: symbol) } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ask-prepared-rule")
+        default:
+            Button { choose(question) } label: { label }
+                .buttonStyle(.plain)
+                // Signed out it opens sign-in; otherwise it waits for Ask.
+                .disabled(question == .move && !canAsk && signedIn)
+                .accessibilityIdentifier("ask-prepared-\(question.rawValue)")
+        }
+    }
+
+    @ViewBuilder private func answer(_ question: PreparedQuestion) -> some View {
+        switch question {
+        case .filing:
+            switch filings {
+            case .loading:
+                Card { Text("Against its own history").eyebrowStyle(); SkeletonBlock(height: 72) }
+            case .loaded(let analysis):
+                if analysis.lead != nil || analysis.nothingUnusual != nil {
+                    UnusualLeadCard(analysis: analysis)
+                } else {
+                    Card { Notice(text: "\(symbol)'s latest filing has too few quarters to compare against its last eight.") }
+                }
+            case .unavailable(let reason):
+                Card {
+                    Notice(text: reason ?? "There is no quarter-by-quarter reading of \(symbol)'s filings right now.",
+                           systemImage: "doc.text.magnifyingglass")
+                }
+            }
+        case .price:
+            switch scan {
+            case .loaded(let found) where found.isEmpty:
+                Card { Notice(text: "The indicator scan has nothing to show for \(symbol).") }
+            case .unavailable:
+                Card {
+                    Notice(text: "\(symbol)'s indicator scan isn't available right now.", systemImage: "waveform.path.ecg")
+                }
+            default:
+                SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
+            }
+        case .rule, .move:
+            EmptyView()
+        }
+    }
+}
+
+/// Where "Would a simple rule have beaten holding it?" leads: today the rule
+/// test, with its "Deploy as a paper bot" step. Slice L5 replaces the body
+/// with the table of classic rules, each row opening the rule test.
+struct RuleDestination: View {
+    let symbol: String
+
+    var body: some View {
+        RuleTestView(symbol: symbol, historyStart: nil)
+    }
+}
+
+private struct QuestionLabel: View {
+    let question: PreparedQuestion
+    let symbol: String
+    let open: Bool
+    /// Why the model's question can't be asked now, under it.
+    let note: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // At the accessibility sizes the icon grew over the words: the
+            // question needs the width more than the icon does.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: Self.icon(question)).foregroundStyle(Color.brand).frame(width: 22)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(question.question(symbol)).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(note ?? question.source).font(.caption).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: question == .rule ? "chevron.right" : open ? "chevron.up" : question.isComputed ? "chevron.down" : "arrow.up.circle")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.inkSecondary)
+                .accessibilityHidden(true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .strokeBorder(Color.hairline.opacity(0.6), lineWidth: 0.5)
+        )
+        .opacity(note == nil ? 1 : 0.6)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(question.isComputed && question != .rule ? (open ? "open" : "closed") : "")
+    }
+
+    static func icon(_ q: PreparedQuestion) -> String {
+        switch q {
+        case .filing: "doc.text"
+        case .price: "waveform.path.ecg"
+        case .rule: "clock.arrow.circlepath"
+        case .move: "newspaper"
+        }
+    }
+}
+
 // MARK: - One question and its answer
 
 private struct ExchangeView: View {
@@ -169,6 +423,8 @@ private struct ExchangeView: View {
     let exchange: AskExchange
     @Binding var sheet: TodaySheet?
     let retry: () -> Void
+    /// Opens a prepared question about a stock, from a reply that found nothing.
+    let prepared: (PreparedQuestion, String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -179,7 +435,7 @@ private struct ExchangeView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Group {
                 if let answer = exchange.answer {
-                    AnswerView(answer: answer, sheet: $sheet, retry: retry)
+                    AnswerView(answer: answer, hint: exchange.symbol, sheet: $sheet, retry: retry, prepared: prepared)
                 } else if let failure = exchange.failure {
                     AskNotice(text: failure.message, retry: failure.isRetryable ? retry : nil)
                 } else {
@@ -217,14 +473,16 @@ private struct AnswerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.openURL) private var openURL
     let answer: AskAnswer
+    /// The stock the question was asked about, when it had one.
+    let hint: String?
     @Binding var sheet: TodaySheet?
     let retry: () -> Void
+    let prepared: (PreparedQuestion, String) -> Void
 
     var body: some View {
         switch answer.status {
         case .answered: answered
-        case .nothingFound:
-            AskNotice(text: answer.message ?? "The news and prices Livermore has don't answer this.")
+        case .nothingFound: nothingFound
         case .noModel:
             AskNotice(text: "Ask has no language model configured on this server.")
         case .turnedOff:
@@ -255,10 +513,58 @@ private struct AnswerView: View {
                 }
                 .accessibilityIdentifier("ask-used")
             }
+            lookedAt
             opens
             if let message = answer.message {
                 Text(message).font(.caption).foregroundStyle(.inkSecondary)
             }
+        }
+    }
+
+    /// Slice L1b: a reply that found nothing says what was looked at and
+    /// offers the stock's computed questions, so it is never a dead end.
+    @ViewBuilder private var nothingFound: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            AskNotice(text: answer.message ?? "The news and prices Livermore has don't answer this.")
+            lookedAt
+            if let stock = answer.symbol ?? hint {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Livermore's own figures on \(stock)").font(.caption.weight(.semibold)).foregroundStyle(.inkSecondary)
+                    ForEach(PreparedQuestion.allCases.filter { $0.isComputed && $0 != .rule }) { question in
+                        Button { prepared(question, stock) } label: {
+                            Label(question.question(stock), systemImage: "arrow.turn.down.right")
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.leading)
+                        }
+                        .accessibilityIdentifier("ask-nothing-\(question.rawValue)")
+                    }
+                    NavigationLink { RuleDestination(symbol: stock) } label: {
+                        Label(PreparedQuestion.rule.question(stock), systemImage: "arrow.turn.down.right")
+                            .font(.subheadline.weight(.semibold))
+                            .multilineTextAlignment(.leading)
+                    }
+                    .accessibilityIdentifier("ask-nothing-rule")
+                }
+            }
+        }
+    }
+
+    /// What was looked at to answer, used or not, in the server's words.
+    @ViewBuilder private var lookedAt: some View {
+        if let lines = answer.lookedAt, !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What was looked at").font(.caption.weight(.semibold)).foregroundStyle(.inkSecondary)
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark.circle").font(.caption).foregroundStyle(.inkSecondary)
+                            .accessibilityHidden(true)
+                        Text(line).font(.caption).foregroundStyle(.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ask-looked-at")
         }
     }
 

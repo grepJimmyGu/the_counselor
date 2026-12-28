@@ -110,7 +110,11 @@ enum DemoAsk {
             case "rejected":
                 out["message"] = "Livermore couldn't check this answer against its sources, so it isn't shown."
                 out["paragraph"] = "This sample paragraph is never shown."
-            case "nothing_found": out["message"] = "Livermore has no recent news or price data for ZZZZ."
+            case "nothing_found":
+                let stock = hint?.uppercased() ?? "ZZZZ"
+                out["message"] = "Livermore has no recent news or price data for \(stock)."
+                if hint != nil { out["symbol"] = stock }
+                out["looked_at"] = ["News for \(stock): none in the last 7 days", "\(stock)'s move today: no price"]
             case "daily_cap":
                 out["message"] = "You've asked 20 questions in the last 24 hours."
                 out["questions_left"] = 0
@@ -130,8 +134,11 @@ enum DemoAsk {
         let found = symbols(in: question, hint: hint)
         if let first = found.first {
             guard let sample = samples[first] else {
+                // As the real route says it (Slice L0): what was looked at.
                 return ["status": "nothing_found", "as_of": now, "questions_left": left, "symbol": first,
-                        "message": "Livermore has no recent news or price data for \(first)."]
+                        "message": "Livermore has no recent news or price data for \(first).",
+                        "looked_at": ["News for \(first): none in the last 7 days",
+                                      "\(first)'s move today: no price"]]
             }
             return symbolAnswer(first, sample, others: Array(found.dropFirst()), question: question, left: left - 1)
         }
@@ -171,6 +178,9 @@ enum DemoAsk {
                  "shown_as_picture": true],
             ],
             "picture": ["kind": "closes", "symbol": symbol, "points": points],
+            "looked_at": ["News for \(symbol): 2 articles, Dec 3 to Dec 4",
+                          "\(symbol)'s move on Dec 4 against a normal day",
+                          "\(symbol)'s last 30 daily closes, to Dec 4"],
         ]
     }
 

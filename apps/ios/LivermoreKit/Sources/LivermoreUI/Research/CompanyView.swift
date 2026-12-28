@@ -142,24 +142,8 @@ struct CompanyView: View {
 
     private func loadFilings() async {
         if case .loaded(let analysis) = filings, analysis.symbol == symbol.uppercased() { return }
-        if let recent = session.recentFilings.value(for: symbol) {
-            filings = .loaded(recent)
-            return
-        }
-        filings = .loading
-        do throws(ResearchError) {
-            let analysis = try await session.research.filings(symbol)
-            session.recentFilings.store(analysis, for: symbol)
-            filings = .loaded(analysis)
-        } catch {
-            // The backend explains a company it cannot read (a foreign filer,
-            // one the SEC does not list); anything else is just "not now".
-            if case .unavailable(let reason) = error, !reason.isEmpty, reason != "Not Found" {
-                filings = .unavailable(reason)
-            } else {
-                filings = .unavailable(nil)
-            }
-        }
+        if session.recentFilings.value(for: symbol) == nil { filings = .loading }
+        filings = await FindingsLoader.filings(session, symbol)
     }
 
     /// This stock and you (K5b): only for a signed-in user with a linked
@@ -177,23 +161,14 @@ struct CompanyView: View {
     /// stored prices only; on any failure the card stays hidden.
     private func loadSignalScan() async {
         if case .loaded(let scan) = signalScan, scan.symbol == symbol.uppercased() { return }
-        if let recent = session.recentSignalScans.value(for: symbol) {
-            signalScan = .loaded(recent)
-            return
+        if session.recentSignalScans.value(for: symbol) == nil { signalScan = .loading }
+        signalScan = await FindingsLoader.signalScan(session, symbol)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoSignalReading"), case .loaded(let scan) = signalScan,
+           scan.items?.first != nil {
+            demoSignalReading = true
         }
-        signalScan = .loading
-        do throws(ResearchError) {
-            let scan = try await session.research.signalScan(symbol)
-            session.recentSignalScans.store(scan, for: symbol)
-            signalScan = .loaded(scan)
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-demoSignalReading"), scan.items?.first != nil {
-                demoSignalReading = true
-            }
-            #endif
-        } catch {
-            signalScan = .unavailable
-        }
+        #endif
     }
 
     /// Loads the closes, then looks again every five minutes while the page

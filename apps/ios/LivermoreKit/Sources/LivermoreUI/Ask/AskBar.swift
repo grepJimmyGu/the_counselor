@@ -1,26 +1,27 @@
 import LivermoreKit
 import SwiftUI
 
-/// Pushed onto Today's stack to open Ask.
-struct AskRoute: Hashable {}
+/// Pushed onto a stack to open Ask: about one stock, or (nil) the user's own.
+struct AskRoute: Hashable {
+    var symbol: String? = nil
+}
 
 /// The first row of Today (revamp D2). It says what Ask can do right now
 /// before anything is typed: signed out, switched off, no model, no questions
 /// left until a time, or how many are left.
+///
+/// Slice L1b: it opens Ask in every state but the first moment's check. The
+/// prepared questions answered from Livermore's own figures work signed out,
+/// switched off and with the day's questions used; only typing needs more.
 struct AskBar: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
-    let signIn: () -> Void
 
     var body: some View {
         let state = session.ask.barState(signedIn: session.isSignedIn)
         Button {
-            switch state {
-            case .signedOut: signIn()
-            case .ready, .used: open()
-            case .loading, .off, .noModel, .unknown: break
-            }
+            if state != .loading { open() }
         } label: {
             // At accessibility sizes the count goes under the words, which
             // then wrap in full instead of ending "Ask abo…" (F1).
@@ -51,26 +52,12 @@ struct AskBar: View {
         .accessibilityIdentifier("ask-bar")
     }
 
-    private func tappable(_ state: AskBarState) -> Bool {
-        switch state {
-        case .signedOut, .ready, .used: true
-        default: false
-        }
-    }
+    private func tappable(_ state: AskBarState) -> Bool { state != .loading }
 
-    private func active(_ state: AskBarState) -> Bool {
-        if case .ready = state { return true }
-        return state == .signedOut
-    }
+    /// Every state opens Ask now; only the first moment's check is greyed.
+    private func active(_ state: AskBarState) -> Bool { state != .loading }
 
-    private func icon(_ state: AskBarState) -> String {
-        switch state {
-        case .signedOut: "person.crop.circle"
-        case .used: "clock"
-        case .off, .noModel, .unknown: "bubble.left.and.exclamationmark.bubble.right"
-        default: "sparkle.magnifyingglass"
-        }
-    }
+    private func icon(_ state: AskBarState) -> String { "sparkle.magnifyingglass" }
 
     func title(_ state: AskBarState) -> String {
         Self.title(state)
@@ -78,13 +65,13 @@ struct AskBar: View {
 
     static func title(_ state: AskBarState) -> String {
         switch state {
-        case .signedOut: "Sign in to ask about a stock or the market"
+        case .signedOut: "Ask about your stocks. Sign in to type a question"
         case .loading: "Ask about a stock or the market"
-        case .off: "Ask isn't switched on yet"
-        case .noModel: "Ask has no language model configured"
-        case .used(let resetsAt): "Ask again after \(AskTime.short(resetsAt))"
+        case .off: "Ask about your stocks. Typed questions aren't on yet"
+        case .noModel: "Ask about your stocks. Typed questions have no model"
+        case .used(let resetsAt): "Ask about your stocks. Type again after \(AskTime.short(resetsAt))"
         case .ready: "Ask about a stock or the market"
-        case .unknown: "Ask: couldn't check. Pull to refresh."
+        case .unknown: "Ask about your stocks. Couldn't check typed questions"
         }
     }
 }

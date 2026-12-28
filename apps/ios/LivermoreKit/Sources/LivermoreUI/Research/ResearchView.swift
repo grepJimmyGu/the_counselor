@@ -70,7 +70,7 @@ struct ResearchView: View {
                 CompanyView(symbol: symbol)
             }
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
-            .navigationDestination(for: AskRoute.self) { _ in AskView() }
+            .navigationDestination(for: AskRoute.self) { AskView(startSymbol: $0.symbol) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { AccountButton() }
             }
@@ -141,7 +141,7 @@ struct ResearchView: View {
                            note: { todaySheet = .note($0) })
         // Ask (revamp D2).
         Section {
-            AskBar(open: { path.append(AskRoute()) }, signIn: { todaySheet = .signIn })
+            AskBar(open: { path.append(AskRoute()) })
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowBackground(Color.clear)
         }
