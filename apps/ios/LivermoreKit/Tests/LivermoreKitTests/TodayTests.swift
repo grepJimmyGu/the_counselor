@@ -16,6 +16,23 @@ private func move(_ symbol: String, ratio: Double? = nil, behind: Bool = false, 
 struct TodayTests {
     // MARK: Tiles
 
+    @Test("the treemap fills the same frame for 1, 6, 12 and 30 stocks, each area in proportion")
+    func treemapFillsAFixedFrame() {
+        let frame = TileLayout.Rect(x: 0, y: 0, width: 358, height: 281)
+        for count in [1, 6, 12, 30] {
+            let weights = (0..<count).map { Double($0 % 7) * 0.4 + 0.25 }
+            let rects = TileLayout.squarify(weights, in: frame)
+            #expect(rects.count == count)
+            let total = weights.reduce(0, +)
+            for (w, r) in zip(weights, rects) {
+                #expect(abs(r.area - frame.area * w / total) < 0.01)
+                #expect(r.x >= -0.001 && r.y >= -0.001)
+                #expect(r.x + r.width <= frame.width + 0.001 && r.y + r.height <= frame.height + 0.001)
+            }
+            #expect(abs(rects.reduce(0) { $0 + $1.area } - frame.area) < 0.5)
+        }
+    }
+
     @Test("a tile's weight is its ratio, never under the minimum; a stale or unknown one is the minimum")
     func tileWeights() {
         #expect(move("A", ratio: 2.4).style.weight == 2.4)
