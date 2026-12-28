@@ -38,7 +38,24 @@ The planner still does not write application code. It addresses Jimmy as
 |---|---|---|---|
 | D1 | 12-27 8:56pm | The bot judges once per trading day, after the close | Jimmy: "收盘后判断" |
 | D2 | 12-27 9:00pm | K1 is built in parallel with K0 by a second builder | They touch different files (filings reader and company page against indicator providers); K0 is already under way |
+| D3 | 12-27 9:05pm | Merge K0 although a saved strategy may flip and e-mail its owner on the first run after deploy | The flip is the corrected signal; holding back a correct fix to avoid a true notice would be worse. Affects only strategies with a range or volume rule on a stock that split inside the rule's look-back. Told to Jimmy |
+| D4 | 12-27 9:05pm | Accept, and log, that a backtest ending before a later split has dollar volume off by that split's ratio | Ratios are unaffected; runs normally end today; not worth holding K0 |
 
 ## Reviews and merges
 
-(none yet)
+### K0, #456: indicators on split-adjusted prices and volume
+
+Reviewed at e0ae29b, merged 2026-12-27 9:05pm PST as `f20f03f`.
+
+- Cause, as the builder traced it: `price_bars` keeps raw prices beside the
+  adjusted close, and four readers took raw columns (the preview route, the
+  engine's custom rules, the screener snapshot, the built-in breakout type).
+- Planner's checks: full suite 3,683 passed. A hand-built series with a
+  10-for-1 split, a 4-for-1 split and a 2% dividend, through all 93 locally
+  computed indicators: 92 equal the clean series' answer (the other,
+  `analyst_rating_change`, is not price-derived); on raw prices 76 were
+  wrong. A stock with no split or dividend is unchanged.
+- Engine version is now 2026.12.27. The screener snapshot rebuilds itself at
+  23:00 UTC; nothing to rebuild by hand.
+- Also in it: the preview route's `days` now counts trading days.
+- Not verified: the first 22:00 and 23:00 UTC runs after deploy.
