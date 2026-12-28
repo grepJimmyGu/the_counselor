@@ -40,6 +40,16 @@ The planner still does not write application code. It addresses Jimmy as
 | D2 | 12-27 9:00pm | K1 is built in parallel with K0 by a second builder | They touch different files (filings reader and company page against indicator providers); K0 is already under way |
 | D3 | 12-27 9:05pm | Merge K0 although a saved strategy may flip and e-mail its owner on the first run after deploy | The flip is the corrected signal; holding back a correct fix to avoid a true notice would be worse. Affects only strategies with a range or volume rule on a stock that split inside the rule's look-back. Told to Jimmy |
 | D4 | 12-27 9:05pm | Accept, and log, that a backtest ending before a later split has dollar volume off by that split's ratio | Ratios are unaffected; runs normally end today; not worth holding K0 |
+| D5 | 12-27 9:12pm | K0b: one small PR for volume always in today's shares and for the preview route returning 1,936 sessions for `days=2000` | Both are two-line faults found in review; the builder was idle |
+| D6 | 12-27 9:20pm | K2 has no language model. The way in is a sentence with slots, four rules, one stock each | The no-LLM parser reads "only hold NVDA while" as ticker ONLY; the LLM parse routes are public and uncapped; LLM state on production is unconfirmed |
+| D7 | 12-27 9:20pm | K2 uses the engine's own types (`moving_average_filter`, `moving_average_crossover`, `rsi_mean_reversion`, `breakout`), no stop fields | `custom_build` under-warms a 200-day average; stop fields are accepted and ignored by the engine |
+| D8 | 12-27 9:20pm | Entitlements unchanged in K2: a signed-out visitor keeps one run, then a sign-in prompt | Who gets how much for free is pricing, which is Jimmy's |
+| D9 | 12-27 9:20pm | K2 lives on the company page's Price section, as new screens. The app keeps two tabs; the old strategy screens stay unlinked | The two-tab shape was a deliberate revamp decision and a test guards it |
+| D10 | 12-27 9:20pm | The honest figures are computed once on the server (a `summary` block), not on each client | So web and phone can never disagree |
+| D11 | 12-27 9:20pm | K3 gets its own job and its own table; it does not build on the 22:00 UTC signal cron | That cron runs each strategy on its stored end date, so its signal does not move past the save date; its "return since publish" appears never to be written (read from code, not executed) |
+| D12 | 12-27 9:20pm | K3 fills at the close of the session the rule changed on, as the backtest does, and stores the next session's open beside it to show what a real order placed after the close would have got | The bot and its backtest must agree by construction; the difference must be visible, not hidden |
+| D13 | 12-27 9:20pm | K3 notices are in-app only at first. E-mail is behind a flag that is off; push is not built | No push exists in backend or app (needs Jimmy's Apple developer setup); signal e-mails are held behind a flag for legal review, which is his to lift |
+| D14 | 12-27 9:20pm | K3: sign-in required to deploy; three bots per user for now | Needs a user to own the account; the number is a placeholder Jimmy can change |
 
 ## Reviews and merges
 
@@ -59,3 +69,24 @@ Reviewed at e0ae29b, merged 2026-12-27 9:05pm PST as `f20f03f`.
   23:00 UTC; nothing to rebuild by hand.
 - Also in it: the preview route's `days` now counts trading days.
 - Not verified: the first 22:00 and 23:00 UTC runs after deploy.
+
+## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
+
+Outside Slice K. Reported to Jimmy; not assigned.
+
+- The 22:00 UTC signal cron runs every saved strategy on its stored
+  `end_date`; nothing moves it forward, so the "current signal" is as of the
+  day it was saved while being stamped with today's date
+  (`jobs/signal_cron.py:127-150`, `price_data_service.py:133`).
+- `_update_live_perf` treats curve points as dicts or numbers; they are
+  objects, so it appears to raise, swallow the error and write nothing
+  (`signal_cron.py:550-560`).
+- The cron stores a full `backtests` row per strategy per night, runs at
+  weekends, and counts saved screens as errors.
+- `GET /api/backtest/{id}` and `GET /api/robustness/{run_id}` need no
+  sign-in: anyone with the id can read the result.
+- Any non-empty `template_id` skips the run, universe and history caps on
+  `POST /api/backtest/run`; the server has no list of real templates.
+- The scheduler starts in every process with no leader lock; two replicas,
+  or the overlap during a deploy, run every job twice.
+- No push notification code exists, in the backend or the app.

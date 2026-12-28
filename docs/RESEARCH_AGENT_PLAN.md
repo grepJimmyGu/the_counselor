@@ -282,6 +282,14 @@ grants) keep their order after them.
 | K4 | **Indicator scan.** What is unusual about a stock's trend and signals, with how often it happened before and what followed | 93 indicators computed from stored prices | K0; a count of separate past runs; a past-cases route; a list of what to ignore |
 | K5 | Earnings releases as a source; the personal question with a real account | SEC 8-K exhibits; holdings | Both |
 
+**Corrected 2026-12-27 after reading the code (see
+`agent-system/SLICE_K_BUILD_WATCH.md`):** the K3 row above overstates what
+exists. The daily signal job does not track a strategy forward (it runs on
+the stored end date) and its "return since publish" appears never to be
+written. K3 therefore gets its own job and table. No push notification
+exists; K3 notices are in-app at first. K2 uses a sentence with slots, not
+free text, and no language model.
+
 **K2, what must sit beside every result** (from the second paper test): the
 same money held throughout; the largest fall of each; how many trades, how
 many gained and lost, the median trade; how much of the result came from the
