@@ -48,66 +48,86 @@ public enum UnusualToday {
         "V", "XOM", "UNH", "MA", "COST", "HD", "PG", "JNJ", "ORCL", "NFLX",
     ]
 
-    /// What the mark on a card says: "Unusual · Gross margin in its latest
-    /// filing · RSI (14 days)". Nil when the row is not unusual.
+    /// What the mark on a card says (D17: only what is new). A scan reading:
+    /// "Unusual at the close · RSI (14 days)". A lead in a filing filed in the
+    /// last seven days: "New filing · Gross margin, filed Dec 17". Both, one
+    /// a line, when both. Nil when nothing is new: an older filing's lead
+    /// stays in Ask and does not mark the card. The rule is the server's
+    /// (`routes/unusual_today.NEW_FILING_DAYS`); the phone reads its flags.
     public static func mark(_ row: UnusualTodayRow?) -> String? {
-        guard let row, row.status == .checked, row.unusual == true else { return nil }
-        var parts: [String] = []
-        if row.findingUnusual == true { parts.append("\(row.findingLabel ?? "A figure") in its latest filing") }
+        guard let row, row.status == .checked, row.unusualNew == true else { return nil }
+        var lines: [String] = []
         if row.scanUnusual == true {
             let labels = row.scanLabels ?? []
-            parts.append(labels.isEmpty ? "its indicators" : labels.joined(separator: ", "))
+            lines.append("Unusual at the close · " + (labels.isEmpty ? "its indicators" : labels.joined(separator: ", ")))
         }
-        return (["Unusual"] + parts).joined(separator: " · ")
+        if row.findingNew == true {
+            let filed = row.findingFiled.flatMap(shortDay).map { ", filed \($0)" } ?? ""
+            lines.append("New filing · \(row.findingLabel ?? "a figure")\(filed)")
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     /// Which prepared questions the mark opens: the filing's, the price's, or both.
     public static func questions(_ row: UnusualTodayRow?) -> [PreparedQuestion] {
-        guard let row, row.unusual == true else { return [] }
+        guard let row, row.unusualNew == true else { return [] }
         var out: [PreparedQuestion] = []
-        if row.findingUnusual == true { out.append(.filing) }
+        if row.findingNew == true { out.append(.filing) }
         if row.scanUnusual == true { out.append(.price) }
         return out
     }
 
-    /// The line above Today's list, for `symbols` (the cards, in order).
-    /// `own` says whether they are the user's stocks or the largest companies
-    /// standing in; `signedIn` whether the server could have checked the rest.
-    /// Nil while nothing has been read.
+    /// The line above Today's list, for `symbols` (the cards, in order): how
+    /// many have something new (D17), each part with its own date; then what
+    /// was not checked, in plain sentences. `own` says whether they are the
+    /// user's stocks or the largest companies standing in; `signedIn` whether
+    /// the server could have checked the rest. Nil while nothing has been read.
     public static func summary(
         symbols: [String], rows: [String: UnusualTodayRow], own: Bool, signedIn: Bool
     ) -> String? {
         let mine = symbols.compactMap { rows[$0] }
         guard !mine.isEmpty else { return nil }
         let checked = mine.filter { $0.status == .checked }
-        let unusual = checked.filter { $0.unusual == true }.count
         let whose = own ? "your" : "these"
-        var line: String
-        if checked.isEmpty {
-            line = signedIn
-                ? "None of \(whose) stocks has been checked yet: \(lowercasedFirst(mine.first?.message ?? "Checked after today's close."))"
-                : "None of \(whose) stocks has been checked yet. Sign in so Livermore can check them now."
-            return line
-        }
-        let when = closes(checked.compactMap(\.sessionDate))
-        if unusual == 0 {
-            line = "Nothing unusual in \(whose) \(count(checked.count, "stock")) \(when)."
-        } else {
-            let verb = unusual == 1 ? "has" : "have"
-            line = "\(unusual) of \(whose) \(count(checked.count, "stock")) \(verb) something unusual \(when)."
-        }
         let notChecked = mine.filter { $0.status == .notChecked }
-        if !notChecked.isEmpty {
-            let covered = notChecked.filter { $0.message != Self.notCovered }
-            let uncovered = notChecked.count - covered.count
-            if !covered.isEmpty {
-                line += signedIn
-                    ? " \(count(covered.count, "other")): \(lowercasedFirst(covered.first?.message ?? "checked after today's close."))"
-                    : " \(count(covered.count, "other")) not checked: sign in so Livermore can check them now."
+        let uncovered = notChecked.filter { $0.message == Self.notCovered }.count
+        let pending = notChecked.count - uncovered
+        var sentences: [String] = []
+        if checked.isEmpty {
+            if pending > 0 {
+                sentences.append(signedIn
+                    ? "None of \(whose) stocks has been checked yet. They will be checked after today's close."
+                    : "None of \(whose) stocks has been checked yet. Sign in so Livermore can check them now.")
             }
-            if uncovered > 0 { line += " \(uncovered) Livermore doesn't check." }
+        } else {
+            let when = closes(checked.compactMap(\.sessionDate))
+            let scans = checked.filter { $0.scanUnusual == true }.count
+            let filings = checked.filter { $0.findingNew == true }.count
+            let new = checked.filter { $0.unusualNew == true }.count
+            let of = "\(new) of \(whose) \(count(checked.count, "stock"))"
+            if new == 0 {
+                sentences.append("Nothing new in \(whose) \(count(checked.count, "stock")): no unusual reading \(when), and no new filing with anything unusual.")
+            } else {
+                var parts: [String] = []
+                if scans > 0 { parts.append("\(scans) unusual \(when)") }
+                if filings > 0 { parts.append("\(filings) with a new filing") }
+                sentences.append("\(of) \(new == 1 ? "has" : "have") something new: \(parts.joined(separator: ", ")).")
+            }
+            if pending > 0 {
+                sentences.append(signedIn
+                    ? "\(pending) will be checked after today's close."
+                    : "Sign in so Livermore can check the other \(pending) now.")
+            }
         }
-        return line
+        if uncovered > 0 {
+            sentences.append(uncovered == 1 ? "1 isn't a stock Livermore checks." : "\(uncovered) aren't stocks Livermore checks.")
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// "Dec 17" from "2026-12-17".
+    static func shortDay(_ iso: String) -> String? {
+        MoveWording.day(iso).map { $0.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US"))) }
     }
 
     /// The route's words for a holding it never checks (a fund or bond id).
@@ -134,8 +154,7 @@ public enum UnusualToday {
     /// when rows are from two sessions (the evening run had not reached all).
     static func closes(_ days: [String]) -> String {
         let unique = Array(Set(days)).sorted()
-        let names = unique.compactMap { MoveWording.day($0) }
-            .map { $0.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US"))) }
+        let names = unique.compactMap(shortDay)
         switch names.count {
         case 0: return "at the last close"
         case 1: return "at the close on \(names[0])"
@@ -144,8 +163,6 @@ public enum UnusualToday {
     }
 
     static func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
-
-    static func lowercasedFirst(_ s: String) -> String { s.prefix(1).lowercased() + s.dropFirst() }
 }
 
 /// Today's rows and Ask's samples, read once a session and shared.
@@ -165,7 +182,7 @@ public final class UnusualTodayStore {
 
     /// Takes the order from the rows read so far.
     public func settleOrder() {
-        ordered = Set(rows.values.filter { $0.status == .checked && $0.unusual == true }.map { $0.symbol.uppercased() })
+        ordered = Set(rows.values.filter { $0.status == .checked && $0.unusualNew == true }.map { $0.symbol.uppercased() })
     }
 
     private let service: UnusualTodayService

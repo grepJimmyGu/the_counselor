@@ -10,11 +10,13 @@ import Testing
 private let server = URL(string: "https://api.test")!
 private let op = "unusual_today_api_unusual_today_post"
 
-private func checked(_ symbol: String, session: String = "2026-12-24", finding: Bool? = false, label: String? = nil,
-                     scan: Bool? = false, labels: [String] = []) -> UnusualTodayRow {
-    UnusualTodayRow(findingLabel: label, findingUnusual: finding, scanLabels: labels, scanUnusual: scan,
-                    sessionDate: session, status: .checked, symbol: symbol,
-                    unusual: finding == true || scan == true)
+/// A checked row. `newFiling` is the server's `finding_new` (D17: a lead in
+/// a filing filed within seven days of the session); `unusual_new` follows.
+private func checked(_ symbol: String, session: String = "2026-12-24", finding: Bool? = false, newFiling: Bool = false,
+                     filed: String? = nil, label: String? = nil, scan: Bool? = false, labels: [String] = []) -> UnusualTodayRow {
+    UnusualTodayRow(findingFiled: filed, findingLabel: label, findingNew: newFiling, findingUnusual: finding,
+                    scanLabels: labels, scanUnusual: scan, sessionDate: session, status: .checked, symbol: symbol,
+                    unusual: finding == true || scan == true, unusualNew: newFiling || scan == true)
 }
 
 private func notChecked(_ symbol: String, _ message: String = "Checked after today's close.") -> UnusualTodayRow {
@@ -27,62 +29,75 @@ private func byID(_ rows: [UnusualTodayRow]) -> [String: UnusualTodayRow] {
 
 private func rowJSON(_ symbol: String, unusual: Bool = false, finding: Bool = false, scan: Bool = false,
                      session: String = "2026-12-24") -> String {
-    #"{"symbol":"\#(symbol)","status":"checked","session_date":"\#(session)","unusual":\#(unusual),"finding_unusual":\#(finding),"scan_unusual":\#(scan),"scan_labels":[]}"#
+    #"{"symbol":"\#(symbol)","status":"checked","session_date":"\#(session)","unusual":\#(unusual),"unusual_new":\#(unusual),"finding_unusual":\#(finding),"finding_new":\#(finding),"scan_unusual":\#(scan),"scan_labels":[]}"#
 }
 
 @MainActor
 @Suite("Unusual today (L2 on the phone)")
 struct UnusualTodayTests {
-    // MARK: The mark
+    // MARK: The mark (D17: only what is new)
 
-    @Test("the mark names what is unusual, as the row gives it; no mark when nothing is")
+    @Test("the mark: a scan reading, a new filing with its date, or both, one a line")
     func mark() {
-        #expect(UnusualToday.mark(checked("NVDA", finding: true, label: "Gross margin", scan: true, labels: ["RSI (14 days)"]))
-                == "Unusual · Gross margin in its latest filing · RSI (14 days)")
         #expect(UnusualToday.mark(checked("TSLA", scan: true, labels: ["21-day volatility", "PPO"]))
-                == "Unusual · 21-day volatility, PPO")
+                == "Unusual at the close · 21-day volatility, PPO")
+        #expect(UnusualToday.mark(checked("NVDA", finding: true, newFiling: true, filed: "2026-12-17", label: "Gross margin"))
+                == "New filing · Gross margin, filed Dec 17")
+        #expect(UnusualToday.mark(checked("NVDA", finding: true, newFiling: true, filed: "2026-12-17", label: "Gross margin",
+                                          scan: true, labels: ["RSI (14 days)"]))
+                == "Unusual at the close · RSI (14 days)\nNew filing · Gross margin, filed Dec 17")
         #expect(UnusualToday.mark(checked("AAPL")) == nil)
         #expect(UnusualToday.mark(notChecked("AMZN")) == nil)
         #expect(UnusualToday.mark(nil) == nil)
     }
 
-    @Test("the mark opens the matching questions: the filing's, the price's, or both")
+    @Test("REGRESSION: an old filing's lead marks nothing; with an unusual scan, the mark is the scan's only")
+    func oldFilingIsNotMarked() {
+        // Jimmy's account read "6 of your 8 stocks have something unusual": most
+        // were leads in filings filed weeks before (D17).
+        let old = checked("AAPL", finding: true, filed: "2026-11-19", label: "Gross margin")
+        #expect(old.unusual == true && UnusualToday.mark(old) == nil && UnusualToday.questions(old).isEmpty)
+        let scanToo = checked("MSFT", finding: true, filed: "2026-11-19", label: "Gross margin", scan: true, labels: ["RSI (14 days)"])
+        #expect(UnusualToday.mark(scanToo) == "Unusual at the close · RSI (14 days)")
+        #expect(UnusualToday.questions(scanToo) == [.price])
+    }
+
+    @Test("the mark opens the matching questions: the new filing's, the price's, or both")
     func markQuestions() {
-        #expect(UnusualToday.questions(checked("A", finding: true)) == [.filing])
+        #expect(UnusualToday.questions(checked("A", finding: true, newFiling: true)) == [.filing])
         #expect(UnusualToday.questions(checked("B", scan: true)) == [.price])
-        #expect(UnusualToday.questions(checked("C", finding: true, scan: true)) == [.filing, .price])
+        #expect(UnusualToday.questions(checked("C", finding: true, newFiling: true, scan: true)) == [.filing, .price])
         #expect(UnusualToday.questions(checked("D")).isEmpty)
     }
 
     // MARK: The summary line
 
-    @Test("the line counts the user's unusual stocks, with the close they are for")
-    func summaryUnusual() {
-        let rows = byID([checked("NVDA", finding: true), checked("AAPL"), checked("MSFT", scan: true)])
-        #expect(UnusualToday.summary(symbols: ["NVDA", "AAPL", "MSFT"], rows: rows, own: true, signedIn: true)
-                == "2 of your 3 stocks have something unusual at the close on Dec 24.")
+    @Test("the line counts what is new, each part with its date; an old filing is not counted")
+    func summaryNew() {
+        let rows = byID([checked("NVDA", finding: true, newFiling: true), checked("AAPL", finding: true),
+                         checked("MSFT", scan: true), checked("META")])
+        #expect(UnusualToday.summary(symbols: ["NVDA", "AAPL", "MSFT", "META"], rows: rows, own: true, signedIn: true)
+                == "2 of your 4 stocks have something new: 1 unusual at the close on Dec 24, 1 with a new filing.")
     }
 
-    @Test("when nothing is unusual it says so, with the date")
+    @Test("when nothing is new it says so, with the date, even beside an old filing's lead")
     func summaryNothing() {
-        let rows = byID([checked("AAPL"), checked("MSFT")])
+        let rows = byID([checked("AAPL", finding: true), checked("MSFT")])
         #expect(UnusualToday.summary(symbols: ["AAPL", "MSFT"], rows: rows, own: true, signedIn: true)
-                == "Nothing unusual in your 2 stocks at the close on Dec 24.")
-        #expect(UnusualToday.summary(symbols: ["AAPL"], rows: rows, own: false, signedIn: false)
-                == "Nothing unusual in these 1 stock at the close on Dec 24.")
+                == "Nothing new in your 2 stocks: no unusual reading at the close on Dec 24, and no new filing with anything unusual.")
+        #expect(UnusualToday.summary(symbols: ["AAPL"], rows: rows, own: false, signedIn: false)?.hasPrefix("Nothing new in these 1 stock") == true)
     }
 
-    @Test("not checked: the route's own words signed in; signed out it says signing in checks them")
+    @Test("not checked, in plain sentences: signed in, after today's close; signed out, sign in; a fund, not a stock")
     func summaryNotChecked() {
-        let rows = byID([checked("NVDA", finding: true), notChecked("AMZN"),
-                         notChecked("SPAXX", UnusualToday.notCovered)])
+        let rows = byID([checked("NVDA", scan: true), notChecked("AMZN"), notChecked("SPAXX", UnusualToday.notCovered)])
         #expect(UnusualToday.summary(symbols: ["NVDA", "AMZN", "SPAXX"], rows: rows, own: true, signedIn: true)
-                == "1 of your 1 stock has something unusual at the close on Dec 24. 1 other: checked after today's close. 1 Livermore doesn't check.")
+                == "1 of your 1 stock has something new: 1 unusual at the close on Dec 24. 1 will be checked after today's close. 1 isn't a stock Livermore checks.")
         #expect(UnusualToday.summary(symbols: ["NVDA", "AMZN"], rows: rows, own: true, signedIn: false)
-                == "1 of your 1 stock has something unusual at the close on Dec 24. 1 other not checked: sign in so Livermore can check them now.")
+                == "1 of your 1 stock has something new: 1 unusual at the close on Dec 24. Sign in so Livermore can check the other 1 now.")
         let none = byID([notChecked("AMZN"), notChecked("TSLA")])
         #expect(UnusualToday.summary(symbols: ["AMZN", "TSLA"], rows: none, own: true, signedIn: true)
-                == "None of your stocks has been checked yet: checked after today's close.")
+                == "None of your stocks has been checked yet. They will be checked after today's close.")
         #expect(UnusualToday.summary(symbols: ["AMZN"], rows: none, own: true, signedIn: false)?.contains("Sign in") == true)
         #expect(UnusualToday.summary(symbols: ["AMZN"], rows: [:], own: true, signedIn: true) == nil)
     }
@@ -91,7 +106,7 @@ struct UnusualTodayTests {
     func summaryTwoSessions() {
         let rows = byID([checked("NVDA", session: "2026-12-23"), checked("AAPL", session: "2026-12-24")])
         #expect(UnusualToday.summary(symbols: ["NVDA", "AAPL"], rows: rows, own: true, signedIn: true)
-                == "Nothing unusual in your 2 stocks at the closes on Dec 23 and Dec 24.")
+                == "Nothing new in your 2 stocks: no unusual reading at the closes on Dec 23 and Dec 24, and no new filing with anything unusual.")
     }
 
     // MARK: Order

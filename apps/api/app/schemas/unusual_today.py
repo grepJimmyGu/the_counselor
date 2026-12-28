@@ -29,10 +29,18 @@ class UnusualTodayRow(BaseModel):
     # the evening's run has not reached this stock yet. The phone shows it.
     session_date: Optional[date] = None
     checked_at: Optional[datetime] = None
+    # Either source, any age: the filing's lead however old, or the scan.
     unusual: bool = False
+    # D17: what Today marks and counts. The scan's unusual reading, or a lead
+    # in a filing filed within NEW_FILING_DAYS of the session (routes/unusual_today).
+    unusual_new: bool = False
     # True: the latest filing has a lead; False: nothing unusual; null: no filings answer.
     finding_unusual: Optional[bool] = None
     finding_label: Optional[str] = None
+    # The latest filing's filed date, from the stored filings answer.
+    finding_filed: Optional[date] = None
+    # A lead, in a filing filed within NEW_FILING_DAYS of the session.
+    finding_new: bool = False
     finding_note: Optional[str] = None
     # True: unusual readings today; False: nothing unusual; null: the scan could not run.
     scan_unusual: Optional[bool] = None

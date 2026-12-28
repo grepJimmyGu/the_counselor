@@ -28,8 +28,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
-from typing import List
+from datetime import date, timedelta
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -57,11 +57,40 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+# D17 (2026-12-28): "unusual today" on Today has to mean new. A filing's lead
+# marks a card only while the filing is at most this many calendar days older
+# than the row's session; after that it stays in Ask, not on Today. The scan
+# is read at the row's own close, so an unusual reading is always new.
+NEW_FILING_DAYS = 7
+
+
+def _finding_filed(row) -> Optional[date]:
+    """The latest filing's filed date, read from the stored filings answer."""
+    raw = ((row.finding or {}).get("latest") or {}).get("filed")
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return None
+
+
+def finding_is_new(row, filed: Optional[date]) -> bool:
+    """A lead in a filing filed within NEW_FILING_DAYS of the row's session.
+    The one place the rule lives; a filing dated after the session (filed
+    before the next close) counts as new."""
+    return bool(row.finding_unusual) and filed is not None and (row.session_date - filed).days <= NEW_FILING_DAYS
+
+
 def _row(row, detail: bool) -> UnusualTodayRow:
     facts = svc.labels(row)
+    filed = _finding_filed(row)
+    finding_new = finding_is_new(row, filed)
     return UnusualTodayRow(
         symbol=row.symbol, status="checked", session_date=row.session_date, checked_at=row.computed_at,
-        unusual=svc.unusual(row), finding_unusual=row.finding_unusual, finding_label=facts["finding_label"],
+        unusual=svc.unusual(row), unusual_new=finding_new or bool(row.scan_unusual),
+        finding_unusual=row.finding_unusual, finding_label=facts["finding_label"],
+        finding_filed=filed, finding_new=finding_new,
         finding_note=row.finding_note, scan_unusual=row.scan_unusual, scan_labels=facts["scan_labels"],
         scan_as_of=row.scan_as_of,
         finding=row.finding if detail else None, scan=row.scan if detail else None,
