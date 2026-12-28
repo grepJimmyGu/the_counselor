@@ -70,6 +70,18 @@ Reviewed at e0ae29b, merged 2026-12-27 9:05pm PST as `f20f03f`.
 - Also in it: the preview route's `days` now counts trading days.
 - Not verified: the first 22:00 and 23:00 UTC runs after deploy.
 
+### K0b, #457: volume in today's shares; the preview route's `days`
+
+Reviewed at eeda01a, merged 2026-12-27 9:14pm PST as `27d2df4`.
+
+- `get_price_frame` now carries the product of splits after the frame's end,
+  so a backtest that ends before a later split has volume on today's basis
+  like its prices. One extra indexed query per call.
+- The preview route counts back `days` sessions on the market calendar.
+- Planner's checks: read the diff; full suite 3,685 passed; required checks
+  green. Not checked on production (the first is not visible from outside;
+  the second will be seen on the next preview call).
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
