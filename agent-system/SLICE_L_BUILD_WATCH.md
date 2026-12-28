@@ -55,6 +55,12 @@ Railway variables, secrets. It ends when Slice L is done.
   (b) month lines that timed out on the first fetch can be asked for once
   more: on the first launch no card drew a line for the whole session.
 
+- **D10** L1b is split: the part that needs only existing routes starts now so
+  the phone builder is not idle; samples and marks follow L2.
+- **D11** Verifying Ask on production costs one of the account's 20 daily
+  questions and stores the question as a chat row, as any use of Ask does. One
+  question per merged Ask change, no more, and each is recorded here.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -86,6 +92,30 @@ Railway variables, secrets. It ends when Slice L is done.
   have cards, every card tapped opened the stock's page, Show all and Show 6.
   **Sent back with two defects seen only on real data (D9).** Not merged.
 
+- 07:59 **#467 merged → `7044658`** (head 2c0b0c2). Both changes checked in the
+  diff; backend 3,844 passed, `swift test` 561 passed and the generic simulator
+  build succeeded locally at the head; GitHub: API agreement and Postgres
+  passed; the two Mac jobs had been queued 15 minutes (D1). Deployed by 08:02
+  (production openapi.json shows `looked_at` and the two kinds).
+- 08:03 #467 checked on production from the planner's simulator, one question
+  (counts against the account's 20 a day): "anything new about Google" now
+  answers about Alphabet with two news items, the day's move and the filing
+  finding. The finding's two figures match `/api/company/GOOGL/filings`
+  exactly. Not seen: an answer that cites the scan; a refused ticker; the
+  `ask_timing` log line.
+- 07:53 #468 at 797e46b re-run on the real account: first draw in settled
+  order; month lines arrive about two seconds later. `swift test` 564 passed;
+  build succeeded at the head and at the head merged with `7044658`.
+- 08:08 **#468 merged → `6d57344`.** GitHub: Postgres and iOS package tests
+  passed; the Mac build job was cancelled by GitHub after 15 minutes queued
+  (`gh pr checks` prints that as "fail"; the run log shows `cancelled`, no
+  failed step). My first merge command refused on that word, as gated; merged
+  after reading the run.
+- 08:10 `main` (`6d57344`) built and installed on Jimmy's iPhone (D8).
+- 08:10 L2 handed to the backend builder; L1b first part handed to the phone
+  builder (prepared questions and the computed cards from the existing routes;
+  samples and Today marks wait for L2, the rules table for L5).
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
@@ -97,3 +127,7 @@ Railway variables, secrets. It ends when Slice L is done.
 
 - Wrote "07:40" for the merge appointment before running `date`; it was 07:28.
   Corrected in the plan the same minute.
+
+- A broker holding that is not a stock (a Treasury bill) shows on Today as a
+  card with its identifier and a dash for the price. Not new with L4: the tiles
+  and the old rows took every holding unfiltered. Unassigned.
