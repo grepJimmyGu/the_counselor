@@ -642,9 +642,10 @@ def _start_scheduler() -> None:
             )
         # "Unusual today" (Slice L2): the filings finding and the indicator scan
         # for every symbol the server keeps per user, plus twenty samples,
-        # once per session: 18:45 New York (after the 18:30 paper-bot run)
-        # and 08:15 the next morning as the catch-up. Idempotent per (symbol,
-        # session); see app/jobs/unusual_today_job.py.
+        # once per session: 18:45 New York (after the 18:30 paper-bot run),
+        # 21:45 for what a late close bar left incomplete, and 08:15 the next
+        # morning as the catch-up. Idempotent per (symbol, session); see
+        # app/jobs/unusual_today_job.py.
         from app.jobs.unusual_today_job import UNUSUAL_TODAY_SCHEDULE, check_unusual_today
         for job_id, days, hour, minute in UNUSUAL_TODAY_SCHEDULE:
             scheduler.add_job(

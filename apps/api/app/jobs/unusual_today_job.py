@@ -1,7 +1,11 @@
 """Slice L2: compute "unusual today" after the close.
 
-Registered in main.py twice, New York time:
+Registered in main.py three times, New York time:
 - Monday to Friday at 18:45, after the 18:30 paper-bot judgement.
+- Monday to Friday at 21:45, for the rows the first run left incomplete (the
+  provider's close bar is not always in by early evening; the paper bots
+  run again at 21:30 for the same reason). A clean first run leaves it
+  nothing to do.
 - Tuesday to Saturday at 08:15, as the catch-up for the evening before.
 
 Each run is for the last completed session (`last_completed_session`):
@@ -38,6 +42,7 @@ _log = logging.getLogger("livermore.unusual_today")
 # (APScheduler id, days, hour, minute), New York time.
 UNUSUAL_TODAY_SCHEDULE = (
     ("unusual_today_evening", "mon-fri", 18, 45),
+    ("unusual_today_late", "mon-fri", 21, 45),
     ("unusual_today_catch_up", "tue-sat", 8, 15),
 )
 AT_ONCE = 3     # symbols computed at the same time
@@ -63,7 +68,7 @@ async def run(now: Optional[datetime] = None, symbols: Optional[List[str]] = Non
         done_already = svc.complete_symbols(db, session)
     todo = [s for s in wanted if s not in done_already]
     totals = {"symbols": len(wanted), "done": 0, "skipped": len(wanted) - len(todo), "failed": 0,
-              "rows": 0, "incomplete": 0, "pruned": 0}
+              "rows": 0, "incomplete": 0, "topped_up": 0, "pruned": 0}
     per_symbol: List[float] = []
 
     async def one(symbol: str) -> None:
@@ -75,6 +80,7 @@ async def run(now: Optional[datetime] = None, symbols: Optional[List[str]] = Non
             totals["done"] += 1
             totals["rows"] += int(wrote)
             totals["incomplete"] += int(not computed.complete)
+            totals["topped_up"] += int(computed.topped_up)
         except Exception as exc:  # a failed symbol never stops the run
             totals["failed"] += 1
             _log.warning("unusual today: %s failed (%s: %s)", symbol, type(exc).__name__, str(exc)[:200])
@@ -92,8 +98,8 @@ async def run(now: Optional[datetime] = None, symbols: Optional[List[str]] = Non
     totals["seconds_per_symbol"] = round(sum(per_symbol) / len(per_symbol), 2) if per_symbol else 0.0
     _log.warning(
         "unusual today for %s: %d symbols, %d done, %d already complete, %d failed, %d rows written, "
-        "%d incomplete, %d old rows deleted, %.1f s (%.2f s a symbol)",
+        "%d incomplete, %d topped up from the provider, %d old rows deleted, %.1f s (%.2f s a symbol)",
         session, totals["symbols"], totals["done"], totals["skipped"], totals["failed"], totals["rows"],
-        totals["incomplete"], totals["pruned"], seconds, totals["seconds_per_symbol"],
+        totals["incomplete"], totals["topped_up"], totals["pruned"], seconds, totals["seconds_per_symbol"],
     )
     return totals

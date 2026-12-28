@@ -9,7 +9,12 @@ Which symbols (nothing is computed market-wide):
 
 - the union of what the server stores per user: open trade plans, running or
   paused paper bots, open tracked positions, ticker-signal subscriptions,
-  option plans from the last 60 days, and the website's watchlist;
+  option plans from the last 60 days, the website's watchlist, and the
+  watchlist the phone last sent to the agent's profile
+  (`agent_profiles.watchlist`). That last one is real but frozen: only the
+  Agent screen sent it, and that screen has not been reachable in the app
+  since the two-tab change (#414, 2026-12-06), so it holds what each user
+  had when they last opened Agent before then;
 - plus SAMPLE_SYMBOLS, twenty well-known names for the samples Ask shows.
 
 The server cannot see the phone's own watchlist (it is kept on the device,
@@ -66,7 +71,28 @@ _SOURCES = {
     "ticker_signal_subscriptions": "SELECT DISTINCT symbol FROM ticker_signal_subscriptions",
     "option_plans": "SELECT DISTINCT symbol FROM option_plans WHERE as_of >= :since",
     "user_watchlists": "SELECT DISTINCT symbol FROM user_watchlists",
+    # A JSON list per user, not a symbol column: flattened below.
+    "agent_profiles": "SELECT watchlist FROM agent_profiles",
 }
+
+
+_JSON_LISTS = {"agent_profiles"}
+
+
+def _flatten(rows: Sequence[Any]) -> List[Any]:
+    """Symbols from JSON lists (SQLite hands a JSON column to text() as a string)."""
+    import json
+
+    out: List[Any] = []
+    for row in rows:
+        if isinstance(row, str):
+            try:
+                row = json.loads(row)
+            except ValueError:
+                continue
+        if isinstance(row, list):
+            out.extend(row)
+    return out
 
 
 def followed_symbols(today: date) -> Dict[str, List[str]]:
@@ -80,6 +106,8 @@ def followed_symbols(today: date) -> Dict[str, List[str]]:
         try:
             with _session_local()() as db:
                 rows = db.execute(text(sql), params).scalars().all()
+                if name in _JSON_LISTS:
+                    rows = _flatten(rows)
         except Exception as exc:  # noqa: BLE001
             _log.warning("unusual_today: could not read %s (%s)", name, type(exc).__name__)
             continue
@@ -109,6 +137,7 @@ class Computed:
     scan_unusual: Optional[bool]
     scan_as_of: Optional[date]
     complete: bool
+    topped_up: bool = False
 
 
 NO_SEC_DATA = "The SEC has no quarterly filing data for this stock."
@@ -136,24 +165,25 @@ def _scan_sync(symbol: str):
         return cached_scan(db, symbol)
 
 
-async def _top_up(symbol: str, session: date) -> None:
+async def _top_up(symbol: str, session: date) -> bool:
     """Bring the stored bars up to `session` before the scan (one provider call
-    when behind, none when current; never raises)."""
+    when behind, none when current; never raises). True when it asked the
+    provider."""
     from app.services.market_data import MarketDataService
     from app.services.paper_bots import latest_bar_date
 
     with _session_local()() as db:
         latest = latest_bar_date(db, symbol)
         if latest is not None and latest >= session:
-            return
+            return False
         await MarketDataService().ensure_last_close(db, symbol)
+        return True
 
 
 async def compute(symbol: str, session: date, top_up: bool) -> Computed:
     """Both route responses for one symbol. Raises only on a bug: a stock
     with no filings or no history is a row that says so."""
-    if top_up:
-        await _top_up(symbol, session)
+    topped_up = bool(await _top_up(symbol, session)) if top_up else False
     (finding, note, final), scan = await asyncio.gather(
         _finding(symbol), asyncio.to_thread(_scan_sync, symbol))
     scan_ok = scan.status == "ok" and scan.as_of is not None
@@ -168,6 +198,7 @@ async def compute(symbol: str, session: date, top_up: bool) -> Computed:
         # Nothing more will come for this session: the scan reached the
         # session's bar (or cannot run at all) and the SEC answered.
         complete=final and (not scan_ok or scan.as_of >= session),
+        topped_up=topped_up,
     )
 
 

@@ -89,13 +89,22 @@ def world(monkeypatch):
 
     async def top_up(symbol, session):
         w.top_ups.append(symbol)
+        return True
 
     monkeypatch.setattr(svc, "_finding", finding)
     monkeypatch.setattr(svc, "_scan_sync", scan_sync)
     monkeypatch.setattr(svc, "_top_up", top_up)
     monkeypatch.setattr(route, "_now", lambda: EVENING)
+    from app.api.deps import _LEGACY_USER_ID, get_current_user_or_anonymous
+    from app.db.session import get_db
+
+    # Signed out by default; the `signed_in` fixture below signs in.
+    app.dependency_overrides[get_db] = lambda: maker()
+    app.dependency_overrides[get_current_user_or_anonymous] = lambda: SimpleNamespace(id=_LEGACY_USER_ID)
     w.client = TestClient(app)
     yield w
+    app.dependency_overrides.pop(get_db, None)
+    app.dependency_overrides.pop(get_current_user_or_anonymous, None)
     engine.dispose()
 
 
@@ -139,6 +148,19 @@ def test_the_job_checks_what_the_server_keeps_per_user_plus_the_samples(world):
     assert "IBM" not in symbols and "PEP" not in symbols and "INTC" not in symbols
 
 
+def test_the_agent_profiles_frozen_watchlist_is_a_source(world):
+    """`agent_profiles.watchlist` is what the phone last sent from the Agent
+    screen (unreachable since #414): real symbols, frozen. Read as one more
+    source."""
+    from app.models.agent import AgentProfile
+
+    with world.maker() as db:
+        db.add(AgentProfile(user_id="u1", watchlist=["snow", "NVDA"]))
+        db.add(AgentProfile(user_id="u2", watchlist=[]))
+        db.commit()
+    assert svc.followed_symbols(SESSION)["agent_profiles"] == ["NVDA", "SNOW"]
+
+
 def test_a_missing_table_costs_that_source_only(world, monkeypatch):
     monkeypatch.setitem(svc._SOURCES, "nope", "SELECT symbol FROM no_such_table")
     found = svc.followed_symbols(SESSION)
@@ -166,7 +188,7 @@ def test_one_row_per_symbol_and_session_with_both_route_answers(world, caplog):
     assert world.top_ups == ["NVDA", "CRM", "ZZZ"]
     [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("unusual today for")]
     assert "3 symbols, 3 done, 0 already complete, 0 failed, 3 rows written" in line
-    assert "s a symbol" in line
+    assert "s a symbol" in line and "3 topped up from the provider" in line
 
 
 def test_a_second_run_skips_complete_rows_and_writes_nothing(world):
@@ -256,12 +278,26 @@ def test_the_scheduler_entry_point_is_sync_and_never_raises(monkeypatch):
     assert job.check_unusual_today()["done"] == 0
 
 
+def test_the_late_evening_run_does_only_what_the_first_left_incomplete(world):
+    world.scans["NVDA"] = scan("NVDA", False)
+    world.scans["MSFT"] = scan("MSFT", False, as_of=BEFORE)   # its close bar was late
+    run(["NVDA", "MSFT"])
+    world.calls.clear()
+    world.scans["MSFT"] = scan("MSFT", False)
+    totals = run(["NVDA", "MSFT"], now=datetime(2026, 12, 25, 2, 45, tzinfo=timezone.utc))  # 21:45 Dec 24
+    assert (totals["skipped"], totals["done"]) == (1, 1)
+    assert {c[1] for c in world.calls} == {"MSFT"}
+    assert all(r.complete for r in rows(world))
+
+
 def test_the_schedule_is_after_the_paper_bot_judgement():
     from app.jobs.paper_bot_job import PAPER_BOT_SCHEDULE
 
     evening = dict((i, (h, m)) for i, _, h, m in job.UNUSUAL_TODAY_SCHEDULE)["unusual_today_evening"]
     bots = dict((i, (h, m)) for i, _, h, m in PAPER_BOT_SCHEDULE)["paper_bots_evening"]
     assert evening > bots == (18, 30)
+    times = {(d, h, m) for _, d, h, m in job.UNUSUAL_TODAY_SCHEDULE}
+    assert times == {("mon-fri", 18, 45), ("mon-fri", 21, 45), ("tue-sat", 8, 15)}
 
 
 # ── the read route ───────────────────────────────────────────────────────────
@@ -269,6 +305,27 @@ def test_the_schedule_is_after_the_paper_bot_judgement():
 
 def ask(w, symbols, **extra):
     return w.client.post("/api/unusual-today", json={"symbols": symbols, **extra})
+
+
+@pytest.fixture
+def signed_in(world):
+    from app.api.deps import get_current_user_or_anonymous
+
+    app.dependency_overrides[get_current_user_or_anonymous] = lambda: SimpleNamespace(id="user-1")
+    yield world
+
+
+def test_signed_out_only_stored_rows_are_served(world):
+    """Nobody signed out can make the server compute rows: a stock with no
+    row says it is checked after the close, and nothing is computed or
+    stored."""
+    world.scans["NVDA"] = scan("NVDA", False)
+    run(["NVDA"])
+    world.calls.clear()
+    nvda, ibm = ask(world, ["NVDA", "IBM"]).json()["rows"]
+    assert nvda["status"] == "checked"
+    assert (ibm["status"], ibm["message"]) == ("not_checked", "Checked after today's close.")
+    assert world.calls == [] and [r.symbol for r in rows(world)] == ["NVDA"]
 
 
 def test_stored_rows_come_back_with_the_marks_facts(world):
@@ -303,26 +360,26 @@ def test_a_row_from_the_session_before_is_served_with_its_date(world):
     assert world.calls == []
 
 
-def test_a_stock_nobody_follows_is_computed_when_first_asked_and_kept(world):
-    world.scans["IBM"] = scan("IBM", True)
-    body = ask(world, ["IBM"]).json()
+def test_a_stock_nobody_follows_is_computed_when_first_asked_and_kept(signed_in):
+    signed_in.scans["IBM"] = scan("IBM", True)
+    body = ask(signed_in, ["IBM"]).json()
     assert body["rows"][0]["status"] == "checked" and body["rows"][0]["unusual"] is True
-    [row] = rows(world)
+    [row] = rows(signed_in)
     assert (row.symbol, row.origin, row.session_date) == ("IBM", "on_demand", SESSION)
-    assert world.top_ups == []      # the route makes no provider call
-    world.calls.clear()
-    ask(world, ["IBM"])
-    assert world.calls == []        # kept for the session
+    assert signed_in.top_ups == []      # the route makes no provider call
+    signed_in.calls.clear()
+    ask(signed_in, ["IBM"])
+    assert signed_in.calls == []        # kept for the session
 
 
-def test_what_is_not_done_in_time_says_checked_after_the_close(world, monkeypatch):
+def test_what_is_not_done_in_time_says_checked_after_the_close(signed_in, monkeypatch):
     """The answer does not wait past the budget. (The unfinished computation
     goes on and is stored on a running server; a TestClient ends its loop
     with the request, so that part is not shown here.)"""
     monkeypatch.setattr(route, "ON_DEMAND_SECONDS", 0.05)
-    world.delay = 0.3
+    signed_in.delay = 0.3
     started = time.perf_counter()
-    row = ask(world, ["IBM"]).json()["rows"][0]
+    row = ask(signed_in, ["IBM"]).json()["rows"][0]
     assert time.perf_counter() - started < 0.3
     assert (row["status"], row["message"]) == ("not_checked", "Checked after today's close.")
 
@@ -333,19 +390,38 @@ def test_a_stock_livermore_does_not_cover_is_said_plainly(world):
     assert world.calls == [] and rows(world) == []
 
 
-def test_at_most_ten_are_computed_a_request(world):
+def test_at_most_ten_are_computed_a_request(signed_in):
     from app.data.sp500_tickers import SP500_TICKERS
 
     symbols = [s for s in SP500_TICKERS if "." not in s][:14]
-    body = ask(world, symbols).json()
+    body = ask(signed_in, symbols).json()
     assert body["checked"] == 10
     assert [r["status"] for r in body["rows"]].count("not_checked") == 4
 
 
-def test_a_malformed_request_is_422(world):
-    assert ask(world, ["NOT A TICKER"]).status_code == 422
+def test_a_malformed_body_is_422(world):
+    """Changed in review: an entry that is not a US ticker used to make the
+    whole list a 422. It is now a "not_checked" row (see the test below);
+    only a malformed body is a 422."""
     assert ask(world, []).status_code == 422
     assert ask(world, ["AAPL"] * 61).status_code == 422
+    assert world.client.post("/api/unusual-today", json={"symbols": "AAPL"}).status_code == 422
+
+
+def test_an_identifier_that_is_not_a_ticker_does_not_fail_the_list(world):
+    """A brokerage holding can be a fund or bond identifier (nine characters,
+    digits and letters; this one is made up). It gets its own row and the
+    rest of the list is answered."""
+    world.scans["NVDA"] = scan("NVDA", True)
+    run(["NVDA"])
+    body = ask(world, ["NVDA", "Q1W2E3R4T", "NOT A TICKER"])
+    assert body.status_code == 200
+    nvda, odd, spaced = body.json()["rows"]
+    assert (nvda["status"], nvda["unusual"]) == ("checked", True)
+    for row in (odd, spaced):
+        assert (row["status"], row["message"]) == ("not_checked", "Livermore doesn't check this stock.")
+    assert odd["symbol"] == "Q1W2E3R4T"
+    assert rows(world)[0].symbol == "NVDA" and len(rows(world)) == 1
 
 
 def test_the_real_scan_path_reads_through_the_routes_cache(world):
