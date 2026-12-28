@@ -6,7 +6,8 @@ import SwiftUI
 // watchlist into Prices you care about, and gave both sections an Add button.
 // Slice L, L4 (2026-12-28): the tile block and Prices you care about became
 // one list, "Your stocks": each stock once, a price you care about a line
-// inside its card, and a tap always opens the stock's page.
+// inside its card, and a tap always opens the stock's page. Slice M4 put the
+// tile block back above that list (Jimmy wanted his grid).
 
 /// Today's blocks after Ask, as List sections: Your stocks, Where money moved.
 struct TodaySections: View {
@@ -37,8 +38,52 @@ struct TodaySections: View {
     }
 
     var body: some View {
+        gridSection
         stocksSection
         sectorsSection
+    }
+
+    // MARK: The grid (Slice M4)
+
+    /// The tile block's fixed height (about a third of the visible height,
+    /// never over half), from the tab's screen height.
+    let blockHeight: Double
+
+    /// The tiles in their order: the user's own stocks, or the largest
+    /// companies for a new user; most unusual first, then out-of-date ones,
+    /// then those whose normal day is under the floor, unknown last
+    /// (`TodayOrder`). As before L4 (#468).
+    static func tileMoves(_ session: AppSession) -> [TodayMove] {
+        let holdings = session.brokerageLink.holdings.map(\.symbol)
+        let own = !session.showsOwnStocks
+            ? [] : TodayList.combine(watchlist: session.watchlist.symbols, holdings: holdings).symbols
+        let symbols = own.isEmpty ? (session.today.largest?.companies.map(\.symbol) ?? []) : own
+        let moves = symbols.compactMap { session.today.moves[$0] ?? TodayMove(symbol: $0) }
+        return TodayOrder.rank(moves)
+    }
+
+    /// Slice M4 (Jimmy, 2026-12-28: "where is my grid chart, I want that
+    /// back!!"): the treemap of the user's stocks, sized and coloured by
+    /// today's move, restored as it was before L4 removed it, above the list.
+    /// The grid is the picture and the list the detail, so a stock is in both.
+    /// It shows the six most unusual, or all of them with the list's "Show all".
+    @ViewBuilder private var gridSection: some View {
+        let moves = Self.tileMoves(session)
+        let shown = showAll ? moves : Array(moves.prefix(6))
+        if !moves.isEmpty, today.movesFailure == nil || !today.moves.isEmpty {
+            Section {
+                // Drawn with the list: the same first read, so neither waits.
+                if !settled || today.moves.isEmpty {
+                    SkeletonBlock(height: 120).listRowBackground(Color.clear)
+                } else {
+                    TileBlock(moves: shown, open: open)
+                        .frame(height: blockHeight)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("today-tiles")
+                }
+            }
+        }
     }
 
     // MARK: Your stocks
@@ -277,6 +322,114 @@ enum TodaySheet: Identifiable {
         case .importing: ScreenshotImportView()
         case .signIn: SignInView()
         }
+    }
+}
+
+// MARK: - Tiles
+
+/// The tile block: a squarified treemap in a frame that never grows.
+struct TileBlock: View {
+    let moves: [TodayMove]
+    let open: (String) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let bounds = TileLayout.Rect(x: 0, y: 0, width: geo.size.width, height: geo.size.height)
+            let rects = TileLayout.squarify(moves.map(\.style.weight), in: bounds)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(zip(moves, rects)), id: \.0.symbol) { move, rect in
+                    Button { open(move.symbol) } label: {
+                        Tile(move: move, width: rect.width, height: rect.height)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: max(rect.width - 3, 0), height: max(rect.height - 3, 0))
+                    .offset(x: rect.x + 1.5, y: rect.y + 1.5)
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.screenPadding - 1.5)
+    }
+}
+
+private struct Tile: View {
+    let move: TodayMove
+    let width: Double
+    let height: Double
+
+    private var style: TileStyle { move.style }
+
+    private var fill: Color {
+        let alpha = [0.0, 0.16, 0.32, 0.55, 0.8][style.strength]
+        switch style.direction {
+        case .up: return Color.gain.opacity(alpha)
+        case .down: return Color.loss.opacity(alpha)
+        case .flat: return Color.well
+        }
+    }
+
+    private var ink: Color { style.strength >= 4 ? .white : .primary }
+
+    /// The reader's text size relative to the default, for the tile's
+    /// thresholds (F1, T6).
+    @ScaledMetric(relativeTo: .caption) private var textScale: Double = 1
+
+    @ViewBuilder private var moveText: some View {
+        if let pct = move.movePct {
+            Text(PercentText.signed(pct, decimals: 1))
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                // Never below 10 pt (caption is 12 pt at the default size).
+                .minimumScaleFactor(10 / 12)
+        }
+    }
+
+    var body: some View {
+        let fit = TileText.fitting(width: width, height: height, scale: textScale)
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(move.symbol).font(.subheadline.weight(.bold).monospaced()).lineLimit(1).minimumScaleFactor(0.6)
+                if fit == .wide { moveText }
+            }
+            if fit == .full || fit == .symbolAndMove { moveText }
+            if fit == .full {
+                Group {
+                    if style.isStale, let through = move.rangeThrough.flatMap(MoveWording.day) {
+                        Text("normal day from \(through.formatted(.dateTime.month(.abbreviated).day()))")
+                    } else if let text = TileStyle.caption(move) {
+                        Text(text)
+                    } else {
+                        Text("—")
+                    }
+                }
+                .font(.caption2)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ink)
+        .padding(6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            if style.isStale {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.inkSecondary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        // Large text never spills past the tile's edge.
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibility)
+    }
+
+    private var accessibility: String {
+        var parts = [move.symbol]
+        if let pct = move.movePct { parts.append(PercentText.signedSpoken(pct, decimals: 1)) }
+        if let text = TileStyle.ratioText(move.ratio) { parts.append(text) }
+        if style.isStale { parts.append("normal day out of date") }
+        if let text = TileStyle.exDividendText(move) { parts.append(text) }
+        if let reason = move.reason { parts.append(reason) }
+        return parts.joined(separator: ", ")
     }
 }
 
