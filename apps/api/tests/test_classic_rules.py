@@ -108,7 +108,7 @@ def test_every_rule_in_a_fixed_order_with_the_count(world):
     assert all(r["status"] == "ran" for r in body["rows"])
     above = sum(r["against_holding"] == "above" for r in body["rows"])
     below = sum(r["against_holding"] == "below" for r in body["rows"])
-    assert body["count_line"] == (f"6 published rules on NVDA, {svc.when(date.fromisoformat(body['first_date']))} "
+    assert body["count_line"] == (f"5 published rules on NVDA, {svc.when(date.fromisoformat(body['first_date']))} "
                                   f"to Dec 24, 2026: {above} ended above holding, {below} below.")
     assert body["first_date"].startswith("2016-12") and (body["transaction_cost_bps"], body["slippage_bps"]) == (5, 5)
     # No ranking: the same order whatever the results.
@@ -168,7 +168,7 @@ def test_a_rule_that_fails_is_a_row_that_says_so(world, monkeypatch):
     real = BacktestEngine.run
 
     async def run(self, db, strategy, **kw):
-        if strategy.strategy_type == "custom_build":
+        if any(r.primitive_id == "rsi" for r in strategy.rules):   # the pullback only
             raise RuntimeError("broken")
         return await real(self, db, strategy, **kw)
 
@@ -192,7 +192,7 @@ def test_a_missing_summary_is_a_row_that_says_so(world, monkeypatch):
 
     monkeypatch.setattr(BacktestEngine, "run", run)
     rows = ask(world, "NVDA").json()["rows"]
-    assert [r["status"] for r in rows].count("could_not_run") == 2
+    assert [r["status"] for r in rows].count("could_not_run") == 1   # the golden cross
 
 
 # ── storage ──────────────────────────────────────────────────────────────────
@@ -219,6 +219,19 @@ def test_the_next_close_computes_again_and_drops_the_old_table(world, monkeypatc
     assert world.computed == ["NVDA", "NVDA"]
     with world.maker() as db:
         assert [r.session_date for r in db.query(ClassicRuleTable).all()] == [SESSION]
+
+
+def test_a_table_from_an_earlier_rule_list_is_replaced_the_same_session(world):
+    ask(world, "NVDA")
+    with world.maker() as db:
+        db.query(ClassicRuleTable).update({"rules_version": "an,older,list"})
+        db.commit()
+    ask(world, "NVDA")
+    ask(world, "NVDA")
+    assert world.computed == ["NVDA", "NVDA"]   # recomputed once, then served
+    with world.maker() as db:
+        [row] = db.query(ClassicRuleTable).all()
+        assert row.rules_version == svc.RULES_VERSION
 
 
 def test_signed_out_only_the_stored_table_is_served(world):
@@ -266,7 +279,74 @@ def test_a_stock_livermore_does_not_cover(world):
 
 
 def test_every_dropped_rule_says_why():
-    assert len(DROPPED) == 6 and all(d["rule"] and d["reason"] for d in DROPPED)
+    assert len(DROPPED) == 7 and all(d["rule"] and d["reason"] for d in DROPPED)
     names = " ".join(d["rule"] for d in DROPPED)
-    for left_out in ("Golden cross", "Squeeze", "MACD", "12-month momentum", "Turtle", "ADX"):
+    for left_out in ("1-50, 1-150", "RSI 30/70", "Squeeze", "200-day filter", "12-month momentum", "Turtle", "ADX"):
         assert left_out in names
+
+
+def test_one_row_per_kind_of_rule_and_every_row_says_what_was_read():
+    assert [r.id for r in CLASSIC_RULES] == ["bll-1-200", "golden-cross-50-200", "stw-support-resistance-50",
+                                             "macd-signal-12-26-9", "connors-rsi2-pullback"]
+    for rule in CLASSIC_RULES:
+        assert rule.checked.startswith("Read 2026-12-28: ")
+    # "checked" never implies an original that was not read.
+    by_id = {r.id: r for r in CLASSIC_RULES}
+    assert "BLL's paper itself was not read" in by_id["bll-1-200"].checked
+    assert "The book itself was not read" in by_id["connors-rsi2-pullback"].checked
+    assert "the paper itself" in by_id["stw-support-resistance-50"].checked
+    assert "Appel's own writing was not read" in by_id["macd-signal-12-26-9"].differs
+
+
+# ── each rule by hand, on every session of the test ──────────────────────────
+
+
+def _held_and_closes(world, rule, symbol="NVDA"):
+    engine = BacktestEngine()
+    body = svc.strategy_body(rule, symbol, date(2016, 12, 26), SESSION)
+    with world.maker() as db:
+        weights, _, _, _ = asyncio.run(engine.test_period_weights(db, StrategyJSON(**body)))
+        universe, _ = asyncio.run(engine._load_prices(db, StrategyJSON(**body)))
+    return (weights.iloc[:, 0] > 0), universe[symbol]["adjusted_close"]
+
+
+def _latch(index, entry, exit_):
+    inside, out = False, []
+    for dt in index:
+        if inside:
+            if exit_[dt]:
+                inside = False
+        elif entry[dt] and not exit_[dt]:
+            inside = True
+        out.append(inside)
+    return out
+
+
+def test_the_breakout_rule_by_hand(world):
+    """In at a close above the highest of the previous 50 closes, out at a
+    close below the lowest of the previous 50 (Sullivan, Timmermann & White's
+    support and resistance, n = 50), worked out from the closes."""
+    rule = next(r for r in CLASSIC_RULES if r.id == "stw-support-resistance-50")
+    held, close = _held_and_closes(world, rule)
+    entry = close > close.rolling(50).max().shift(1)
+    exit_ = close < close.rolling(50).min().shift(1)
+    by_hand = dict(zip(close.index, _latch(close.index, entry, exit_)))
+    assert held.tolist() == [by_hand[d] for d in held.index]
+    assert 0 < int(held.sum()) < len(held)
+
+
+def test_the_macd_rule_by_hand(world):
+    """Held while MACD(12, 26) is above its 9-day signal line, worked out
+    from the closes with exponential averages."""
+    rule = next(r for r in CLASSIC_RULES if r.id == "macd-signal-12-26-9")
+    held, close = _held_and_closes(world, rule)
+    macd = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
+    above = (macd - macd.ewm(span=9, adjust=False).mean()) > 0
+    assert held.tolist() == above.reindex(held.index).tolist()
+
+
+def test_the_golden_cross_by_hand(world):
+    rule = next(r for r in CLASSIC_RULES if r.id == "golden-cross-50-200")
+    held, close = _held_and_closes(world, rule)
+    above = close.rolling(50).mean() > close.rolling(200).mean()
+    assert held.tolist() == above.reindex(held.index).tolist()

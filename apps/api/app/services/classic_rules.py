@@ -3,8 +3,12 @@ stock over the same period with the same money and costs as the rule test.
 
 **Period:** up to ten years ending on the last completed session. It starts
 later for a stock with less stored history: at its first stored bar plus
-WARM_UP_DAYS, so every rule's longest average has its history on the first
-day of the test.
+WARM_UP_DAYS, so the stored history covers what the engine loads before the
+test (the data check asks for 315 calendar days for a 200-day rule). What the
+engine then loads is its own choice per rule type: for `custom_build` it is
+252 calendar days, about 186 sessions, so a custom_build rule's 200-day
+average first exists some 14 sessions into the test (the pullback row says
+so).
 
 **Each rule:** `BacktestEngine.run(persist=False)`, so no `backtests` row is
 written. The K2 summary's figures come from `result.summary`. A rule that
@@ -218,14 +222,21 @@ def stored(symbol: str, session: date) -> Optional[ClassicRulesView]:
 
 
 def store(view: ClassicRulesView) -> bool:
-    """Keep a ready table for its session; drop the stock's older ones. True
+    """Keep a ready table for its session; drop the stock's older ones and any
+    from another rule list. True
     when this call stored it (a second process computing the same table at
     once stores nothing)."""
-    from sqlalchemy import delete
+    from sqlalchemy import delete, or_
 
     from app.models.classic_rule_table import ClassicRuleTable
 
     with _session_local()() as db:
+        # The stock's older sessions go, and a table from another rule list
+        # (an earlier deploy, same session) too, or it would block this one.
+        db.execute(delete(ClassicRuleTable).where(
+            ClassicRuleTable.symbol == view.symbol,
+            or_(ClassicRuleTable.session_date < view.session_date,
+                ClassicRuleTable.rules_version != RULES_VERSION)))
         if db.get_bind().dialect.name == "postgresql":
             from sqlalchemy.dialects.postgresql import insert
         else:
@@ -235,7 +246,5 @@ def store(view: ClassicRulesView) -> bool:
             table=view.model_dump(mode="json"), computed_at=datetime.utcnow(),
         ).on_conflict_do_nothing(index_elements=["symbol", "session_date"]).returning(ClassicRuleTable.id)
         written = db.connection().execute(stmt).first() is not None
-        db.execute(delete(ClassicRuleTable).where(ClassicRuleTable.symbol == view.symbol,
-                                                  ClassicRuleTable.session_date < view.session_date))
         db.commit()
         return written
