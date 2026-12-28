@@ -139,6 +139,7 @@ the company's own XBRL figures from SEC EDGAR.
 
 | Card | Shows |
 |---|---|
+| Against its own history (K1) | First on the tab: the one figure in the latest quarter furthest from the company's own last eight — the backend's sentence (facts and dates only), the quarter, period end and filing date, and a link to the filing; up to two more beneath it, smaller. When nothing is far from its history: "Nothing in the latest quarter is far from its last eight." VoiceOver reads each sentence with its dates as one element. The ranking is `rank_unusual` in `apps/api/app/services/filing_financials.py` |
 | Latest quarter | Form, filing date and period; revenue, operating margin, EPS and free cash flow, each against a year ago and last quarter; a link to the filing on sec.gov |
 | What changed this quarter | Rule-based findings, most serious first, tagged *to watch*, *improved* or *to note* — e.g. receivables growing faster than sales, inventory building, profit ahead of cash, share count, debt. Each states the two figures it compared |
 | Growth, Profitability, Cash, Balance sheet, Shareholders | 24 metrics; each row has the latest value, the change from a year ago, nine quarters of bars and "9-quarter high / low" where true. Tap for every quarter with its form and filing date |
@@ -149,8 +150,10 @@ first three quarters. A missing figure is shown as missing, never as zero.
 
 **Until #376 is merged and deployed the tab shows a notice and the annual
 figures instead.** The sample account (`-demo`) serves NVIDIA's real analysis
-from a bundled copy captured 2026-11-17 (`Demo/filings-nvda.json`), so the
-screen can be seen today.
+from a bundled copy (`Demo/filings-nvda.json`, the backend's answer on the
+SEC's figures fetched 2026-12-27: a lead), and Costco from `Demo/filings-cost.json`
+(no lead: "nothing is far from its last eight"), so both states can be seen
+without a network.
 
 Not covered, because the SEC's company-facts feed does not carry it: segment
 and customer-concentration figures, the text of the filing (risk factors,
