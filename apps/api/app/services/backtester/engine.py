@@ -1745,6 +1745,9 @@ class BacktestEngine:
             warnings=warnings,
             engine_version=BACKTEST_ENGINE_VERSION,
         )
+        # Slice K2: one summary every client shares (single-stock tests).
+        from app.services.backtester.summary import build_summary
+        result.summary = build_summary(result)
 
         db.add(
             BacktestRecord(

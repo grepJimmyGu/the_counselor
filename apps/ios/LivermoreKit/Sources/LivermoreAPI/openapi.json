@@ -870,6 +870,9 @@
      "strategy_json": {
       "$ref": "#/components/schemas/StrategyJSON"
      },
+     "summary": {
+      "$ref": "#/components/schemas/BacktestSummary"
+     },
      "trade_log": {
       "items": {
        "$ref": "#/components/schemas/TradeLogItem"
@@ -914,6 +917,114 @@
      "strategy_json"
     ],
     "title": "BacktestRunRequest",
+    "type": "object"
+   },
+   "BacktestSummary": {
+    "description": "A plain summary of a one-stock test (Slice K2). Arithmetic on this\nresult only; see app/services/backtester/summary.py. A None figure has\nits reason in `unavailable` under the same key.",
+    "properties": {
+     "concentration": {
+      "title": "Concentration",
+      "type": "number"
+     },
+     "first_date": {
+      "format": "date",
+      "title": "First Date",
+      "type": "string"
+     },
+     "held": {
+      "$ref": "#/components/schemas/SummaryLeg"
+     },
+     "held_costs_note": {
+      "title": "Held Costs Note",
+      "type": "string"
+     },
+     "in_stock_at_end": {
+      "title": "In Stock At End",
+      "type": "boolean"
+     },
+     "in_stock_or_cash_since": {
+      "format": "date",
+      "title": "In Stock Or Cash Since",
+      "type": "string"
+     },
+     "last_date": {
+      "format": "date",
+      "title": "Last Date",
+      "type": "string"
+     },
+     "open_trade": {
+      "$ref": "#/components/schemas/SummaryOpenTrade"
+     },
+     "rule": {
+      "$ref": "#/components/schemas/SummaryLeg"
+     },
+     "share_of_days_holding": {
+      "title": "Share Of Days Holding",
+      "type": "number"
+     },
+     "slippage_bps": {
+      "title": "Slippage Bps",
+      "type": "number"
+     },
+     "starting_value": {
+      "title": "Starting Value",
+      "type": "number"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "trades": {
+      "$ref": "#/components/schemas/SummaryTrades"
+     },
+     "transaction_cost_bps": {
+      "title": "Transaction Cost Bps",
+      "type": "number"
+     },
+     "two_best": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SummaryTrade"
+      },
+      "title": "Two Best",
+      "type": "array"
+     },
+     "unavailable": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Unavailable",
+      "type": "object"
+     },
+     "years": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SummaryYear"
+      },
+      "title": "Years",
+      "type": "array"
+     },
+     "years_trailed": {
+      "title": "Years Trailed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "symbol",
+     "first_date",
+     "last_date",
+     "starting_value",
+     "rule",
+     "share_of_days_holding",
+     "trades",
+     "in_stock_at_end",
+     "in_stock_or_cash_since",
+     "transaction_cost_bps",
+     "slippage_bps",
+     "held_costs_note"
+    ],
+    "title": "BacktestSummary",
     "type": "object"
    },
    "BalancePointView": {
@@ -11301,6 +11412,144 @@
      "subscription_active"
     ],
     "title": "SubscriptionStatusResponse",
+    "type": "object"
+   },
+   "SummaryLeg": {
+    "description": "One line of the comparison: the rule, or the stock held throughout.",
+    "properties": {
+     "ending_value": {
+      "title": "Ending Value",
+      "type": "number"
+     },
+     "largest_fall": {
+      "title": "Largest Fall",
+      "type": "number"
+     },
+     "largest_fall_peak_date": {
+      "format": "date",
+      "title": "Largest Fall Peak Date",
+      "type": "string"
+     },
+     "largest_fall_trough_date": {
+      "format": "date",
+      "title": "Largest Fall Trough Date",
+      "type": "string"
+     },
+     "yearly_rate": {
+      "title": "Yearly Rate",
+      "type": "number"
+     }
+    },
+    "required": [
+     "ending_value"
+    ],
+    "title": "SummaryLeg",
+    "type": "object"
+   },
+   "SummaryOpenTrade": {
+    "description": "A position still held on the last bar: not a finished trade.",
+    "properties": {
+     "entry_date": {
+      "format": "date",
+      "title": "Entry Date",
+      "type": "string"
+     },
+     "return_so_far": {
+      "title": "Return So Far",
+      "type": "number"
+     }
+    },
+    "required": [
+     "entry_date",
+     "return_so_far"
+    ],
+    "title": "SummaryOpenTrade",
+    "type": "object"
+   },
+   "SummaryTrade": {
+    "properties": {
+     "entry_date": {
+      "format": "date",
+      "title": "Entry Date",
+      "type": "string"
+     },
+     "exit_date": {
+      "format": "date",
+      "title": "Exit Date",
+      "type": "string"
+     },
+     "return_pct": {
+      "title": "Return Pct",
+      "type": "number"
+     }
+    },
+    "required": [
+     "entry_date",
+     "exit_date",
+     "return_pct"
+    ],
+    "title": "SummaryTrade",
+    "type": "object"
+   },
+   "SummaryTrades": {
+    "description": "Finished trades only (`open_trade` is separate).",
+    "properties": {
+     "best": {
+      "$ref": "#/components/schemas/SummaryTrade"
+     },
+     "finished": {
+      "title": "Finished",
+      "type": "integer"
+     },
+     "gained": {
+      "title": "Gained",
+      "type": "integer"
+     },
+     "lost": {
+      "title": "Lost",
+      "type": "integer"
+     },
+     "median_return": {
+      "title": "Median Return",
+      "type": "number"
+     },
+     "worst": {
+      "$ref": "#/components/schemas/SummaryTrade"
+     }
+    },
+    "required": [
+     "finished",
+     "gained",
+     "lost"
+    ],
+    "title": "SummaryTrades",
+    "type": "object"
+   },
+   "SummaryYear": {
+    "properties": {
+     "held": {
+      "title": "Held",
+      "type": "number"
+     },
+     "partial": {
+      "default": false,
+      "title": "Partial",
+      "type": "boolean"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "number"
+     },
+     "year": {
+      "title": "Year",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "year",
+     "rule"
+    ],
+    "title": "SummaryYear",
     "type": "object"
    },
    "SupplyChainEntry": {

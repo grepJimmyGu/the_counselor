@@ -39,7 +39,9 @@ struct MainTabView: View {
         // `-demoPlans` / `-demoYourTrading`: start on Plans, for screenshots.
         .onAppear {
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("-demoPlans") || args.contains("-demoYourTrading") { router.tab = .plans }
+            if args.contains("-demoPlans") || args.contains("-demoYourTrading") || args.contains("-demoRuleTestOpen") {
+                router.tab = .plans
+            }
         }
         #endif
         // What the two tabs and Account need, before either is opened: the
