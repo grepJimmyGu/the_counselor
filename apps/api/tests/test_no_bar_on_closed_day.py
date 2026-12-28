@@ -141,3 +141,90 @@ async def test_a_dropped_bar_is_said_once_at_warning(db: Session, caplog, monkey
     said = [r for r in caplog.records
             if "NVDA: 1 bar(s) on days the exchange was closed not stored: 2026-12-25" in r.getMessage()]
     assert len(said) == 1 and said[0].levelno == logging.WARNING
+
+
+# ── Round-the-clock symbols keep their weekend and holiday bars ──────────────
+#
+# REGRESSION (2026-12-28): from #455 (deployed 2026-12-27) BTCUSD's Saturday,
+# Sunday and US-holiday bars were refused with a WARNING each: is_us_listed
+# read any symbol without a dot as US. Bitcoin trades every day; those bars
+# are real. The guard now applies only to symbols on the US calendar, decided
+# by the name and by the bars themselves.
+
+SATURDAY = date(2026, 12, 26)
+SUNDAY = date(2026, 12, 27)
+WEEK = [date(2026, 12, 23), date(2026, 12, 24), CHRISTMAS, SATURDAY, SUNDAY, date(2026, 12, 28)]
+
+
+@pytest.mark.asyncio
+async def test_REGRESSION_btcusd_keeps_its_saturday_and_christmas_bars(db: Session):
+    await _service(WEEK).ensure_history(db, "BTCUSD", required_from=WEEK[0], force=True)
+    assert _days(db, "BTCUSD") == WEEK
+
+
+@pytest.mark.asyncio
+async def test_aapl_still_loses_its_saturday_and_christmas_bars(db: Session):
+    await _service(WEEK).ensure_history(db, "AAPL", required_from=WEEK[0], force=True)
+    assert _days(db, "AAPL") == [date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 28)]
+
+
+def test_REGRESSION_reconciling_fills_btcusd_holes_on_closed_days(db: Session):
+    # Stored with the weekend and Christmas refused (as from #455): reconciling
+    # against the provider fills them, as holes inside the stored history.
+    from app.services import price_basis_service as pb
+    for day in (date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 28)):
+        db.add(PriceBar(symbol="BTCUSD", trading_date=day, open=1, high=1, low=1, close=1, adjusted_close=1,
+                        volume=1, dividend_amount=0.0, split_coefficient=1.0, source=pb.SOURCE,
+                        fetched_at=datetime.utcnow()))
+    db.commit()
+    bars = [dict(_bar("BTCUSD", day, 1.0), volume=1, dividend_amount=0.0, split_coefficient=1.0) for day in WEEK]
+    pb.apply_provider_bars(db, "BTCUSD", bars, datetime.utcnow())
+    db.commit()
+    assert _days(db, "BTCUSD") == WEEK
+
+
+@pytest.mark.asyncio
+async def test_a_series_with_weekend_bars_is_not_guarded_whatever_its_name(db: Session):
+    # An unknown five-letter symbol whose provider series trades on weekends.
+    days = [date(2026, 12, 5), date(2026, 12, 6), date(2026, 12, 12), date(2026, 12, 13)] + WEEK
+    await _service(days).ensure_history(db, "ZZUSD", required_from=days[0], force=True)
+    assert CHRISTMAS in _days(db, "ZZUSD") and SATURDAY in _days(db, "ZZUSD")
+
+
+@pytest.mark.asyncio
+async def test_the_stored_weekend_bars_count_when_the_new_batch_has_none(db: Session):
+    # A small top-up holding only Christmas: the stored weekends decide.
+    for day in (date(2026, 12, 5), date(2026, 12, 6), date(2026, 12, 12), date(2026, 12, 13)):
+        db.add(PriceBar(symbol="ZZUSD", trading_date=day, open=1, high=1, low=1, close=1, adjusted_close=1,
+                        volume=1, dividend_amount=0.0, split_coefficient=1.0, source="alpha_vantage",
+                        fetched_at=datetime.utcnow()))
+    db.commit()
+    await _service([date(2026, 12, 24), CHRISTMAS]).top_up(db, "ZZUSD", through=CHRISTMAS)
+    assert CHRISTMAS in _days(db, "ZZUSD")
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_neither_its_name_nor_its_bars_can_place_is_treated_as_us(db: Session):
+    """Decided 2026-12-28 and pinned here: a weekday-only series with an
+    unknown five-letter name keeps the guard, and its US-holiday bars are
+    refused, each said at WARNING. The other way round would store closed-day
+    bars for a US share."""
+    await _service([date(2026, 12, 24), CHRISTMAS, date(2026, 12, 28)]).ensure_history(
+        db, "ZZUSD", required_from=date(2026, 12, 24), force=True)
+    assert _days(db, "ZZUSD") == [date(2026, 12, 24), date(2026, 12, 28)]
+
+
+@pytest.mark.asyncio
+async def test_one_stray_weekend_row_does_not_switch_the_guard_off(db: Session):
+    await _service([date(2026, 12, 24), CHRISTMAS, SATURDAY, date(2026, 12, 28)]).ensure_history(
+        db, "AAPL", required_from=date(2026, 12, 24), force=True)
+    assert _days(db, "AAPL") == [date(2026, 12, 24), date(2026, 12, 28)]
+
+
+def test_which_names_are_on_the_us_calendar():
+    for us in ("AAPL", "GOOGL", "BRK.B", "SPY", "^GSPC"):
+        assert cal.is_us_listed(us), us
+    for other in ("BTCUSD", "ETHUSD", "EURUSD", "USDJPY", "GCUSD", "BZUSD", "600519.SS"):
+        assert not cal.is_us_listed(other), other
+    assert cal.follows_us_calendar("ZZUSD", [date(2026, 12, 24)])
+    assert not cal.follows_us_calendar("ZZUSD", [date(2026, 12, 5), date(2026, 12, 6), SATURDAY])

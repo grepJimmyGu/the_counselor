@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.data_fetch_log import DataFetchLog
 from app.models.price_bar import PriceBar
-from app.services.market_calendar import is_trading_day, is_us_listed
+from app.services.market_calendar import follows_us_calendar, is_trading_day
 from app.services.alpha_vantage import AlphaVantageClient, AlphaVantageError, AlphaVantageRateLimitError
 
 logger = logging.getLogger(__name__)
@@ -142,8 +142,16 @@ class PriceCacheService:
         # stored, it was a session that never happened inside every average
         # and range. Rows are never updated once written, so it has to be kept
         # out here, on the one path every provider bar takes.
-        kept = [bar for bar in bars if not is_us_listed(bar.get("symbol") or symbol)
-                or is_trading_day(bar["trading_date"])]
+        #
+        # Only for a symbol on the US exchange calendar: BTCUSD trades every
+        # day, and its weekend and holiday bars are real (refused from #455
+        # until 2026-12-28). Decided from the name and the provider's own
+        # dates; the stored dates are read only when a bar would be refused.
+        days = [bar["trading_date"] for bar in bars]
+        guarded = follows_us_calendar(symbol, days)
+        if guarded and not all(is_trading_day(d) for d in days):
+            guarded = follows_us_calendar(symbol, days + self._stored_weekend_days(db, symbol))
+        kept = [bar for bar in bars if not guarded or is_trading_day(bar["trading_date"])]
         if len(kept) < len(bars):
             # Said, not silent: rows are never updated once written, so if the
             # calendar were ever wrong about a real session its bar would be
@@ -199,6 +207,12 @@ class PriceCacheService:
             total += result.rowcount if result.rowcount >= 0 else len(chunk)
 
         return total
+
+    @staticmethod
+    def _stored_weekend_days(db: Session, symbol: str) -> list[date]:
+        """The symbol's stored Saturday and Sunday dates (the guard's evidence)."""
+        rows = db.execute(select(PriceBar.trading_date).where(PriceBar.symbol == symbol)).scalars()
+        return [d for d in rows if d.weekday() >= 5]
 
     def _log(
         self,

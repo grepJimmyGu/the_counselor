@@ -195,8 +195,8 @@ def rule_in_words(strategy: StrategyJSON) -> str:
 
 def check_symbol(db: Session, symbol: str) -> str:
     """A US stock or ETF, or DeployRefused. The market calendar's
-    `is_us_listed` reads any symbol without a dot as US (BTCUSD too), so it is
-    not relied on here."""
+    `is_us_listed` is the price store's closed-day test, from the name alone,
+    and leans towards US when unsure; it is not relied on here."""
     sym = (symbol or "").strip().upper()
     if not _US_SYMBOL.match(sym):
         raise DeployRefused(
