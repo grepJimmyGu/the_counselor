@@ -1,6 +1,6 @@
 # Slice M: Ask, third pass
 
-Written 2026-12-28 15:35 PST by the planning session, from Jimmy's message the
+Written 2026-12-28 15:28 PST by the planning session, from Jimmy's message the
 same afternoon. Slice L is on main at `f585bdf`; this builds on it.
 
 ## What Jimmy asked for (his words, shortened)
@@ -187,7 +187,7 @@ accessibility text size; first paint of Today not slower than main.
 
 ## M4. The grid comes back to Today (phone, first)
 
-Jimmy, 2026-12-28 15:40: "where is my grid chart, I want that back!!"
+Jimmy, 2026-12-28 15:27: "where is my grid chart, I want that back!!"
 
 The grid is the tile block (the treemap of the user's stocks sized and coloured
 by today's move). Slice L4 (#468, `6d57344`) removed it together with
