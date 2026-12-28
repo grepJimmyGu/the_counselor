@@ -158,13 +158,16 @@ public enum YourStocks {
     /// stand-in for a new user with none; `trades` open trades' levels;
     /// `watched` the prices to watch; `moves` the latest price and move.
     ///
-    /// Order: cards with a price first, nearest first (no price today, last
-    /// among them); then the rest in Today's unusual order (`TodayOrder`).
+    /// Order: cards in `unusual` first (L2: the filing or the scan found
+    /// something), in the order below; then cards with a price, nearest first
+    /// (no price today, last among them); then the rest in Today's unusual-
+    /// move order (`TodayOrder`).
     /// A stock with a plan but not followed still gets a card. A watched
     /// price counts only on a followed or held stock, as before.
     public static func cards(
         watchlist: [String], holdings: [String], largest: [String] = [],
-        trades: [PricesYouCareAbout.LevelRow], watched: [String: WatchedPrice], moves: [String: TodayMove]
+        trades: [PricesYouCareAbout.LevelRow], watched: [String: WatchedPrice], moves: [String: TodayMove],
+        unusual: Set<String> = []
     ) -> [Card] {
         var listed: [(String, Follow)] = []
         var seen = Set<String>()
@@ -207,7 +210,8 @@ public enum YourStocks {
         let rest = cards.filter { $0.nearest == nil }
         let byCard = Dictionary(uniqueKeysWithValues: rest.map { ($0.symbol, $0) })
         let ranked = TodayOrder.rank(rest.map { moves[$0.symbol] ?? TodayMove(symbol: $0.symbol) })
-        return withPrice + ranked.compactMap { byCard[$0.symbol] }
+        let ordered = withPrice + ranked.compactMap { byCard[$0.symbol] }
+        return ordered.filter { unusual.contains($0.symbol) } + ordered.filter { !unusual.contains($0.symbol) }
     }
 
     /// "Entry $138.81 · $0.24 below the price": the level, and how far

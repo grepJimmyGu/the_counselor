@@ -14,6 +14,8 @@ struct TodaySections: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Opens a company page.
     let open: (String) -> Void
+    /// Opens Ask: from a card's "unusual" mark, with its questions open.
+    let openAsk: (AskRoute) -> Void
     /// The first read of the cards' prices, plans' stocks included, is done.
     let settled: Bool
 
@@ -53,7 +55,8 @@ struct TodaySections: View {
             watchlist: followed.filter { !held.contains($0) }, holdings: followed.filter { held.contains($0) },
             largest: session.today.largest?.companies.map(\.symbol) ?? [],
             trades: PricesYouCareAbout.tradeLevels(session.plans.trades),
-            watched: session.watchedPrices.levels, moves: session.today.moves
+            watched: session.watchedPrices.levels, moves: session.today.moves,
+            unusual: session.unusualToday.ordered
         )
     }
 
@@ -69,12 +72,25 @@ struct TodaySections: View {
             } else if let failure = today.movesFailure, today.moves.isEmpty {
                 Text(failure.message).font(.subheadline).foregroundStyle(.inkSecondary)
             } else {
+                unusualLine(cards, own: !showsLargest)
                 ForEach(shown) { card in
-                    Button { open(card.symbol) } label: {
-                        StockCard(card: card, name: name(of: card.symbol), move: today.moves[card.symbol],
-                                  line: session.monthLines.lines[card.symbol])
+                    let row = session.unusualToday.rows[card.symbol]
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button { open(card.symbol) } label: {
+                            StockCard(card: card, name: name(of: card.symbol), move: today.moves[card.symbol],
+                                      line: session.monthLines.lines[card.symbol])
+                        }
+                        .buttonStyle(.plain)
+                        // Its own tap: Ask for this stock with the question open.
+                        if let mark = UnusualToday.mark(row) {
+                            Button {
+                                openAsk(AskRoute(symbol: card.symbol, open: UnusualToday.questions(row)))
+                            } label: { UnusualMark(text: mark) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens Ask about \(card.symbol), with the answer open.")
+                            .accessibilityIdentifier("today-unusual-\(card.symbol)")
+                        }
                     }
-                    .buttonStyle(.plain)
                     .swipeActions {
                         // A holding is the broker's and a plan is the plan's:
                         // only a followed stock is removed here.
@@ -154,6 +170,26 @@ struct TodaySections: View {
                 }
             }
             .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
+        }
+    }
+
+    /// One line above the cards: how many have something unusual, and for
+    /// which close; or that nothing has, or what could not be checked.
+    @ViewBuilder private func unusualLine(_ cards: [YourStocks.Card], own: Bool) -> some View {
+        let store = session.unusualToday
+        let text: String? = UnusualToday.summary(symbols: cards.map(\.symbol), rows: store.rows, own: own,
+                                                 signedIn: session.isSignedIn)
+            ?? (store.failed ? "Couldn't check for anything unusual right now."
+                : store.hasRead ? nil : "Checking for anything unusual…")
+        if let text {
+            Label {
+                Text(text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "sparkle.magnifyingglass").foregroundStyle(Color.brand)
+            }
+            .font(.footnote)
+            .foregroundStyle(.inkSecondary)
+            .accessibilityIdentifier("today-unusual-summary")
         }
     }
 
@@ -244,11 +280,34 @@ enum TodaySheet: Identifiable {
     }
 }
 
+// MARK: - The unusual mark
+
+/// "Unusual · Gross margin in its latest filing": its own tap, under the card.
+private struct UnusualMark: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "sparkle.magnifyingglass").accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.brand)
+        .padding(.vertical, 8).padding(.horizontal, 10)
+        .frame(minHeight: 44)
+        .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
 // MARK: - A stock's card
 
 /// One stock on Today: who, the month's shape, the price and the day's move;
 /// and, only when there is one, the price the user cares about nearest to it.
-/// Room is left on the card's first line for an "unusual today" mark (L2).
+/// An "unusual today" mark (L2) sits under it, as its own tap.
 private struct StockCard: View {
     let card: YourStocks.Card
     let name: String?

@@ -70,7 +70,7 @@ struct ResearchView: View {
                 CompanyView(symbol: symbol)
             }
             .navigationDestination(for: PlanRoute.self) { TradeDetailView(tradeID: $0.id) }
-            .navigationDestination(for: AskRoute.self) { AskView(startSymbol: $0.symbol) }
+            .navigationDestination(for: AskRoute.self) { AskView(startSymbol: $0.symbol, startOpen: $0.open) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { AccountButton() }
             }
@@ -95,6 +95,8 @@ struct ResearchView: View {
                 async let quotes: Void = session.quotes.refresh()
                 async let today: Void = loadToday(sectors: true)
                 _ = await (catalogue, quotes, today)
+                // Pulled by hand: the order may take in marks read since.
+                session.unusualToday.settleOrder()
             }
             .liveQuotes(cardSymbols)
             // Every card's number is kept on the device, so the next launch
@@ -146,7 +148,7 @@ struct ResearchView: View {
                 .listRowBackground(Color.clear)
         }
         // Your stocks, then Where money moved (Slice L, L4).
-        TodaySections(open: { path.append($0) }, settled: stocksSettled, sheet: $todaySheet)
+        TodaySections(open: { path.append($0) }, openAsk: { path.append($0) }, settled: stocksSettled, sheet: $todaySheet)
     }
 
     /// Recently viewed, under the search field while it is focused and empty
@@ -203,7 +205,10 @@ struct ResearchView: View {
             // Only what the holdings added; the rest was read a moment ago.
             await session.today.refreshMoves(missing)
         }
-        await loadMonthLines()
+        // Marks for cards the holdings added; the order is not changed.
+        async let marks: Void = session.unusualToday.load(TodaySections.cards(session).map(\.symbol))
+        async let lines: Void = loadMonthLines()
+        _ = await (marks, lines)
     }
 
     /// The user's stocks (or the largest companies for someone with none),
@@ -224,13 +229,34 @@ struct ResearchView: View {
         var wanted = own
         for symbol in tradedSymbols where !wanted.contains(symbol) { wanted.append(symbol) }
         let first = Array(wanted.prefix(TodayList.most))
+        // "Unusual today" (L2), beside the first prices: its rows decide which
+        // cards go first, so it starts with them and is usually answered
+        // first (stored rows). The list waits for it at most a second past
+        // the prices (a signed-in user's stocks being computed); a mark that
+        // arrives later, or for a stock the plans or holdings add, is added
+        // without moving a card.
+        let unusual = Task { await session.unusualToday.load(own.isEmpty ? first : wanted) }
         async let largest: Void = own.isEmpty ? session.today.refreshLargest() : ()
         async let moves: Void = first.isEmpty ? () : session.today.refreshMoves(first)
         async let plans: Void = session.isSignedIn ? session.plans.loadIfNeeded() : ()
         _ = await (largest, moves, plans)
         let missing = tradedSymbols.filter { session.today.moves[$0] == nil && !first.contains($0) }
         if !missing.isEmpty { await session.today.refreshMoves(missing) }
+        if !stocksSettled {
+            await Self.wait(for: unusual, atMost: .seconds(1))
+            session.unusualToday.settleOrder()
+        }
         stocksSettled = true
+    }
+
+    /// Waits for `task`, or `limit`, whichever is first; the task goes on.
+    private static func wait(for task: Task<Void, Never>, atMost limit: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await task.value }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     /// Open trades' symbols, upper-cased, once each.

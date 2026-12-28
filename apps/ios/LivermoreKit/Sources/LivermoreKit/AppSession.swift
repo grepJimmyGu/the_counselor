@@ -123,6 +123,8 @@ public final class AppSession {
     /// Today's moves, sectors and the largest companies (revamp C2). Public
     /// routes: they work signed out.
     public let today: TodayStore
+    /// "Unusual today" (Slice L2): Today's marks and Ask's samples.
+    public let unusualToday: UnusualTodayStore
     /// Ask's status and this visit's questions and answers (revamp D2), in memory only.
     public let ask: AskStore
     /// Market today's catalogue, chosen cards and their last numbers (revamp E3), on this device.
@@ -186,6 +188,7 @@ public final class AppSession {
         self.paperBots = PaperBots(service: PaperBotService(client: client))
         self.tradingRecord = TradingRecordStore(service: BrokerageService(client: client))
         self.today = TodayStore(service: TodayService(client: client))
+        self.unusualToday = UnusualTodayStore(service: UnusualTodayService(client: client))
         self.ask = AskStore(service: AskService(client: client))
         self.marketToday = MarketTodayStore(service: MarketTodayService(client: client))
         self.marketPanel = MarketPanelStore(service: MarketTodayService(client: client), today: TodayService(client: client))
@@ -541,6 +544,8 @@ public final class AppSession {
         tradingRecord.reset()
         agent.reset()
         ask.reset()
+        // Signed out the server only serves stored rows: read them again.
+        unusualToday.reset()
         UserDefaults.standard.removeObject(forKey: Self.hadHoldingsKey)
         forgetRecentResearch()
         state = .signedOut

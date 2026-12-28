@@ -31,9 +31,9 @@ public enum PreparedQuestion: String, CaseIterable, Identifiable, Sendable {
     /// Where the answer comes from, in one line under the question.
     public var source: String {
         switch self {
-        case .filing: "Its latest quarter against its last eight. Livermore's figures, not counted."
-        case .price: "Its indicators at the last close against its own history. Livermore's figures, not counted."
-        case .rule: "A rule over its stored prices, beside holding it. Livermore's figures, not counted."
+        case .filing: "Its latest quarter against its last eight. Livermore's own figures. Doesn't use one of your questions."
+        case .price: "Its indicators at the last close against its own history. Livermore's own figures. Doesn't use one of your questions."
+        case .rule: "A rule over its stored prices, beside holding it. Livermore's own figures. Doesn't use one of your questions."
         case .move: "From today's news and the day's move. Uses one of your questions."
         }
     }

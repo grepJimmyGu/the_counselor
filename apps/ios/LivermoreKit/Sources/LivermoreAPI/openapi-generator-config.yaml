@@ -72,6 +72,8 @@ filter:
     - /api/company/{symbol}/filings
     # What is unusual in its trend and indicators (Slice K4)
     - /api/company/{symbol}/signal-scan
+    # "Unusual today": the nightly job's stored rows for a list (Slice L2)
+    - /api/unusual-today
     # Options builder (PRD-44)
     - /api/options/{symbol}/chain
     - /api/options/plans
