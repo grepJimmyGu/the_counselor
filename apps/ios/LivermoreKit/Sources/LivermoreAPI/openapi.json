@@ -1830,6 +1830,227 @@
     "title": "ClarificationState",
     "type": "string"
    },
+   "ClassicRuleRow": {
+    "properties": {
+     "against_holding": {
+      "enum": [
+       "above",
+       "below",
+       "level"
+      ],
+      "title": "Against Holding",
+      "type": "string"
+     },
+     "checked": {
+      "title": "Checked",
+      "type": "string"
+     },
+     "differs_from_source": {
+      "title": "Differs From Source",
+      "type": "string"
+     },
+     "ending_value": {
+      "title": "Ending Value",
+      "type": "number"
+     },
+     "held_ending_value": {
+      "title": "Held Ending Value",
+      "type": "number"
+     },
+     "held_largest_fall": {
+      "title": "Held Largest Fall",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "in_stock_at_end": {
+      "title": "In Stock At End",
+      "type": "boolean"
+     },
+     "largest_fall": {
+      "title": "Largest Fall",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "paper_bot": {
+      "title": "Paper Bot",
+      "type": "boolean"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "rule_test": {
+      "$ref": "#/components/schemas/ClassicRuleTest"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "share_of_days_in_stock": {
+      "title": "Share Of Days In Stock",
+      "type": "number"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ran",
+       "could_not_run"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "trades": {
+      "title": "Trades",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "sentence",
+     "source",
+     "checked",
+     "status",
+     "paper_bot",
+     "rule_test"
+    ],
+    "title": "ClassicRuleRow",
+    "type": "object"
+   },
+   "ClassicRuleTest": {
+    "description": "What the rule-test screen needs to open this rule.",
+    "properties": {
+     "exit_rules": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Exit Rules",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "strategy_type": {
+      "title": "Strategy Type",
+      "type": "string"
+     },
+     "template": {
+      "title": "Template",
+      "type": "string"
+     }
+    },
+    "required": [
+     "strategy_type",
+     "rules"
+    ],
+    "title": "ClassicRuleTest",
+    "type": "object"
+   },
+   "ClassicRulesRequest": {
+    "properties": {
+     "symbol": {
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol"
+    ],
+    "title": "ClassicRulesRequest",
+    "type": "object"
+   },
+   "ClassicRulesView": {
+    "properties": {
+     "computed_at": {
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+     },
+     "count_line": {
+      "title": "Count Line",
+      "type": "string"
+     },
+     "first_date": {
+      "format": "date",
+      "title": "First Date",
+      "type": "string"
+     },
+     "last_date": {
+      "format": "date",
+      "title": "Last Date",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "rows": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ClassicRuleRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "session_date": {
+      "format": "date",
+      "title": "Session Date",
+      "type": "string"
+     },
+     "slippage_bps": {
+      "title": "Slippage Bps",
+      "type": "number"
+     },
+     "starting_value": {
+      "default": 10000.0,
+      "title": "Starting Value",
+      "type": "number"
+     },
+     "status": {
+      "enum": [
+       "ready",
+       "not_run",
+       "stale",
+       "too_little_history",
+       "not_covered"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "transaction_cost_bps": {
+      "title": "Transaction Cost Bps",
+      "type": "number"
+     }
+    },
+    "required": [
+     "symbol",
+     "session_date",
+     "status"
+    ],
+    "title": "ClassicRulesView",
+    "type": "object"
+   },
    "ClosePoint": {
     "properties": {
      "close": {
@@ -11672,6 +11893,13 @@
       "title": "End Date",
       "type": "string"
      },
+     "exit_rules": {
+      "items": {
+       "$ref": "#/components/schemas/StrategyRule"
+      },
+      "title": "Exit Rules",
+      "type": "array"
+     },
      "inherited_universe": {
       "items": {
        "type": "string"
@@ -17009,6 +17237,47 @@
     "summary": "Chat Strategy",
     "tags": [
      "strategy"
+    ]
+   }
+  },
+  "/api/classic-rules": {
+   "post": {
+    "operationId": "classic_rules_api_classic_rules_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClassicRulesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClassicRulesView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Classic Rules",
+    "tags": [
+     "classic-rules"
     ]
    }
   },
