@@ -132,6 +132,15 @@ Railway variables, secrets. It ends when Slice L is done.
 - 08:14 #469 (L2, head 4ca970b) reviewed: every new file read; backend 3,865
   passed. **Sent back with four changes (D13).** Not merged.
 
+- 08:23 #469 at d266320: the four changes read correctly; backend 3,869 passed
+  locally; merged with `6d57344`, `swift test` 564 passed and the build
+  succeeded. **GitHub's Postgres smoke test failed for a real reason:** on
+  Postgres, writing an incomplete row over a complete one returns "written"
+  (`test_unusual_checks_upsert_replaces_only_an_incomplete_row`). SQLite does
+  not show it. Sent back: find whether the row is really replaced or only the
+  count is wrong. Not merged. This is the case the "Linux checks must pass on
+  GitHub" rule (D1) exists for.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
