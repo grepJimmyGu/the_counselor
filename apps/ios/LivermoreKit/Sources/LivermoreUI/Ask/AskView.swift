@@ -777,14 +777,18 @@ private struct AnswerView: View {
         }
     }
 
-    static func icon(_ kind: AskUsedItem.KindPayload) -> String {
+    /// The source's icon. `kind` is a plain string (an open enum, see
+    /// refresh_openapi.py), so a kind this build does not know, as M1 adds,
+    /// still shows, as a plain source line.
+    static func icon(_ kind: String) -> String {
         switch kind {
-        case .news: "newspaper"
-        case .move: "arrow.up.arrow.down"
-        case .closes: "chart.xyaxis.line"
-        case .sector: "square.grid.3x1.below.line.grid.1x2"
-        case .finding: "doc.text"
-        case .scan: "waveform.path.ecg"
+        case "news": "newspaper"
+        case "move": "arrow.up.arrow.down"
+        case "closes": "chart.xyaxis.line"
+        case "sector": "square.grid.3x1.below.line.grid.1x2"
+        case "finding": "doc.text"
+        case "scan": "waveform.path.ecg"
+        default: "doc.plaintext"
         }
     }
 

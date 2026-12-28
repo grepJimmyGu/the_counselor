@@ -37,6 +37,20 @@ struct AskTests {
         return (s, transport)
     }
 
+    // MARK: Sources this build does not know (Slice M3)
+
+    @Test("REGRESSION: an answer citing a kind of source this build does not know still shows")
+    func unknownUsedKind() async throws {
+        // M1 adds `figures` and `indicators`. With `kind` a closed enum, one
+        // unknown value failed the whole answer on every older build.
+        let answer = #"{"status":"answered","as_of":"2026-12-28T20:00:00Z","symbol":"MSFT","paragraph":"Free cash flow fell.","used":[{"id":"q1","kind":"figures","label":"MSFT's reported figures, 12 quarters to Sep 30, 2026"},{"id":"n1","kind":"news","label":"A headline","source":"Reuters"}],"questions_left":15}"#
+        let (s, _) = session(answer: answer)
+        await s.ask.ask("Is MSFT free cash flow declining?", symbol: "MSFT")
+        let got = try #require(s.ask.exchanges.last?.answer)
+        #expect(got.used?.map(\.kind) == ["figures", "news"])
+        #expect(s.ask.exchanges.last?.failure == nil)
+    }
+
     // MARK: What is sent
 
     @Test("the request carries the question and the symbol, and nothing about the user")
@@ -244,7 +258,7 @@ struct AskTests {
         await s.ask.ask("What's going on with NVDA and AMD?")
         let symbol = try #require(s.ask.exchanges.last?.answer)
         #expect(symbol.status == .answered && symbol.symbol == "NVDA" && symbol.otherSymbols == ["AMD"])
-        #expect(symbol.closes?.points.count == 30 && symbol.used?.contains { $0.kind == .news } == true)
+        #expect(symbol.closes?.points.count == 30 && symbol.used?.contains { $0.kind == "news" } == true)  // kind is a plain string since M3
 
         // "Buy" is described, never refused for the word alone.
         await s.ask.ask("Should I buy AAPL?")
