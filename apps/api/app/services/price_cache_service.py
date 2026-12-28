@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -12,6 +13,8 @@ from app.models.data_fetch_log import DataFetchLog
 from app.models.price_bar import PriceBar
 from app.services.market_calendar import is_trading_day, is_us_listed
 from app.services.alpha_vantage import AlphaVantageClient, AlphaVantageError, AlphaVantageRateLimitError
+
+logger = logging.getLogger(__name__)
 
 
 class PriceCacheService:
@@ -134,8 +137,16 @@ class PriceCacheService:
         # stored, it was a session that never happened inside every average
         # and range. Rows are never updated once written, so it has to be kept
         # out here, on the one path every provider bar takes.
-        bars = [bar for bar in bars if not is_us_listed(bar.get("symbol") or symbol)
+        kept = [bar for bar in bars if not is_us_listed(bar.get("symbol") or symbol)
                 or is_trading_day(bar["trading_date"])]
+        if len(kept) < len(bars):
+            # Said, not silent: rows are never updated once written, so if the
+            # calendar were ever wrong about a real session its bar would be
+            # gone for good. This line is how that would show.
+            dropped = sorted({bar["trading_date"] for bar in bars} - {bar["trading_date"] for bar in kept})
+            logger.info("%s: %d bar(s) on days the exchange was closed not stored: %s",
+                        symbol, len(bars) - len(kept), ", ".join(d.isoformat() for d in dropped[-5:]))
+        bars = kept
         if not bars:
             return 0
 

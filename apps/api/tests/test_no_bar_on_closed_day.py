@@ -124,3 +124,13 @@ def test_reconciling_does_not_put_a_closed_day_back(db: Session):
     pb.apply_provider_bars(db, "AAPL", bars, datetime.utcnow())
     db.commit()
     assert CHRISTMAS not in _days(db, "AAPL")
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_bar_is_said_in_the_log(db: Session, caplog):
+    import logging
+    caplog.set_level(logging.INFO, logger="app.services.price_cache_service")
+    await _service([date(2026, 12, 24), CHRISTMAS]).ensure_history(
+        db, "NVDA", required_from=date(2026, 12, 24), force=True)
+    assert any("NVDA: 1 bar(s) on days the exchange was closed not stored: 2026-12-25" in r.getMessage()
+               for r in caplog.records)

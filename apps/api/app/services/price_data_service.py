@@ -15,6 +15,7 @@ from app.models.data_fetch_log import DataFetchLog
 from app.models.price_bar import PriceBar
 from app.schemas.market_data import DataStatusResponse
 from app.services.alpha_vantage import AlphaVantageClient
+from app.services.market_calendar import is_trading_day
 from app.services.price_cache_service import PriceCacheService
 
 logger = logging.getLogger(__name__)
@@ -44,15 +45,17 @@ def _now() -> float:
 
 
 def last_completed_session(now: Optional[datetime] = None) -> date:
-    """The most recent weekday whose 4 pm New York close has passed.
+    """The most recent trading day whose 4 pm New York close has passed.
 
-    Market holidays are not known here, so on one this names a day that has
-    no bar. That costs one short request per symbol every ten minutes while
-    someone is looking, and nothing else.
+    Weekends and exchange holidays are stepped over (market_calendar). Before
+    2026-12-27 holidays were not known here: on one this named a day that has
+    no bar, and with closed-day bars now refused, every viewed symbol would
+    have stayed "behind" and asked the provider every ten minutes until the
+    next session closed.
     """
     at = (now or datetime.now(_ET)).astimezone(_ET)
     day = at.date() if at.hour >= 16 else at.date() - timedelta(days=1)
-    while day.weekday() >= 5:
+    while not is_trading_day(day):
         day -= timedelta(days=1)
     return day
 

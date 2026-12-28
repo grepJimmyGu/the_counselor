@@ -92,6 +92,11 @@ def is_us_listed(symbol: str) -> bool:
     Other markets carry an exchange suffix in the provider's convention
     (600519.SS, 0700.HK, SHOP.TO); a US class share has a one-letter one
     (BRK.B). Index and spot series (^GSPC, WTI_SPOT) are written elsewhere.
+
+    A one-letter suffix is read as a US class share. Yahoo-style London or
+    Tokyo symbols (VOD.L, 7203.T) would be read as US too and lose their bars
+    on US holidays; none is stored today (the provider's convention is
+    .LON / .TRT style), so check here before adding any.
     """
     head, dot, suffix = symbol.partition(".")
     return not dot or len(suffix) == 1
