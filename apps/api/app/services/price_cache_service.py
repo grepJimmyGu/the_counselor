@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.data_fetch_log import DataFetchLog
 from app.models.price_bar import PriceBar
+from app.services.market_calendar import is_trading_day, is_us_listed
 from app.services.alpha_vantage import AlphaVantageClient, AlphaVantageError, AlphaVantageRateLimitError
 
 
@@ -128,6 +129,13 @@ class PriceCacheService:
     _UPSERT_CHUNK_SIZE = 1000
 
     def _upsert_bars(self, db: Session, symbol: str, bars: list[dict]) -> int:
+        # No bar for a day the exchange was closed. The provider's daily series
+        # held a 2026-12-25 row for AAPL and MSFT repeating the 24th's close;
+        # stored, it was a session that never happened inside every average
+        # and range. Rows are never updated once written, so it has to be kept
+        # out here, on the one path every provider bar takes.
+        bars = [bar for bar in bars if not is_us_listed(bar.get("symbol") or symbol)
+                or is_trading_day(bar["trading_date"])]
         if not bars:
             return 0
 
