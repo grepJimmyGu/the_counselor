@@ -42,7 +42,7 @@ from app.models.price_bar import PriceBar
 from app.models.symbol import SymbolCache
 from app.services import today_service
 from app.services.ask import check as checks
-from app.services.ask import prompt, retrieve
+from app.services.ask import prompt, retrieve, understand
 from app.services.llm_adapter import JSONCompletion, LLMAdapterError, OpenAICompatibleProvider
 
 NOW = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc)  # Fri 17:00 ET
@@ -74,13 +74,28 @@ NEWS = [
 
 
 class FakeModel:
-    """Stands in for LLMGateway: records each request, returns a scripted reply."""
+    """Stands in for LLMGateway: records each request, returns a scripted reply.
+
+    Slice L0: a question now makes two calls. The first, the understand call
+    (its system message is `understand.SYSTEM`), is recorded in
+    `understand_calls` and answered with `understood` — by default no ticker
+    and no sources, so the question falls back to `find_subject` and every
+    source, which is how every test written before L0 still reads. `calls`
+    holds the answer calls only, as before."""
 
     def __init__(self, reply=None, error: Optional[Exception] = None, enabled: bool = True):
         self.reply, self.error, self.is_enabled = reply, error, enabled
         self.calls: List[dict] = []
+        self.understand_calls: List[dict] = []
+        self.understood: object = {"tickers": [], "sources": []}
+        self.understand_error: Optional[Exception] = None
 
     async def complete_json(self, **kwargs):
+        if kwargs["messages"][0]["content"] == understand.SYSTEM:
+            self.understand_calls.append(kwargs)
+            if self.understand_error or self.error:
+                raise self.understand_error or self.error
+            return JSONCompletion(data=self.understood, tokens_in=90, tokens_out=12)
         self.calls.append(kwargs)
         if self.error:
             raise self.error
@@ -156,11 +171,26 @@ def world(db: Session, make_user, monkeypatch):
 
     monkeypatch.setattr(retrieve, "_symbol_news", symbol_news)
     monkeypatch.setattr(retrieve, "_market_news", market_news)
+    # Slice L1 sources: none by default (no SEC call, too little history for a
+    # scan), so the items are as before; the tests below set them.
+    sources = SimpleNamespace(filings={}, scans={}, calls=[])
+
+    async def filings(symbol):
+        sources.calls.append(("finding", symbol))
+        return sources.filings.get(symbol)
+
+    async def scan(symbol):
+        sources.calls.append(("scan", symbol))
+        return sources.scans.get(symbol)
+
+    monkeypatch.setattr(retrieve, "_filings", filings)
+    monkeypatch.setattr(retrieve, "_scan", scan)
 
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_current_user] = lambda: user
     client = TestClient(app)
-    yield SimpleNamespace(client=client, model=model, db=db, user=user, settings=settings, news_calls=news_calls)
+    yield SimpleNamespace(client=client, model=model, db=db, user=user, settings=settings, news_calls=news_calls,
+                          sources=sources)
     app.dependency_overrides.clear()
 
 
@@ -219,8 +249,10 @@ def test_aapl_answer_cites_exactly_what_it_used(world):
     assert points[-1] == {"date": "2026-12-04", "close": 229.0}
     assert body["questions_left"] == 19
 
-    # One model call: no tools, the output ceiling, the timeout.
+    # One answer call (the understand call is recorded apart): no tools, the
+    # output ceiling, the timeout.
     [call] = world.model.calls
+    assert len(world.model.understand_calls) == 1
     assert "tools" not in call
     assert call["max_completion_tokens"] == 600 and call["timeout_seconds"] == 30.0
     assert call["model"] == "test-model"  # ASK_MODEL empty → LLM_MODEL
@@ -232,7 +264,10 @@ def test_aapl_answer_cites_exactly_what_it_used(world):
     assert question_row.role == "user" and question_row.content == request["question"]
     assert answer_row.tool_results["used"] == body["used"]
     assert answer_row.tool_results["status"] == "answered"
-    assert (answer_row.tokens_in, answer_row.tokens_out) == (1600, 220)
+    # Changed in Slice L0: the row holds both calls' tokens, the understand
+    # call (90 in, 12 out) and the answer (1600 in, 220 out). It held the one
+    # call's before, when there was only one.
+    assert (answer_row.tokens_in, answer_row.tokens_out) == (1690, 232)
 
 
 def test_the_model_is_given_dated_items_and_the_move_worked_by_hand(world):
@@ -255,7 +290,8 @@ def test_turned_off_calls_no_model_and_writes_nothing(world, monkeypatch):
     monkeypatch.setattr(world.settings, "ask_enabled", False)
     body = ask(world, "What's going on with AAPL?").json()
     assert body["status"] == "turned_off" and body["message"] == "Ask isn't switched on yet."
-    assert world.model.calls == [] and world.news_calls == []
+    assert world.model.calls == [] and world.model.understand_calls == [] and world.news_calls == []
+    assert world.sources.calls == []
     assert world.db.query(ChatMessage).count() == 0
 
 
@@ -264,7 +300,7 @@ def test_no_model_configured_says_so_plainly(world):
     body = ask(world, "What's going on with AAPL?").json()
     assert body["status"] == "no_model"
     assert body["message"] == "Ask needs a language model, and none is configured on this server."
-    assert world.model.calls == [] and world.news_calls == []
+    assert world.model.calls == [] and world.model.understand_calls == [] and world.news_calls == []
 
 
 def test_the_21st_question_in_24_hours_is_refused_without_a_model_call(world):
@@ -272,7 +308,7 @@ def test_the_21st_question_in_24_hours_is_refused_without_a_model_call(world):
     body = ask(world, "What's going on with AAPL?").json()
     assert body["status"] == "daily_cap" and body["questions_left"] == 0
     assert body["resets_at"].startswith("2026-12-04T23:00")  # the oldest + 24 h
-    assert world.model.calls == []
+    assert world.model.calls == [] and world.model.understand_calls == []
 
 
 def test_questions_older_than_24_hours_and_provider_failures_do_not_count(world):
@@ -290,7 +326,7 @@ def test_the_global_backstop_counts_every_user_and_failures(world, make_user, mo
     seed_questions(world.db, other.id, 1, status="provider_failed")
     body = ask(world, "What's going on with AAPL?").json()
     assert body["status"] == "daily_cap" and body["questions_left"] == 20
-    assert world.model.calls == []
+    assert world.model.calls == [] and world.model.understand_calls == []
 
 
 def test_a_provider_failure_does_not_cost_the_user_a_question(world):
@@ -308,7 +344,7 @@ def test_a_provider_failure_does_not_cost_the_user_a_question(world):
 def test_busy_when_too_many_questions_are_waiting(world, monkeypatch):
     monkeypatch.setattr(ask_route, "_in_flight", 20)
     body = ask(world, "What's going on with AAPL?").json()
-    assert body["status"] == "busy" and world.model.calls == []
+    assert body["status"] == "busy" and world.model.calls == [] and world.model.understand_calls == []
 
 
 # ── grounding ────────────────────────────────────────────────────────────────
@@ -331,12 +367,18 @@ def test_a_number_from_an_item_it_did_not_cite_is_rejected(world):
     assert ask(world, "What's going on with AAPL?").json()["status"] == "rejected"
 
 
-def test_nothing_retrieved_means_no_model_call_and_nothing_stored(world):
+def test_nothing_retrieved_means_no_answer_call_and_nothing_stored(world):
+    """Changed in Slice L0: the question is now read by the understand call
+    before anything is fetched, so one short call is made. No answer call is
+    made, nothing is stored and the question is not counted, as before. The
+    reply says what was looked at."""
     body = ask(world, "What's going on with $ZZZZ?").json()
     assert body["status"] == "nothing_found"
     assert body["message"] == "Livermore has no recent news or price data for ZZZZ."
     assert world.model.calls == [] and world.db.query(ChatMessage).count() == 0
+    assert len(world.model.understand_calls) == 1
     assert body["questions_left"] == 20
+    assert "ZZZZ's latest filing: no SEC filing data" in body["looked_at"]
 
 
 def test_items_that_do_not_answer_give_nothing_found_in_the_models_words(world):
@@ -605,3 +647,309 @@ def test_the_fake_model_path_answers_in_under_100_ms(world):
     started = time.perf_counter()
     assert ask(world, "What's going on with AAPL?").json()["status"] == "answered"
     assert time.perf_counter() - started < 0.1
+
+
+# ── Slice L0: the model reads the question before anything is fetched ───────
+
+
+@pytest.mark.parametrize("question, tickers, symbol", [
+    ("anything new about Google", ["GOOGL"], "GOOGL"),
+    ("anything new about google", ["GOOGL"], "GOOGL"),
+    ("Facebook news?", ["META"], "META"),
+    ("GOOGL", ["GOOGL"], "GOOGL"),
+    ("Alphabet earnings", ["GOOGL"], "GOOGL"),
+    ("the company that makes iPhones", ["AAPL"], "AAPL"),
+])
+def test_the_understood_ticker_finds_the_stock(world, question, tickers, symbol):
+    """The fake model plays the understand call's part: what a real model
+    returns for these questions is not tested here. What is tested is that a
+    known ticker it returns becomes the subject and its sources are fetched."""
+    world.model.understood = {"tickers": tickers, "sources": []}
+    world.model.reply = {"paragraph": "The items do not say.", "used": []}
+    body = ask(world, question).json()
+    assert body["symbol"] == symbol
+    assert world.news_calls == [symbol]
+    assert ("finding", symbol) in world.sources.calls and ("scan", symbol) in world.sources.calls
+    # The understand call is given the question and nothing else.
+    [call] = world.model.understand_calls
+    assert call["messages"] == [{"role": "system", "content": understand.SYSTEM},
+                                {"role": "user", "content": f"QUESTION: {question}"}]
+    assert call["max_completion_tokens"] == 100 and "tools" not in call
+
+
+def test_google_was_missed_before_l0():
+    """The cause of 'anything new about Google' answering nothing: today's
+    rules find no stock in it, so only market items were gathered."""
+    names = {"alphabet": "GOOG", "apple": "AAPL", "meta platforms": "META", "meta": "META"}
+    for q in ("anything new about Google", "Facebook news?", "the company that makes iPhones"):
+        assert retrieve.find_subject(q, None, names).symbol is None
+
+
+def test_a_made_up_ticker_from_the_model_is_refused(world, caplog):
+    world.model.understood = {"tickers": ["ZZQX"], "sources": ["news"]}
+    world.model.reply = {"paragraph": "Reuters said stocks slipped as tech led the decline on Dec 4.",
+                         "used": ["n1"]}
+    with caplog.at_level("WARNING", logger="livermore.ask"):
+        body = ask(world, "How is Zzqx doing?").json()
+    assert body["symbol"] is None and world.news_calls == ["market"]
+    assert any("refused=['ZZQX']" in r.getMessage() for r in caplog.records)
+
+
+def test_with_no_known_ticker_the_old_rules_still_apply(world):
+    world.model.understood = {"tickers": [], "sources": []}
+    world.model.reply = GOOD
+    assert ask(world, "What's going on with AAPL?").json()["symbol"] == "AAPL"
+
+
+def test_a_question_naming_no_stock_still_answers_from_market_news(world):
+    world.model.understood = {"tickers": [], "sources": ["news", "finding"]}
+    world.model.reply = {"paragraph": "Reuters said stocks slipped as tech led the decline on Dec 4.",
+                         "used": ["n1"]}
+    body = ask(world, "How did the market do?").json()
+    assert body["status"] == "answered" and body["symbol"] is None
+    assert world.news_calls == ["market"] and world.sources.calls == []
+    items = json.loads(world.model.calls[0]["messages"][1]["content"].split("\n", 1)[1])
+    assert [i["kind"] for i in items] == ["news"]  # sector was not chosen
+
+
+def test_the_company_page_still_comes_first(world):
+    world.model.understood = {"tickers": ["NVDA", "AAPL"], "sources": []}
+    world.model.reply = GOOD
+    body = ask(world, "How does it compare with Nvidia?", symbol="AAPL").json()
+    assert (body["symbol"], body["other_symbols"]) == ("AAPL", ["NVDA"])
+
+
+def test_only_the_chosen_sources_are_fetched(world):
+    world.model.understood = {"tickers": ["AAPL"], "sources": ["news", "rumours"]}
+    world.model.reply = {"paragraph": "Reuters reported on Dec 4 that Apple signed a chip deal with TSMC.",
+                         "used": ["n1"]}
+    body = ask(world, "Any news on Apple?").json()
+    assert body["status"] == "answered"
+    items = json.loads(world.model.calls[0]["messages"][1]["content"].split("\n", 1)[1])
+    assert {i["kind"] for i in items} == {"news"} and world.sources.calls == []
+
+
+@pytest.mark.parametrize("understood", [
+    "not an object", {"tickers": "GOOGL"}, {"sources": []},
+])
+def test_an_unusable_understanding_falls_back(world, understood):
+    world.model.understood = understood
+    world.model.reply = GOOD
+    body = ask(world, "What's going on with AAPL?").json()
+    assert body["status"] == "answered" and body["symbol"] == "AAPL"
+
+
+def test_a_failed_understand_call_falls_back_and_the_answer_still_runs(world):
+    world.model.understand_error = LLMAdapterError("LLM request failed: ReadTimeout")
+    world.model.reply = GOOD
+    body = ask(world, "What's going on with AAPL?").json()
+    assert body["status"] == "answered" and body["questions_left"] == 19
+
+
+def test_two_calls_still_count_as_one_question(world):
+    world.model.understood = {"tickers": ["AAPL"], "sources": []}
+    world.model.reply = GOOD
+    ask(world, "What's going on with Apple?")
+    assert len(ask_route._user_questions(world.db, world.user.id, NOW)) == 1
+    assert ask_route._all_questions(world.db, NOW) == 1
+
+
+def test_parse_normalises_and_keeps_only_known_tickers():
+    got = understand.parse({"tickers": ["$aapl", "brk-b", "ZZQX"], "sources": ["SCAN", "news", "x"]},
+                           {"AAPL", "BRK.B"})
+    assert (got.tickers, got.refused, got.sources) == (["AAPL", "BRK.B"], ["ZZQX"], ["news", "scan"])
+    # At most three are read, and a repeat counts once.
+    got = understand.parse({"tickers": ["AAPL", "aapl", 7, "BRK.B"], "sources": []}, {"AAPL", "BRK.B"})
+    assert got.tickers == ["AAPL"]
+
+
+# ── Slice L1: the filings finding and the indicator scan as items ───────────
+
+
+from app.schemas.filing_analysis import FilingAnalysisResponse  # noqa: E402
+from app.schemas.signal_scan import SignalScanResponse  # noqa: E402
+
+
+def filing(lead=True) -> FilingAnalysisResponse:
+    quarters = [
+        {"label": f"Q{(i % 4) + 1} FY{2025 + i // 4}", "period_end": f"20{24 + i // 4}-{3 * (i % 4) + 3:02d}-28",
+         "form": "10-Q", "filed": f"20{24 + i // 4}-{3 * (i % 4) + 4:02d}-20",
+         "filing_url": "https://www.sec.gov/f", "values": {"gross_margin": 0.70 + 0.002 * i}}
+        for i in range(8)
+    ]
+    quarters.append({"label": "Q1 FY2027", "period_end": "2026-10-26", "form": "10-Q", "filed": "2026-11-19",
+                     "filing_url": "https://www.sec.gov/Archives/nvda-10q", "values": {"gross_margin": 0.5512}})
+    unusual = {
+        "key": "gross_margin", "label": "Gross margin", "unit": "percent", "value": 0.5512,
+        "compared_with": "the same quarter a year earlier", "compared_value": 0.7084,
+        "compared_period_end": "2025-10-26", "gap": "down 15.7 points from a year earlier", "score": 3.1,
+        "extreme": "lowest", "event": False, "quarter_label": "Q1 FY2027", "period_end": "2026-10-26",
+        "form": "10-Q", "filed": "2026-11-19", "filing_url": "https://www.sec.gov/Archives/nvda-10q",
+        "sentence": ("Gross margin was 55.1% in the quarter to Oct 26, 2026, the lowest of the last nine "
+                     "quarters; in the same quarter a year earlier it was 70.8%."),
+    }
+    return FilingAnalysisResponse(
+        symbol="AAPL", company_name="Apple Inc.", cik="320193", latest=quarters[-1], quarters=quarters,
+        metrics=[], findings=[], lead=unusual if lead else None,
+        nothing_unusual=None if lead else "Nothing in the quarter to Oct 26, 2026 is far from the last eight.",
+        computed_at="2026-12-04T22:00:00+00:00",
+    )
+
+
+def scan(unusual=True) -> SignalScanResponse:
+    reading = {
+        "key": "rsi_14", "label": "RSI (14 days)", "value": 21.4, "as_of": "2026-12-04", "side": "low",
+        "share_of_days": 0.031, "days": 2510, "earlier_runs": 7,
+        "recent_runs": ["2025-04-07", "2022-10-12"], "record_value": 12.9, "record_date": "2020-03-16",
+        "history_start": "2016-12-05", "unusual": True,
+        "runs": [{"start": "2025-04-07", "close": 172.42, "change_20": 0.081, "change_60": 0.143},
+                 {"start": "2022-10-12", "close": 138.34, "change_20": 0.052, "change_60": None}],
+        "followed": {"days": 70, "median_20": 0.046, "median_60": 0.097, "share_higher_20": 0.71,
+                     "share_higher_60": 0.74},
+        "baseline": {"days": 2450, "median_20": 0.021, "median_60": 0.062, "share_higher_20": 0.6,
+                     "share_higher_60": 0.66},
+        "sentence": "RSI (14 days) is 21.4, lower than on 96.9% of days since Dec 5, 2016.",
+        "family": "strength",
+    }
+    return SignalScanResponse(
+        symbol="AAPL", status="ok", as_of="2026-12-04", first_bar="2016-12-05",
+        items=[reading] if unusual else [],
+        nothing_unusual=None if unusual else "Nothing about AAPL's trend or indicators is unusual on Dec 4, 2026.",
+        thresholds={},
+    )
+
+
+def given(world) -> Dict[str, dict]:
+    items = json.loads(world.model.calls[0]["messages"][1]["content"].split("\n", 1)[1])
+    return {i["id"]: i for i in items}
+
+
+def test_the_finding_and_the_scan_are_items_with_the_routes_figures(world):
+    world.sources.filings["AAPL"], world.sources.scans["AAPL"] = filing(), scan()
+    world.model.reply = {
+        "paragraph": ("In its 10-Q filed Nov 19, 2026, Apple's gross margin was 55.1% in the quarter to Oct 26, "
+                      "2026, down 15.7 points from 70.8% a year earlier. Its 14-day RSI was 21.4 on Dec 4, lower "
+                      "than on 96.9% of days; after the 7 earlier cases the median change 60 sessions later was "
+                      "9.7%, against 6.2% after any day."),
+        "used": ["f1", "x1"],
+    }
+    body = ask(world, "Is anything unusual about AAPL?").json()
+    assert body["status"] == "answered", body
+    by_id = given(world)
+    assert list(by_id)[-2:] == ["f1", "x1"]
+    f1, x1 = by_id["f1"], by_id["x1"]
+    lead = filing().lead
+    assert (f1["lead"]["latest"], f1["lead"]["a_year_earlier"], f1["lead"]["sentence"]) == (
+        lead.value, lead.compared_value, lead.sentence)
+    assert (f1["form"], f1["filed"], f1["quarter"]) == ("10-Q", "2026-11-19", "Q1 FY2027")
+    assert len(f1["lead"]["by_quarter"]) == 9 and f1["lead"]["by_quarter"][-1] == ["Q1 FY2027", "2026-10-26", 0.5512]
+    [r] = x1["unusual"]
+    assert (r["value"], r["share_of_days_at_or_beyond"], r["earlier_runs"]) == (21.4, 0.031, 7)
+    assert r["after_earlier_cases"]["median_change_60_sessions"] == 0.097
+    assert r["after_any_day"]["median_change_60_sessions"] == 0.062
+    # Earlier cases are dates only: one past case's close or change is not given.
+    assert r["earlier_case_starts"] == ["2025-04-07", "2022-10-12"]
+    assert "172.42" not in json.dumps(x1) and "0.143" not in json.dumps(x1)
+    # The "used" list names the filing and its date, and the scan's day.
+    f, x = body["used"][:2]
+    assert (f["kind"], f["label"], f["date"], f["url"]) == (
+        "finding", "AAPL's 10-Q for Q1 FY2027, filed Nov 19, 2026", "2026-11-19",
+        "https://www.sec.gov/Archives/nvda-10q")
+    assert (x["kind"], x["date"]) == ("scan", "2026-12-04")
+    assert "AAPL's 10-Q for Q1 FY2027, filed Nov 19, 2026" in body["looked_at"]
+
+
+def test_nothing_unusual_is_an_item_too(world):
+    world.sources.filings["AAPL"], world.sources.scans["AAPL"] = filing(lead=False), scan(unusual=False)
+    world.model.reply = {"paragraph": "Nothing in the latest filing or in the indicators stands out.",
+                         "used": ["f1", "x1"]}
+    assert ask(world, "Anything unusual about AAPL?").json()["status"] == "answered"
+    by_id = given(world)
+    assert by_id["f1"]["nothing_unusual"].startswith("Nothing in the quarter to Oct 26, 2026")
+    assert by_id["x1"]["nothing_unusual"].endswith("on Dec 4, 2026.")
+    assert "lead" not in by_id["f1"] and "unusual" not in by_id["x1"]
+
+
+def test_a_number_not_in_the_finding_is_refused(world):
+    world.sources.filings["AAPL"] = filing()
+    world.model.reply = {"paragraph": "Apple's gross margin was 61.3% in the quarter to Oct 26, 2026.",
+                         "used": ["f1"]}
+    assert ask(world, "AAPL's latest filing?").json()["status"] == "rejected"
+
+
+def test_a_stock_with_no_filings_page_answers_from_the_rest(world):
+    world.model.reply = GOOD
+    body = ask(world, "What's going on with AAPL?").json()
+    assert body["status"] == "answered"
+    assert "f1" not in given(world)
+    assert "AAPL's latest filing: no SEC filing data" in body["looked_at"]
+    assert "AAPL's indicator scan: too little stored price history" in body["looked_at"]
+
+
+def test_a_late_source_is_left_out_without_delaying_the_answer(world, monkeypatch):
+    monkeypatch.setattr(retrieve, "SOURCE_TIMEOUT_SECONDS", 0.1)
+
+    async def slow(symbol):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(retrieve, "_filings", slow)
+    world.model.reply = GOOD
+    started = time.perf_counter()
+    body = ask(world, "What's going on with AAPL?").json()
+    assert time.perf_counter() - started < 1.0
+    assert body["status"] == "answered"
+    assert "AAPL's latest filing: the SEC didn't answer in time" in body["looked_at"]
+
+
+def test_a_failing_source_is_left_out(world, monkeypatch):
+    async def boom(symbol):
+        raise RuntimeError("scan broke")
+
+    monkeypatch.setattr(retrieve, "_scan", boom)
+    world.model.reply = GOOD
+    assert ask(world, "What's going on with AAPL?").json()["status"] == "answered"
+
+
+def test_the_sources_are_fetched_at_once(world, monkeypatch):
+    async def filings(symbol):
+        await asyncio.sleep(0.3)
+        return filing()
+
+    def scan_sync(symbol):
+        time.sleep(0.3)
+        return scan()
+
+    monkeypatch.setattr(retrieve, "_filings", filings)
+    monkeypatch.setattr(retrieve, "_scan", lambda s: asyncio.to_thread(scan_sync, s))
+    world.model.reply = GOOD
+    started = time.perf_counter()
+    assert ask(world, "What's going on with AAPL?").json()["status"] == "answered"
+    assert time.perf_counter() - started < 0.55  # one 0.3 s wait, not two
+
+
+def test_the_scan_reads_through_the_routes_cache(world, monkeypatch):
+    from app.api.routes import signal_scan as scan_route
+
+    calls = []
+    monkeypatch.setattr(scan_route.svc, "scan", lambda db, sym, as_of=None, years=None: calls.append(sym) or
+                        SimpleNamespace(symbol=sym, status="too_little_history", as_of=None, first_bar=None,
+                                        items=[], always=[], nothing_unusual=None, last_unusual=None,
+                                        message="m"))
+    scan_route._cache.clear()
+    monkeypatch.setattr("app.db.session.SessionLocal", sessionmaker(bind=world.db.get_bind(), future=True))
+    first = retrieve._scan_sync("AAPL")
+    world.client.get("/api/company/AAPL/signal-scan")
+    assert calls == ["AAPL"] and first.status == "too_little_history"
+    scan_route._cache.clear()
+
+
+def test_a_general_question_is_not_narrowed_to_news():
+    """The understand instruction tells the model to return no sources for a
+    general question about a company, and no sources means every source a
+    stock has, the finding and the scan included. Whether a real model keeps
+    to it is not tested here."""
+    assert "A general question about a company (anything new, how is it doing" in understand.SYSTEM
+    assert "returns \"sources\": []" in understand.SYSTEM
+    got = understand.parse({"tickers": ["GOOGL"], "sources": []}, {"GOOGL"})
+    subject = understand.subject_for(got, "anything new about Google", None, {})
+    assert understand.sources_for(got, subject) == ["news", "move", "closes", "sector", "finding", "scan"]
