@@ -235,6 +235,36 @@ route is not adjusted for share splits. Proposed order now: filings finding;
 test a rule; then the indicator scan with a count of past cases. Nothing
 agreed.
 
+## 9b-2. Jimmy's direction, 2026-12-27 (his words, in Chinese)
+
+On the order proposed after the second test (filings finding; test a rule;
+then the indicator scan): "我觉得计划没有问题" (the plan is fine).
+
+On paper trading: "paper trading的一部分是我希望用户可以直接部署一个24/7的
+trading bot去完成假定逻辑的trading，我看回测没有显示" (part of paper trading
+is that a user can deploy a trading bot that runs around the clock and trades
+an assumed rule; the backtest did not show this).
+
+So "test a rule" has two halves: the backtest (looks back, exists) and a
+**paper trading bot** (runs forward from today on the server, with made-up
+money, no real order). The second test covered only the first half.
+
+What exists on `main` that the bot would stand on (read 2026-12-27, not run):
+- `jobs/signal_cron.py`, daily at 22:00 UTC: re-runs each saved strategy,
+  stores its current signal, records a change, fills
+  `strategy_live_performance` (return since the publish date) and sends an
+  e-mail and an in-app banner. Community strategies already show the label
+  "Live paper tracking" from it (`routes/strategy_storage.py`).
+- `jobs/daily_position_jobs.py` and `jobs/intraday_jobs.py`: watch real
+  positions a user holds against an exit ladder and notify. By an earlier
+  decision they never simulate a sale.
+- `signal_alerts_enabled` and `trade_monitor_enabled` default to off.
+  Production values not known to the planner.
+
+What does not exist: a paper account (cash, simulated fills, a trade log of
+its own); a phone screen for it; a per-user limit on running bots. Whether
+the forward tracking works on production has not been verified by anyone.
+
 ## 9c. What four hedge funds publish, and what to borrow (2026-12-14)
 
 Jimmy asked for a pass over the public GitHub organisations of Two Sigma,
