@@ -127,3 +127,17 @@ Outside Slice K. Reported to Jimmy; not assigned.
 - The scheduler starts in every process with no leader lock; two replicas,
   or the overlap during a deploy, run every job twice.
 - No push notification code exists, in the backend or the app.
+
+## Holiday bars: cleaned up by Jimmy (2026-12-27, evening)
+
+Recorded from Jimmy's report; the planner did not connect to production.
+- He deleted, by a targeted statement, the 59 US stock and ETF rows dated
+  2026-12-25 with source `alpha_vantage` (AAPL, MSFT and SPY among them). A
+  read-only check afterwards found none left in that scope.
+- The wide script from #455 (`apps/api/scripts/closed_day_bars.sql`) was not
+  run: its "no dot in the symbol means a US listing" test also matches
+  BTCUSD, which trades every day. It should not be used as written.
+- Other dates in the history have not been fully checked.
+- Open, not assigned: the runtime guard added in #455 uses the same test, so
+  BTCUSD's weekend and holiday bars are now refused. The planner missed this
+  in review (it checked only the symbols named in the repository).
