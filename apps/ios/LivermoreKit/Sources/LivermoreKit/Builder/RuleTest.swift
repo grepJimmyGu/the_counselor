@@ -165,13 +165,14 @@ public enum RuleTest {
     /// The shortest test worth showing.
     public static let minimumDays = 90
 
-    /// The period to test: the last ten years, or from as soon after the
+    /// The period to test: the last `months` (ten years unless told), or from as soon after the
     /// stock's first stored price as the rule's warm-up allows. The backend
     /// refuses a start that leaves too little history before it, so this
     /// mirrors its check: `1.5 x the longest window + 5` days, plus its own
     /// 10 days, plus a week of margin. Nil when that leaves under three
     /// months: too little history to test.
-    public static func period(rule: Rule, firstStored: Date?, today: Date, calendar: Calendar = utc) -> ClosedRange<Date>? {
+    public static func period(rule: Rule, firstStored: Date?, today: Date, months: Int = yearsBack * 12,
+                              calendar: Calendar = utc) -> ClosedRange<Date>? {
         // The market's date, not UTC's: at 9 pm in New York it is already
         // tomorrow in UTC, and the test would claim to run to a day not yet
         // traded.
@@ -179,8 +180,8 @@ public enum RuleTest {
         newYork.timeZone = TimeZone(identifier: "America/New_York")!
         let parts = newYork.dateComponents([.year, .month, .day], from: today)
         guard let end = calendar.date(from: parts) else { return nil }
-        guard let tenYears = calendar.date(byAdding: .year, value: -yearsBack, to: end) else { return nil }
-        var start = tenYears
+        guard let back = calendar.date(byAdding: .month, value: -months, to: end) else { return nil }
+        var start = back
         if let firstStored {
             let warmup = Int(Double(rule.warmupWindow) * 1.5) + 5 + 10 + 7
             if let earliest = calendar.date(byAdding: .day, value: warmup, to: calendar.startOfDay(for: firstStored)) {

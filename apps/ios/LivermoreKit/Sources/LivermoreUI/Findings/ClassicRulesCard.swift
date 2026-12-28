@@ -20,6 +20,8 @@ struct ClassicRulesCard: View {
     let symbol: String
     let signIn: () -> Void
     let retry: () -> Void
+    /// Asks the server for another period it offers (M2b).
+    var choosePeriod: (String) -> Void = { _ in }
 
     var body: some View {
         switch state {
@@ -70,11 +72,21 @@ struct ClassicRulesCard: View {
     }
 
     private func table(_ view: ClassicRulesView) -> some View {
-        Card {
-            Text("Published rules, beside holding").eyebrowStyle()
+        let offered = ClassicRulesText.offered(view)
+        let current = ClassicRulesText.periodID(view)
+        let label = offered.first { $0.id == current }?.label
+        return Card {
+            Text("Published rules, beside holding" + (label.map { " · \($0)" } ?? "")).eyebrowStyle()
+            // M2b: the periods the server offers; the table opens on its default.
+            if offered.count > 1 { periodRow(offered, current: current) }
             if let count = view.countLine {
                 WordFlowText(count).font(.headline)
                     .accessibilityIdentifier("classic-rules-count")
+            }
+            if let note = view.note {
+                Text(note).font(.footnote).foregroundStyle(.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("classic-rules-note")
             }
             Text(ClassicRulesText.starting(view)).font(.footnote).foregroundStyle(.inkSecondary)
             rows(view)
@@ -86,10 +98,31 @@ struct ClassicRulesCard: View {
         .accessibilityIdentifier("classic-rules")
     }
 
+    private func periodRow(_ offered: [(id: String, label: String)], current: String?) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(offered, id: \.id) { period in
+                    let selected = period.id == current
+                    Button { if !selected { choosePeriod(period.id) } } label: {
+                        Text(period.label).font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                            .background(selected ? Color.brand : Color.well, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("classic-rules-period-\(period.id)")
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func rows(_ view: ClassicRulesView) -> some View {
         ForEach(Array((view.rows ?? []).enumerated()), id: \.element.id) { index, row in
             if index > 0 { Divider() }
-            ClassicRuleRowView(row: row, symbol: symbol, period: ClassicRulesText.period(view))
+            ClassicRuleRowView(row: row, symbol: symbol, period: ClassicRulesText.period(view),
+                               periodID: ClassicRulesText.periodID(view))
         }
     }
 
@@ -111,13 +144,19 @@ private struct ClassicRuleRowView: View {
     let symbol: String
     /// The table's days: the rule test this row opens runs over them too.
     let period: ClosedRange<Date>?
+    /// The table's period id, for the rule test's period choice.
+    let periodID: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.name).font(.subheadline.weight(.semibold))
             Text(row.sentence).font(.footnote).foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if row.status == .couldNotRun {
+            if row.noTrade == true {
+                // M2b: a rule that never traded; its value is the cash, not a result.
+                Text(row.note ?? "No trade in this period.").font(.footnote).foregroundStyle(.inkSecondary)
+                    .accessibilityIdentifier("classic-rule-no-trade-\(row.id)")
+            } else if row.status == .couldNotRun {
                 Text(row.reason ?? "This rule could not run on \(symbol)'s stored prices.")
                     .font(.footnote).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -147,7 +186,7 @@ private struct ClassicRuleRowView: View {
             .accessibilityIdentifier("classic-rule-source-\(row.id)")
             if let rule = ClassicRulesText.ruleTest(row) {
                 NavigationLink {
-                    RuleTestView(symbol: symbol, historyStart: nil, rule: rule, period: period)
+                    RuleTestView(symbol: symbol, historyStart: nil, rule: rule, period: period, periodID: periodID)
                 } label: {
                     Label(row.paperBot ? "Change the numbers, or run it as a paper bot" : "Change the numbers",
                           systemImage: "slider.horizontal.3")

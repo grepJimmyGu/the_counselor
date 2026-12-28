@@ -19,20 +19,31 @@ struct RuleTestView: View {
     @Environment(AppSession.self) private var session
     @State private var rule: RuleTest.Rule
 
-    /// The classic-rules table's period, when opened from one of its rows:
-    /// the test then runs over the same days as the row, so the figures one
-    /// tap apart can agree. Nil: ten years to today, as before.
+    /// The classic-rules table's days, when opened from one of its rows: the
+    /// test runs over exactly those days while its period is the table's, so
+    /// the figures one tap apart can agree.
     let fixedPeriod: ClosedRange<Date>?
+    /// The table's period id ("18m") for those days.
+    let fixedPeriodID: String?
+    /// The period chosen (M2b): 18 months unless opened from a table row.
+    @State private var periodID: String
 
     /// `rule`: the rule to start on. A row of the classic-rules table (L5)
-    /// opens the screen on its own rule, numbers and period.
+    /// opens the screen on its own rule, numbers, days (`period`) and period
+    /// (`periodID`). Anywhere else it starts on 18 months (M2b).
     init(symbol: String, historyStart: Date?, rule: RuleTest.Rule = .standard(.aboveAverage),
-         period: ClosedRange<Date>? = nil) {
+         period: ClosedRange<Date>? = nil, periodID: String? = nil) {
         self.symbol = symbol
         self.historyStart = historyStart
         self.fixedPeriod = period
+        let id = RulePeriod.with(id: periodID)?.id ?? RulePeriod.standardID
+        self.fixedPeriodID = period == nil ? nil : id
+        _periodID = State(initialValue: id)
         _rule = State(initialValue: rule)
     }
+
+    /// The table's days are in use: opened from a row, its period unchanged.
+    private var onTableDays: Bool { fixedPeriod != nil && periodID == fixedPeriodID }
     @State private var phase: Phase = .idle
     /// The stock's first stored day, once the backend has named it.
     @State private var firstStored: Date?
@@ -46,9 +57,10 @@ struct RuleTestView: View {
     private var today: Date { Date() }
 
     private var period: ClosedRange<Date>? {
-        if let fixedPeriod { return fixedPeriod }
+        if onTableDays, let fixedPeriod { return fixedPeriod }
         let known = firstStored ?? RuleTest.firstStored(historyStart: historyStart, yearsKept: PriceHistory.yearsKept, today: today)
-        return RuleTest.period(rule: rule, firstStored: known, today: today)
+        let months = RulePeriod.with(id: periodID)?.months ?? RulePeriod.standard.months
+        return RuleTest.period(rule: rule, firstStored: known, today: today, months: months)
     }
 
     var body: some View {
@@ -87,6 +99,7 @@ struct RuleTestView: View {
             .accessibilityIdentifier("rule-test-run")
         }
         .onChange(of: rule) { phase = .idle }
+        .onChange(of: periodID) { phase = .idle }
     }
 
     private var isRunning: Bool { if case .running = phase { true } else { false } }
@@ -128,9 +141,26 @@ struct RuleTestView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(rule.sentence(symbol))
 
+            // M2b: the period beside the rule's numbers; ten years stays one choice.
+            Menu {
+                Picker("Period", selection: $periodID) {
+                    ForEach(RulePeriod.all) { Text($0.label).tag($0.id) }
+                }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("Over the last \(RulePeriod.with(id: periodID)?.label ?? RulePeriod.standard.label)")
+                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(.brand)
+                .frame(minHeight: 44, alignment: .leading)
+            }
+            .accessibilityLabel("Period: \(RulePeriod.with(id: periodID)?.label ?? RulePeriod.standard.label)")
+            .accessibilityIdentifier("rule-test-period")
+
             if let period {
                 Text("From \(RuleTest.day(iso(period.lowerBound))) to \(RuleTest.day(iso(period.upperBound))), starting with \(RuleTest.money(RuleTest.startingValue))."
-                     + (fixedPeriod == nil ? "" : " The same days as the published-rules table."))
+                     + (onTableDays ? " The same days as the published-rules table." : ""))
                     .font(.footnote).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {

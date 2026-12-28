@@ -1830,6 +1830,33 @@
     "title": "ClarificationState",
     "type": "string"
    },
+   "ClassicRulePeriod": {
+    "description": "One period the server offers, in the order to show them.",
+    "properties": {
+     "id": {
+      "enum": [
+       "6m",
+       "1y",
+       "18m",
+       "3y",
+       "5y",
+       "10y"
+      ],
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "ClassicRulePeriod",
+    "type": "object"
+   },
    "ClassicRuleRow": {
     "properties": {
      "against_holding": {
@@ -1875,6 +1902,15 @@
      },
      "name": {
       "title": "Name",
+      "type": "string"
+     },
+     "no_trade": {
+      "default": false,
+      "title": "No Trade",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
       "type": "string"
      },
      "paper_bot": {
@@ -1963,6 +1999,18 @@
    },
    "ClassicRulesRequest": {
     "properties": {
+     "period": {
+      "enum": [
+       "6m",
+       "1y",
+       "18m",
+       "3y",
+       "5y",
+       "10y"
+      ],
+      "title": "Period",
+      "type": "string"
+     },
      "symbol": {
       "maxLength": 16,
       "minLength": 1,
@@ -2000,6 +2048,31 @@
      "message": {
       "title": "Message",
       "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "period": {
+      "default": "18m",
+      "enum": [
+       "6m",
+       "1y",
+       "18m",
+       "3y",
+       "5y",
+       "10y"
+      ],
+      "title": "Period",
+      "type": "string"
+     },
+     "periods": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ClassicRulePeriod"
+      },
+      "title": "Periods",
+      "type": "array"
      },
      "rows": {
       "default": [],
