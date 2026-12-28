@@ -21,6 +21,9 @@ struct CompanyView: View {
     @State private var trendFailed = false
     @State private var tab: CompanyTab = .financials
     @State private var filings: FilingsState = .loading
+    @State private var signalScan: SignalScanState = .loading
+    /// `-demoSignalReading` (K4, DEBUG): open the scan's lead reading.
+    @State private var demoSignalReading = false
     /// The stock's and the benchmark's daily closes, once fetched: the chart
     /// and the signals both read these.
     @State private var history: (stock: [DailyClose], benchmark: [DailyClose])?
@@ -82,6 +85,16 @@ struct CompanyView: View {
         }
         .task(id: symbol) { await keepHistoryCurrent() }
         .task(id: symbol) { await loadFilings() }
+        .task(id: symbol) { await loadSignalScan() }
+        .navigationDestination(isPresented: $demoSignalReading) {
+            if case .loaded(let scan) = signalScan, let lead = scan.items?.first {
+                SignalReadingView(reading: lead, symbol: symbol, historyStart: nil)
+            }
+        }
+        #if DEBUG
+        // `-demoPriceTab` (K4): start on the Price tab, for screenshots.
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-demoPriceTab") { tab = .price } }
+        #endif
         .task(id: symbol) {
             // `.task` runs again every time this screen reappears — including
             // on the way back from Sentiment or Supply chain. Reloading there
@@ -141,6 +154,29 @@ struct CompanyView: View {
             } else {
                 filings = .unavailable(nil)
             }
+        }
+    }
+
+    /// What is unusual in its trend and indicators (K4). The backend reads
+    /// stored prices only; on any failure the card stays hidden.
+    private func loadSignalScan() async {
+        if case .loaded(let scan) = signalScan, scan.symbol == symbol.uppercased() { return }
+        if let recent = session.recentSignalScans.value(for: symbol) {
+            signalScan = .loaded(recent)
+            return
+        }
+        signalScan = .loading
+        do throws(ResearchError) {
+            let scan = try await session.research.signalScan(symbol)
+            session.recentSignalScans.store(scan, for: symbol)
+            signalScan = .loaded(scan)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-demoSignalReading"), scan.items?.first != nil {
+                demoSignalReading = true
+            }
+            #endif
+        } catch {
+            signalScan = .unavailable
         }
     }
 
@@ -275,6 +311,8 @@ struct CompanyView: View {
                         Card { SkeletonBlock(height: 120) }
                     }
                     PriceContextCard(overview: overview, read: read, trend: trend, price: price)
+                    // Slice K4: what is unusual today, against its own history.
+                    SignalScanCard(state: signalScan, symbol: symbol, historyStart: history?.stock.first?.date)
                     // Slice K2: a simple rule over the stock's history.
                     Card {
                         NavigationLink { RuleTestView(symbol: symbol, historyStart: history?.stock.first?.date) } label: {
@@ -796,15 +834,32 @@ struct FlowTags: View {
 }
 
 /// Lays children out left to right, wrapping to a new line when the next
-/// one does not fit.
+/// one does not fit. A child wider than the whole line is given the line's
+/// width (a long word at the largest text sizes wraps within itself rather
+/// than running off the screen).
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    /// Between rows; the same as `spacing` unless set.
+    var lineSpacing: CGFloat?
+
+    init(spacing: CGFloat = 6, lineSpacing: CGFloat? = nil) {
+        self.spacing = spacing
+        self.lineSpacing = lineSpacing
+    }
+
+    private var rowGap: CGFloat { lineSpacing ?? spacing }
+
+    private func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let natural = subview.sizeThatFits(.unspecified)
+        guard width.isFinite, natural.width > width else { return natural }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
 
     private func rows(_ subviews: Subviews, width: CGFloat) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
         var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = [([], 0)]
         var used: CGFloat = 0
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = size(of: subview, width: width)
             if !rows[rows.count - 1].items.isEmpty, used + size.width > width {
                 rows.append(([], 0))
                 used = 0
@@ -819,7 +874,7 @@ struct FlowLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let rows = rows(subviews, width: width)
-        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        let height = rows.reduce(0) { $0 + $1.height } + rowGap * CGFloat(max(rows.count - 1, 0))
         let widest = rows.map { $0.items.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max($0.items.count - 1, 0)) }.max() ?? 0
         return CGSize(width: proposal.width ?? widest, height: height)
     }
@@ -832,7 +887,7 @@ struct FlowLayout: Layout {
                 subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
                 x += item.size.width + spacing
             }
-            y += row.height + spacing
+            y += row.height + rowGap
         }
     }
 }
