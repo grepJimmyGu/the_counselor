@@ -78,6 +78,20 @@ Railway variables, secrets. It ends when Slice L is done.
   fixed in the next phone PR, not sent back: the screen works and the wording
   is one line.
 
+- **D15** L5 adds one opt-in feature to the one engine: exit rules for
+  `custom_build` (in from the entry rules until the exit rules). Without exit
+  rules the engine must behave identically; the PR has to prove that with
+  identical curves and trades for every existing strategy type and template.
+  Rules decided: trend filter and golden cross in; the pullback rule in on the
+  new feature; squeeze breakout, MACD with the trend filter, 12-month momentum
+  and a plain channel breakout in only if each has a source and runs exactly;
+  "Turtle" and ADX with +DI dropped. Fewer exact rules beat eight approximate
+  ones. Why not just drop the entry-and-exit rules: what is left is four
+  trend-following rules that move together, which is not the comparison Jimmy
+  asked for. Risk taken on: a change to the engine every saved strategy uses.
+- **D16** "Deploy as a paper bot" is not offered for a rule whose daily
+  judgement the bot cannot replay exactly.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -173,6 +187,12 @@ Railway variables, secrets. It ends when Slice L is done.
   2 handed to the phone builder (copy fix, Today marks, samples).
 - 08:47 Tried to install `df3e742` on Jimmy's iPhone: the build for the device
   could not find it (not reachable). Not installed; his phone is on `6d57344`.
+
+- 08:50 L5: the backend builder stopped at step 1 as told. The engine's
+  `custom_build` holds a position only while its rules are true; it cannot
+  enter on one condition and leave on another. On ten years of synthetic bars
+  the pullback rule held 159 days where the published rule holds 315. Four of
+  the eight rules at most run exactly today. Decision D15 sent.
 
 ## Found outside Slice L
 
