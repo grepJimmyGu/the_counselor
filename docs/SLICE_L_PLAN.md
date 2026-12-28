@@ -39,10 +39,9 @@ Later the same morning he added:
 
 ## What is true today (checked 2026-12-28 on `main` and on production)
 
-- **Ask is off on production.** The phone shows "Ask isn't switched on yet".
-  `ASK_ENABLED` defaults to false and `ASK_MODEL` is empty by default; both are
-  Railway variables and Jimmy's to set. **Nothing in this slice is visible
-  until he does.**
+- **Ask was off on production at 07:08 PST** (the phone showed "Ask isn't
+  switched on yet"). Jimmy then set the Railway variables and reported answers
+  on his phone the same morning. The planner has not re-checked it.
 - Ask is one question, one answer: no history, no tools, nothing about the
   user is sent. It gathers "items" (news, a move, closes, a sector row), sends
   them with the question, and refuses to show a reply whose numbers are not in
@@ -278,10 +277,10 @@ it shows in production logs.
 
 ## What only Jimmy can do
 
-- Set `ASK_ENABLED=true` and `ASK_MODEL` on Railway. Each question is one paid
-  model call; the limits above cap it at 2,000 a day across all users.
-- Say whether the 20-a-day limit should be different once Ask carries the
-  findings.
+- Railway variables (`ASK_ENABLED`, `ASK_MODEL`, the limits). Done for
+  `ASK_ENABLED` on 2026-12-28.
+- Say whether the 20-a-day limit should change once Ask carries the findings.
+- Say whether the planner merges Slice L PRs.
 
 ## Order and who builds
 
