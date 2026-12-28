@@ -664,6 +664,40 @@
     "title": "AuthorPublic",
     "type": "object"
    },
+   "BacktestComparison": {
+    "description": "The engine's backtest of the same rule over the same sessions, computed\non request and not stored.",
+    "properties": {
+     "backtest_value": {
+      "title": "Backtest Value",
+      "type": "number"
+     },
+     "bot_value": {
+      "title": "Bot Value",
+      "type": "number"
+     },
+     "end": {
+      "title": "End",
+      "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "start": {
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end",
+     "backtest_value",
+     "bot_value",
+     "note"
+    ],
+    "title": "BacktestComparison",
+    "type": "object"
+   },
    "BacktestMetrics": {
     "properties": {
      "alpha_vs_benchmark": {
@@ -6543,6 +6577,393 @@
      "reason"
     ],
     "title": "OverlayRecommendation",
+    "type": "object"
+   },
+   "PaperBotCreate": {
+    "properties": {
+     "params": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Params",
+      "type": "object"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "starting_cash": {
+      "default": 10000.0,
+      "maximum": 1000000.0,
+      "minimum": 1000.0,
+      "title": "Starting Cash",
+      "type": "number"
+     },
+     "symbol": {
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "rule"
+    ],
+    "title": "PaperBotCreate",
+    "type": "object"
+   },
+   "PaperBotDayView": {
+    "properties": {
+     "cash": {
+      "title": "Cash",
+      "type": "number"
+     },
+     "close": {
+      "title": "Close",
+      "type": "number"
+     },
+     "desired": {
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Desired",
+      "type": "string"
+     },
+     "held_value": {
+      "title": "Held Value",
+      "type": "number"
+     },
+     "session_date": {
+      "title": "Session Date",
+      "type": "string"
+     },
+     "shares": {
+      "title": "Shares",
+      "type": "number"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "session_date",
+     "desired",
+     "close",
+     "shares",
+     "cash",
+     "value",
+     "held_value"
+    ],
+    "title": "PaperBotDayView",
+    "type": "object"
+   },
+   "PaperBotDetail": {
+    "properties": {
+     "change": {
+      "title": "Change",
+      "type": "number"
+     },
+     "comparison": {
+      "$ref": "#/components/schemas/BacktestComparison"
+     },
+     "comparison_unavailable": {
+      "title": "Comparison Unavailable",
+      "type": "string"
+     },
+     "costs_paid": {
+      "title": "Costs Paid",
+      "type": "number"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/PaperBotDayView"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "fill_basis": {
+      "title": "Fill Basis",
+      "type": "string"
+     },
+     "fills": {
+      "items": {
+       "$ref": "#/components/schemas/PaperBotFillView"
+      },
+      "title": "Fills",
+      "type": "array"
+     },
+     "first_session": {
+      "title": "First Session",
+      "type": "string"
+     },
+     "holding": {
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Holding",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_judged_session": {
+      "title": "Last Judged Session",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Params",
+      "type": "object"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "rule_in_words": {
+      "title": "Rule In Words",
+      "type": "string"
+     },
+     "starting_cash": {
+      "title": "Starting Cash",
+      "type": "number"
+     },
+     "status": {
+      "enum": [
+       "running",
+       "paused",
+       "stopped"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "unseen_fills": {
+      "title": "Unseen Fills",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "rule",
+     "params",
+     "rule_in_words",
+     "status",
+     "starting_cash",
+     "first_session",
+     "value",
+     "change",
+     "holding",
+     "unseen_fills",
+     "created_at",
+     "days",
+     "fills",
+     "costs_paid",
+     "fill_basis"
+    ],
+    "title": "PaperBotDetail",
+    "type": "object"
+   },
+   "PaperBotFillView": {
+    "properties": {
+     "cash_after": {
+      "title": "Cash After",
+      "type": "number"
+     },
+     "cost": {
+      "title": "Cost",
+      "type": "number"
+     },
+     "next_open": {
+      "title": "Next Open",
+      "type": "number"
+     },
+     "price": {
+      "title": "Price",
+      "type": "number"
+     },
+     "seen": {
+      "title": "Seen",
+      "type": "boolean"
+     },
+     "session_date": {
+      "title": "Session Date",
+      "type": "string"
+     },
+     "shares": {
+      "title": "Shares",
+      "type": "number"
+     },
+     "shares_after": {
+      "title": "Shares After",
+      "type": "number"
+     },
+     "side": {
+      "enum": [
+       "buy",
+       "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "session_date",
+     "side",
+     "shares",
+     "price",
+     "cost",
+     "cash_after",
+     "shares_after",
+     "seen"
+    ],
+    "title": "PaperBotFillView",
+    "type": "object"
+   },
+   "PaperBotList": {
+    "properties": {
+     "bots": {
+      "items": {
+       "$ref": "#/components/schemas/PaperBotSummary"
+      },
+      "title": "Bots",
+      "type": "array"
+     },
+     "max_running": {
+      "title": "Max Running",
+      "type": "integer"
+     },
+     "running": {
+      "title": "Running",
+      "type": "integer"
+     },
+     "unseen_fills": {
+      "title": "Unseen Fills",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bots",
+     "unseen_fills",
+     "running",
+     "max_running"
+    ],
+    "title": "PaperBotList",
+    "type": "object"
+   },
+   "PaperBotSummary": {
+    "properties": {
+     "change": {
+      "title": "Change",
+      "type": "number"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "first_session": {
+      "title": "First Session",
+      "type": "string"
+     },
+     "holding": {
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Holding",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_judged_session": {
+      "title": "Last Judged Session",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Params",
+      "type": "object"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "rule_in_words": {
+      "title": "Rule In Words",
+      "type": "string"
+     },
+     "starting_cash": {
+      "title": "Starting Cash",
+      "type": "number"
+     },
+     "status": {
+      "enum": [
+       "running",
+       "paused",
+       "stopped"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "unseen_fills": {
+      "title": "Unseen Fills",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "rule",
+     "params",
+     "rule_in_words",
+     "status",
+     "starting_cash",
+     "first_session",
+     "value",
+     "change",
+     "holding",
+     "unseen_fills",
+     "created_at"
+    ],
+    "title": "PaperBotSummary",
     "type": "object"
    },
    "Parameter": {
@@ -19096,6 +19517,218 @@
     "summary": "Get Chain",
     "tags": [
      "options"
+    ]
+   }
+  },
+  "/api/paper-bots": {
+   "get": {
+    "operationId": "list_bots_api_paper_bots_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperBotList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Bots",
+    "tags": [
+     "paper-bots"
+    ]
+   },
+   "post": {
+    "operationId": "deploy_bot_api_paper_bots_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaperBotCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperBotSummary"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Deploy Bot",
+    "tags": [
+     "paper-bots"
+    ]
+   }
+  },
+  "/api/paper-bots/{bot_id}": {
+   "delete": {
+    "operationId": "delete_bot_api_paper_bots__bot_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "bot_id",
+      "required": true,
+      "schema": {
+       "title": "Bot Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Bot",
+    "tags": [
+     "paper-bots"
+    ]
+   },
+   "get": {
+    "operationId": "bot_detail_api_paper_bots__bot_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "bot_id",
+      "required": true,
+      "schema": {
+       "title": "Bot Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperBotDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Bot Detail",
+    "tags": [
+     "paper-bots"
+    ]
+   }
+  },
+  "/api/paper-bots/{bot_id}/seen": {
+   "post": {
+    "operationId": "mark_seen_api_paper_bots__bot_id__seen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "bot_id",
+      "required": true,
+      "schema": {
+       "title": "Bot Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mark Seen",
+    "tags": [
+     "paper-bots"
+    ]
+   }
+  },
+  "/api/paper-bots/{bot_id}/stop": {
+   "post": {
+    "operationId": "stop_bot_api_paper_bots__bot_id__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "bot_id",
+      "required": true,
+      "schema": {
+       "title": "Bot Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaperBotSummary"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop Bot",
+    "tags": [
+     "paper-bots"
     ]
    }
   },

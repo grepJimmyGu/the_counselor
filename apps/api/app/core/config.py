@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # next run, least recently checked first. 60 because the price
     # provider's per-minute limit for this account is not on record.
     trade_monitor_max_symbols: int = 60
+    # Paper trading bots (K3a): e-mail on a simulated fill. OFF, and nothing
+    # sends while it is off (no sender exists yet): signal e-mails are held
+    # for legal review, and turning this on is Jimmy's decision. Fills show
+    # in the app as unseen until the owner opens the bot.
+    paper_bot_email_enabled: bool = False
     google_client_id: str = ""
     # The iOS app's OAuth client. Its ID tokens carry this as their audience,
     # not the website's client ID.
