@@ -39,7 +39,9 @@ let package = Package(
             // The second is sample data for the debug build's demo account.
             resources: [
                 .process("Builder/templates.json"), .process("Demo/filings-nvda.json"), .process("Demo/filings-cost.json"),
-                .process("Demo/rule-test-nvda.json"),
+                .process("Demo/rule-test-nvda.json"), .process("Demo/filings-crm.json"),
+                .process("Demo/signal-scan-ibm.json"), .process("Demo/signal-scan-ibm-quiet.json"),
+                .process("Demo/signal-scan-ibm-young.json"),
                 .process("Demo/option-chains-nvda.json"),
             ]
         ),

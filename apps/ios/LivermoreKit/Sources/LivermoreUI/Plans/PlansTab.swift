@@ -51,6 +51,10 @@ struct PlansTab: View {
                     let young = args.contains("-demoRuleTestYoung") ? Date().addingTimeInterval(-120 * 86_400) : nil
                     path.append(RuleTestRoute(symbol: "NVDA", historyStart: young))
                 }
+                // `-demoCompany <SYMBOL>` (K4): that company's page.
+                if path.isEmpty, let index = args.firstIndex(of: "-demoCompany"), index + 1 < args.count {
+                    path.append(args[index + 1].uppercased())
+                }
                 if path.isEmpty, args.contains("-demoYourTrading") {
                     path.append(YourTradingRoute())
                     // `-demoHoldings` (H3b): on to the holdings with no kept

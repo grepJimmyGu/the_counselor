@@ -106,9 +106,9 @@ private struct UnusualFactText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: prominent ? 6 : 3) {
-            Text(fact.sentence)
+            // Word by word: "+$2.9B" broke after the "$" at normal size.
+            WordFlowText(fact.sentence)
                 .font(prominent ? .title3.weight(.semibold) : .subheadline)
-                .fixedSize(horizontal: false, vertical: true)
             Text(UnusualLeadCard.dateLine(label: fact.quarterLabel, periodEnd: fact.periodEnd, form: fact.form, filed: fact.filed))
                 .font(prominent ? .footnote : .caption).foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)

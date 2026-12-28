@@ -277,23 +277,14 @@ private struct RuleTestResult: View {
     /// Three columns at ordinary sizes; label over figures at the
     /// accessibility sizes, where three columns do not fit.
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// A space's width at the outcome line's text size.
-    @ScaledMetric(relativeTo: .title3) private var wordSpace: CGFloat = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
             Card {
-                // Word by word, so a figure ("$151,943") never splits across
-                // lines: SwiftUI broke after "$" at the largest sizes, and a
-                // word joiner did not stop it.
-                FlowLayout(spacing: wordSpace) {
-                    ForEach(Array(outcome.line.split(separator: " ").enumerated()), id: \.offset) { _, word in
-                        Text(word).font(.title3.weight(.semibold)).fixedSize()
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(outcome.line)
-                .accessibilityIdentifier("rule-test-outcome")
+                // Word by word, so a figure ("$151,943") never splits.
+                WordFlowText(outcome.line)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityIdentifier("rule-test-outcome")
                 if let short = outcome.shortNote {
                     Notice(text: short, systemImage: "calendar", tint: .caution)
                 }

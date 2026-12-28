@@ -565,13 +565,33 @@ struct DemoTransport: ClientTransport {
            let data = try? Data(contentsOf: url) {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
         }
+        // The indicator scan (Slice K4): the backend's answer on IBM's real
+        // daily prices (the public demo series), as of Dec 15, 2026, when two
+        // readings were unusual. `-demoSignalScanQuiet`: as of Dec 24, when
+        // none was. `-demoSignalScanYoung`: its last two years only, too
+        // little history. Other symbols ask the live backend.
+        if operationID == "get_signal_scan_api_company__symbol__signal_scan_get" {
+            let path = (request.path ?? "").uppercased()
+            if path.contains("/IBM/") {
+                let name = DemoTrades.arguments.contains("-demoSignalScanQuiet") ? "signal-scan-ibm-quiet"
+                    : DemoTrades.arguments.contains("-demoSignalScanYoung") ? "signal-scan-ibm-young" : "signal-scan-ibm"
+                if let url = Bundle.module.url(forResource: name, withExtension: "json"),
+                   let data = try? Data(contentsOf: url) {
+                    return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
+                }
+            }
+            return try await live.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        }
         // Filing analysis: the backend's answer on the SEC's real figures,
         // fetched 2026-12-27, so the screen can be seen without a network.
         // NVIDIA has a lead (days of sales uncollected); Costco has none, so
         // it shows "Nothing in the latest quarter is far from its last eight."
+        // Salesforce's lead has "+$2.9B" in it, which broke after the "$"
+        // before the sentence was laid out word by word (built from the SEC
+        // fixture in the backend's tests).
         if operationID == "get_company_filings_api_company__symbol__filings_get" {
             let path = (request.path ?? "").uppercased()
-            if let symbol = ["NVDA", "COST"].first(where: { path.contains("/\($0)/") }),
+            if let symbol = ["NVDA", "COST", "CRM"].first(where: { path.contains("/\($0)/") }),
                let url = Bundle.module.url(forResource: "filings-\(symbol.lowercased())", withExtension: "json"),
                let data = try? Data(contentsOf: url) {
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
