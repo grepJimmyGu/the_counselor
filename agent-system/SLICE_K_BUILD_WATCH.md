@@ -107,6 +107,34 @@ and Costco says nothing. Faults sent back:
 5. Exxon returns no candidates; asked why.
 Phone card read at normal and largest text from the PR's screenshots: holds.
 
+### K1, #458: second review at 15bc146: passes, waiting for the iOS checks (9:40pm PST)
+
+Re-ran the 41 companies: Johnson & Johnson now leads with net margin 0.8%
+against 21.5%; Meta with operating margin; Oracle with free cash flow; Disney
+says nothing. The four hand-picked leads are unchanged and Costco says
+nothing. 19 lead, 21 nothing, 1 no page. Backend 3,690 and phone 522 pass
+on the planner's machine. Exxon still has no candidates and so no card;
+accepted for now.
+
+### K2, #459: test a rule. First review at a494977: four small changes (9:45pm PST)
+
+The planner fed the real production result saved at 8:41pm into the new
+summary: every figure matches (2,341,269 and 1,803,234; −41.8% and −66.3%;
+17 trades, 8 and 9; median −1.4%; two best trades 73% of the growth; in cash
+since 2026-11-04). Backend 3,693, phone 530. Sent back:
+1. "Years the rule trailed" said 7 of 11 on the real result; three of them
+   are years fully in the stock, behind only by the 0.1% in costs. Honest
+   count is 5.
+2. Two yearly rates in one response (the summary's 64.4% against the
+   engine's 64.6%).
+3. The summary runs inside every one-stock backtest, the nightly cron's too,
+   and must not be able to fail one.
+4. A money figure breaks after its "$" at the largest text size.
+
+| Decision | |
+|---|---|
+| D17 | K3a (the bot's backend) sent to the K1 builder at 9:40pm PST, before K1's merge: different files |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
