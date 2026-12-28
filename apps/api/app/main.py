@@ -20,6 +20,7 @@ from app.api.routes.cn_market import router as cn_market_router
 from app.api.routes.company_overview import router as company_overview_router
 from app.api.routes.agent import router as agent_router
 from app.api.routes.filings import router as filings_router
+from app.api.routes.signal_scan import router as signal_scan_router
 from app.api.routes.fundamental import router as fundamental_router
 from app.api.routes.insights import router as insights_router
 from app.api.routes.mirror import router as mirror_router
@@ -888,6 +889,7 @@ app.include_router(screener_router)
 app.include_router(screen_router)
 app.include_router(company_overview_router)
 app.include_router(filings_router)
+app.include_router(signal_scan_router)
 app.include_router(agent_router)
 app.include_router(options_router)  # PRD-44 — options builder
 app.include_router(trade_plans_router)  # revamp B1 — stored trades
