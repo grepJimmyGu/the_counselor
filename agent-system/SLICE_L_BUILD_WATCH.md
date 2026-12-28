@@ -252,6 +252,30 @@ Railway variables, secrets. It ends when Slice L is done.
   the account's 21 (D19).**
 - 09:41 L3 and the D19 fix handed to the phone builder as one PR.
 
+- 09:46 #471 at 6117a8b: five rows, one per kind, in a fixed order: close
+  above its 200-day average; golden cross 50/200; 50-day breakout on closes;
+  MACD (12, 26) above its 9-day signal line; pullback in an uptrend. Each row
+  records what was read on 2026-12-28 and what was not (the BLL paper, Appel
+  and the Connors book were not read; Sullivan, Timmermann & White was). The
+  breakout's 50 is the builder's choice among the paper's ten windows, stated
+  on the row. Dropped with reasons in the code: four more BLL rows, RSI 30/70
+  (the source read gives levels, no rule), MACD with a 200-day filter,
+  squeeze, 12-month momentum, Turtle, ADX. Rows 2 to 5 are hand-checked on
+  every session in a test. Merged with `53ef030`: backend 3,938 passed, `swift
+  test` 578 passed, build succeeded.
+- 09:49 **#471 merged → `9a27b50`.** GitHub: API agreement, Postgres and iOS
+  package tests passed; the Mac build cancelled in the queue; a CodeQL scan
+  still pending (not a required check). My first two merge commands refused
+  as gated (a pending CodeQL line); merged after naming the three required
+  checks. After merge the api-contract check on main passed.
+- 09:50 #471 on production, signed out: NVDA "Sign in to run the rules on
+  NVDA."; VTI "Livermore doesn't run the rules on this stock."; 0.2 to 0.4 s;
+  nothing computed. **Not checked: any computed table on real bars** (the
+  route computes only for a signed-in caller; to be checked through the phone
+  on a real account when the table's PR arrives).
+- 09:52 Backend builder: nothing further assigned. Phone builder told the route
+  is live; the table is its PR after L3.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
@@ -271,3 +295,7 @@ Railway variables, secrets. It ends when Slice L is done.
 - A broker holding that is not a stock (a Treasury bill) shows on Today as a
   card with its identifier and a dash for the price. Not new with L4: the tiles
   and the old rows took every holding unfiltered. Unassigned.
+
+- ETFs a user holds are in neither ticker list, so "unusual today" and the
+  classic-rules table both answer "Livermore doesn't check / run the rules on
+  this stock" for them. Accepted for Slice L; unassigned.
