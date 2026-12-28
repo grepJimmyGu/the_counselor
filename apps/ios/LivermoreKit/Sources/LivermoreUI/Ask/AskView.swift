@@ -14,6 +14,8 @@ struct AskView: View {
     @Environment(AppSession.self) private var session
     /// The stock the user came from; nil from Today's Ask bar.
     var startSymbol: String? = nil
+    /// Questions to open at once (from a card's "unusual" mark on Today).
+    var startOpen: [PreparedQuestion] = []
 
     @State private var draft = ""
     @State private var sheet: TodaySheet?
@@ -62,7 +64,12 @@ struct AskView: View {
                             symbol: symbol, canAsk: canType, moveNote: moveNote,
                             isOpen: { open.contains(OpenAnswer(symbol: symbol, question: $0)) },
                             filings: filings[symbol] ?? .loading, scan: scans[symbol] ?? .loading,
-                            choose: { choose($0, for: symbol) }
+                            samples: session.unusualToday.samples,
+                            choose: { choose($0, for: symbol) },
+                            openSample: { question, stock in
+                                chosen = stock
+                                if !open.contains(OpenAnswer(symbol: stock, question: question)) { choose(question, for: stock) }
+                            }
                         )
                         .id("prepared")
                     } else {
@@ -102,7 +109,15 @@ struct AskView: View {
         #endif
         .sheet(item: $sheet) { $0.content(present: { sheet = $0 }) }
         .task {
+            // From a mark: its answers open at once, already being read.
+            if let start = startSymbol?.uppercased() {
+                for question in startOpen where !open.contains(OpenAnswer(symbol: start, question: question)) {
+                    choose(question, for: start)
+                }
+            }
+            async let samples: Void = session.unusualToday.loadSamples()
             if session.isSignedIn, ask.status == nil { await ask.refreshStatus() }
+            await samples
             #if DEBUG
             // `-demoAskDraft <question>`: fills the field, for screenshots.
             let args = ProcessInfo.processInfo.arguments
@@ -279,7 +294,11 @@ private struct PreparedQuestionsView: View {
     let isOpen: (PreparedQuestion) -> Bool
     let filings: FilingsState
     let scan: SignalScanState
+    /// One real, dated sample per computed question, from the nightly rows.
+    let samples: [PreparedQuestion: UnusualTodayRow]
     let choose: (PreparedQuestion) -> Void
+    /// Opens a sample's own answer, for its stock.
+    let openSample: (PreparedQuestion, String) -> Void
     @Environment(AppSession.self) private var session
     private var signedIn: Bool { session.isSignedIn }
 
@@ -289,7 +308,15 @@ private struct PreparedQuestionsView: View {
             ForEach(PreparedQuestion.allCases) { question in
                 VStack(alignment: .leading, spacing: 10) {
                     row(question)
-                    if isOpen(question) { answer(question) }
+                    if isOpen(question) {
+                        answer(question)
+                    } else if let sample = samples[question], sample.symbol != symbol,
+                              let text = SampleText.text(question, sample) {
+                        Button { openSample(question, sample.symbol) } label: { SampleLine(text: text) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens this answer for \(sample.symbol).")
+                            .accessibilityIdentifier("ask-sample-\(question.rawValue)")
+                    }
                 }
             }
             NavigationLink(value: symbol) {
@@ -351,6 +378,39 @@ private struct PreparedQuestionsView: View {
         case .rule, .move:
             EmptyView()
         }
+    }
+}
+
+/// A sample's words: the stock, the date, and the route's own sentence.
+enum SampleText {
+    static func text(_ question: PreparedQuestion, _ row: UnusualTodayRow) -> String? {
+        switch question {
+        case .filing:
+            guard let lead = row.finding?.lead else { return nil }
+            let date = UnusualLeadCard.dateLine(label: lead.quarterLabel, periodEnd: lead.periodEnd, form: lead.form, filed: lead.filed)
+            return "For example, \(row.symbol): \(lead.sentence) (\(date))"
+        case .price:
+            guard let item = row.scan?.items?.first, let asOf = row.scan?.asOf ?? row.scanAsOf else { return nil }
+            return "For example, \(row.symbol): \(item.sentence) (\(SignalScanFormat.asOf(asOf)))"
+        case .rule, .move:
+            return nil
+        }
+    }
+}
+
+private struct SampleLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "text.quote").foregroundStyle(.inkSecondary).accessibilityHidden(true)
+            Text(text).font(.footnote).foregroundStyle(.inkSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .contentShape(Rectangle())
     }
 }
 

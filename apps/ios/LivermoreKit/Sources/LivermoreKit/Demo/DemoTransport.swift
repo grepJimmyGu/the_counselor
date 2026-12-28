@@ -643,6 +643,9 @@ struct DemoTransport: ClientTransport {
         switch operationID {
         case "ask_status_api_ask_status_get":
             return Self.json(DemoAsk.status(left: askCounter.current()))
+        case "unusual_today_api_unusual_today_post":
+            try await Task.sleep(for: .milliseconds(250))  // as the stored rows answer
+            return Self.json(DemoUnusualToday.answer(sent))
         case "ask_api_ask_post":
             // `-demoAskStatus network`: the request never arrives.
             if DemoAsk.forcedStatus() == "network" {

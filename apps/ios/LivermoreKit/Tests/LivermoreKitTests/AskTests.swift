@@ -207,7 +207,10 @@ struct AskTests {
         ])
         #expect(PreparedQuestion.allCases.filter { !$0.isComputed } == [.move])
         #expect(PreparedQuestion.move.source.contains("Uses one of your questions"))
-        for q in PreparedQuestion.allCases where q.isComputed { #expect(q.source.contains("not counted")) }
+        // L1b part 2: "not counted" was unclear; it now says what it means.
+        for q in PreparedQuestion.allCases where q.isComputed {
+            #expect(q.source.hasSuffix("Livermore's own figures. Doesn't use one of your questions."))
+        }
     }
 
     @Test("no prepared question or its line recommends or predicts")

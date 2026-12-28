@@ -12,7 +12,7 @@ import logging
 import time
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,8 +37,8 @@ REAL_SCAN_SYNC = svc._scan_sync
 BEFORE = date(2026, 12, 23)
 
 
-def filing(symbol: str, lead: bool) -> FilingAnalysisResponse:
-    q = {"label": "Q3 FY2027", "period_end": "2026-10-26", "form": "10-Q", "filed": "2026-11-19",
+def filing(symbol: str, lead: bool, filed: Optional[str] = "2026-11-19") -> FilingAnalysisResponse:
+    q = {"label": "Q3 FY2027", "period_end": "2026-10-26", "form": "10-Q", "filed": filed,
          "filing_url": "https://www.sec.gov/x", "values": {"gross_margin": 0.55}}
     unusual = {"key": "gross_margin", "label": "Gross margin", "unit": "percent", "value": 0.55,
                "compared_with": "the same quarter a year earlier", "compared_value": 0.7,
@@ -434,3 +434,54 @@ def test_the_real_scan_path_reads_through_the_routes_cache(world):
     assert result.status == "no_data" and result.symbol == "AAPL"
     assert any(key[0] == "AAPL" for key in scan_route._cache)
     scan_route._cache.clear()
+
+
+# --- D17: on Today, "unusual today" has to mean new ------------------------
+# A filing's lead marks a card only while the filing is at most
+# NEW_FILING_DAYS (7) calendar days older than the row's session; the scan's
+# unusual reading always does. `unusual` keeps its meaning (either, any age).
+
+def _check(session=SESSION, lead=True, filed="2026-12-17"):
+    return SimpleNamespace(session_date=session, finding_unusual=lead,
+                           finding={"latest": {"filed": filed}} if filed is not None else {"latest": {}})
+
+
+@pytest.mark.parametrize("filed,new", [
+    ("2026-12-17", True),    # 7 days before the session: in
+    ("2026-12-16", False),   # 8 days: out
+    ("2026-12-24", True),    # the session's own day
+    ("2026-12-28", True),    # filed after the session, before the next close
+    (None, False),           # no filed date: out
+    ("not a date", False),
+])
+def test_REGRESSION_a_filing_lead_is_new_only_within_seven_days_of_the_session(filed, new):
+    """Jimmy's account read "6 of your 8 stocks have something unusual": most
+    were leads in quarterly filings filed weeks earlier, which would mark the
+    same card every day until the next quarter."""
+    row = _check(filed=filed)
+    assert route.NEW_FILING_DAYS == 7
+    assert route.finding_is_new(row, route._finding_filed(row)) is new
+
+
+def test_no_lead_is_never_new_however_recent_the_filing():
+    row = _check(lead=False, filed="2026-12-23")
+    assert route.finding_is_new(row, route._finding_filed(row)) is False
+
+
+def test_the_route_marks_a_new_filing_and_a_scan_but_not_an_old_filing(world):
+    world.findings["NVDA"], world.scans["NVDA"] = filing("NVDA", True, filed="2026-12-17"), scan("NVDA", False)
+    world.findings["AAPL"], world.scans["AAPL"] = filing("AAPL", True, filed="2026-12-16"), scan("AAPL", False)
+    world.findings["MSFT"], world.scans["MSFT"] = filing("MSFT", True, filed="2026-11-19"), scan("MSFT", True)
+    world.findings["CRM"], world.scans["CRM"] = filing("CRM", True, filed=None), scan("CRM", False)
+    run(["NVDA", "AAPL", "MSFT", "CRM"])
+    nvda, aapl, msft, crm = ask(world, ["NVDA", "AAPL", "MSFT", "CRM"]).json()["rows"]
+    # 7 days: a new filing, marked.
+    assert (nvda["unusual"], nvda["unusual_new"], nvda["finding_new"], nvda["finding_filed"]) == (
+        True, True, True, "2026-12-17")
+    # 8 days: still `unusual` (unchanged meaning), not new, not marked.
+    assert (aapl["unusual"], aapl["unusual_new"], aapl["finding_new"], aapl["finding_filed"]) == (
+        True, False, False, "2026-12-16")
+    # An unusual scan with an old filing: marked, for the scan only.
+    assert (msft["unusual_new"], msft["finding_new"], msft["scan_unusual"]) == (True, False, True)
+    # No filed date: not new.
+    assert (crm["unusual"], crm["unusual_new"], crm["finding_filed"]) == (True, False, None)

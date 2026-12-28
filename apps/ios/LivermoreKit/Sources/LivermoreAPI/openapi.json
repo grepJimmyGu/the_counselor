@@ -14616,9 +14616,19 @@
      "finding": {
       "$ref": "#/components/schemas/FilingAnalysisResponse"
      },
+     "finding_filed": {
+      "format": "date",
+      "title": "Finding Filed",
+      "type": "string"
+     },
      "finding_label": {
       "title": "Finding Label",
       "type": "string"
+     },
+     "finding_new": {
+      "default": false,
+      "title": "Finding New",
+      "type": "boolean"
      },
      "finding_note": {
       "title": "Finding Note",
@@ -14672,6 +14682,11 @@
      "unusual": {
       "default": false,
       "title": "Unusual",
+      "type": "boolean"
+     },
+     "unusual_new": {
+      "default": false,
+      "title": "Unusual New",
       "type": "boolean"
      }
     },

@@ -4,6 +4,8 @@ import SwiftUI
 /// Pushed onto a stack to open Ask: about one stock, or (nil) the user's own.
 struct AskRoute: Hashable {
     var symbol: String? = nil
+    /// Prepared questions to open at once: from a card's "unusual" mark.
+    var open: [PreparedQuestion] = []
 }
 
 /// The first row of Today (revamp D2). It says what Ask can do right now
