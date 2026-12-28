@@ -82,6 +82,11 @@ SLIPPAGE_BPS = 5.0      # slippage, the engine's default
 COST_RATE = (COST_BPS + SLIPPAGE_BPS) / 10_000
 PAUSE_AFTER_SESSIONS = 10
 
+SALE_COST_NOTE = (
+    "The bot pays 0.1% of the proceeds on a sale; the backtest charges 0.1% of the value at the "
+    "previous close, so they differ by 0.1% of the day's move on each sale day (a few thousandths "
+    "of a percent over a year)."
+)
 DIVIDEND_NOTE = (
     "The bot holds dividends as cash on their ex-date; the backtest reinvests them through "
     "adjusted prices, so on a stock that pays dividends the two differ by that much."

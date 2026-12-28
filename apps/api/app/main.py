@@ -626,12 +626,9 @@ def _start_scheduler() -> None:
         # that just closed, at 18:30 and 21:30 New York time, and again at
         # 08:00 the next morning to catch up a session whose bar came late.
         # Idempotent per (bot, session); see app/jobs/paper_bot_job.py.
-        from app.jobs.paper_bot_job import judge_paper_bots
-        for job_id, days, hour, minute in (
-            ("paper_bots_evening", "mon-fri", 18, 30),
-            ("paper_bots_late", "mon-fri", 21, 30),
-            ("paper_bots_catch_up", "tue-sat", 8, 0),
-        ):
+        # Not scheduled at all while PAPER_BOTS_ENABLED is false.
+        from app.jobs.paper_bot_job import PAPER_BOT_SCHEDULE, judge_paper_bots
+        for job_id, days, hour, minute in (PAPER_BOT_SCHEDULE if get_settings().paper_bots_enabled else ()):
             scheduler.add_job(
                 judge_paper_bots, "cron",
                 day_of_week=days, hour=hour, minute=minute,

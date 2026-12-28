@@ -29,9 +29,22 @@ from app.db.session import SessionLocal
 
 _log = logging.getLogger("livermore.paper_bots")
 
+# (APScheduler id, days, hour, minute), New York time. main.py registers these
+# only while `paper_bots_enabled` is on.
+PAPER_BOT_SCHEDULE = (
+    ("paper_bots_evening", "mon-fri", 18, 30),
+    ("paper_bots_late", "mon-fri", 21, 30),
+    ("paper_bots_catch_up", "tue-sat", 8, 0),
+)
+
 
 def judge_paper_bots(now: Optional[datetime] = None) -> Dict[str, int]:
-    """Public APScheduler entry point (sync; see the module doc)."""
+    """Public APScheduler entry point (sync; see the module doc). Returns at
+    once, judging nothing, while `paper_bots_enabled` is off."""
+    from app.core.config import get_settings
+
+    if not get_settings().paper_bots_enabled:
+        return {"bots": 0, "judged": 0, "waiting": 0, "errors": 0, "switched_off": 1}
     try:
         return asyncio.run(_judge_paper_bots_async(now))
     except Exception:

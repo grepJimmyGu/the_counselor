@@ -455,12 +455,47 @@ def test_the_job_entry_point_is_sync_and_logs_failures_with_a_traceback(monkeypa
 
 def test_the_job_is_scheduled_three_times_in_new_york_time():
     import pathlib
+    from app.jobs.paper_bot_job import PAPER_BOT_SCHEDULE
+    assert PAPER_BOT_SCHEDULE == (
+        ("paper_bots_evening", "mon-fri", 18, 30),
+        ("paper_bots_late", "mon-fri", 21, 30),
+        ("paper_bots_catch_up", "tue-sat", 8, 0),
+    )
     source = (pathlib.Path(__file__).parents[1] / "app" / "main.py").read_text()
-    for line in ('("paper_bots_evening", "mon-fri", 18, 30)', '("paper_bots_late", "mon-fri", 21, 30)',
-                 '("paper_bots_catch_up", "tue-sat", 8, 0)'):
-        assert line in source
-    block = source[source.index("paper_bots_evening"):source.index("scheduler.start()")]
+    block = source[source.index("PAPER_BOT_SCHEDULE"):source.index("scheduler.start()")]
     assert 'timezone="America/New_York"' in block and "max_instances=1" in block
+    assert "if get_settings().paper_bots_enabled else ()" in block
+
+
+@pytest.fixture
+def switched_off(monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config.get_settings(), "paper_bots_enabled", False)
+
+
+def test_switched_off_the_job_judges_nothing(db, switched_off, monkeypatch):
+    from app.jobs import paper_bot_job
+
+    async def must_not_run(now=None):
+        raise AssertionError("judged while switched off")
+
+    monkeypatch.setattr(paper_bot_job, "_judge_paper_bots_async", must_not_run)
+    assert paper_bot_job.judge_paper_bots()["switched_off"] == 1
+
+
+def test_switched_on_the_job_runs(monkeypatch):
+    from app.core import config
+    from app.jobs import paper_bot_job
+    monkeypatch.setattr(config.get_settings(), "paper_bots_enabled", True)
+    ran = []
+
+    async def runs(now=None):
+        ran.append(True)
+        return {"bots": 0, "judged": 0, "waiting": 0, "errors": 0}
+
+    monkeypatch.setattr(paper_bot_job, "_judge_paper_bots_async", runs)
+    paper_bot_job.judge_paper_bots()
+    assert ran == [True]
 
 
 # ── Routes ──────────────────────────────────────────────────────────────────
@@ -521,6 +556,7 @@ def test_deploy_list_detail_seen_stop_delete(db, api):
     assert comparison["bot_value"] == pytest.approx(detail["value"])
     assert comparison["backtest_value"] == pytest.approx(comparison["bot_value"], rel=2e-4)
     assert "reinvests them" in comparison["note"] and "reinvests them" in detail["fill_basis"]
+    assert "0.1% of the proceeds on a sale" in comparison["note"]
 
     assert api.client.post(f"/api/paper-bots/{bot_id}/seen").status_code == 204
     assert api.client.get("/api/paper-bots").json()["unseen_fills"] == 0
@@ -533,6 +569,20 @@ def test_deploy_list_detail_seen_stop_delete(db, api):
     assert api.client.delete(f"/api/paper-bots/{bot_id}").status_code == 204
     assert db.get(PaperBot, bot_id) is None
     assert not db.execute(select(PaperBotDay).where(PaperBotDay.bot_id == bot_id)).first()
+
+
+def test_switched_off_deploy_is_a_503_and_the_ledger_stays_readable(db, api, monkeypatch):
+    from app.core import config
+    store(db, "TEST", n=300)
+    bot_id = _deploy(api).json()["id"]
+    monkeypatch.setattr(config.get_settings(), "paper_bots_enabled", False)
+    r = _deploy(api)
+    assert r.status_code == 503 and r.json()["detail"] == "Paper bots are switched off."
+    assert api.client.get("/api/paper-bots").status_code == 200
+    assert api.client.get(f"/api/paper-bots/{bot_id}").status_code == 200
+    assert api.client.post(f"/api/paper-bots/{bot_id}/seen").status_code == 204
+    assert api.client.post(f"/api/paper-bots/{bot_id}/stop").status_code == 200
+    assert api.client.delete(f"/api/paper-bots/{bot_id}").status_code == 204
 
 
 def test_at_most_three_running_bots_then_a_402_with_a_plain_reason(db, api):

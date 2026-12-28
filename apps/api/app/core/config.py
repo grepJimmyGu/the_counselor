@@ -99,6 +99,12 @@ class Settings(BaseSettings):
     # for legal review, and turning this on is Jimmy's decision. Fills show
     # in the app as unseen until the owner opens the bot.
     paper_bot_email_enabled: bool = False
+    # Paper trading bots (K3a) on or off. Off: the nightly judging job is not
+    # scheduled and returns at once if run, and deploying a bot is a 503;
+    # listing, detail, seen, stop and delete keep working so no one loses
+    # sight of a ledger. PAPER_BOTS_ENABLED=false stops the job without a
+    # code change.
+    paper_bots_enabled: bool = True
     google_client_id: str = ""
     # The iOS app's OAuth client. Its ID tokens carry this as their audience,
     # not the website's client ID.

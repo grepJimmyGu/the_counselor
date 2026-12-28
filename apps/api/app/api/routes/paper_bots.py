@@ -100,6 +100,10 @@ async def deploy_bot(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PaperBotSummary:
+    from app.core.config import get_settings
+
+    if not get_settings().paper_bots_enabled:
+        raise HTTPException(status_code=503, detail="Paper bots are switched off.")
     user_id = user.id
     tier = user.plan.tier if user.plan is not None else "scout"
     try:
@@ -186,7 +190,8 @@ async def bot_detail(bot_id: str, user: User = Depends(get_current_user),
                 backtest_value=result.equity_curve[-1].value, bot_value=days[-1].value,
                 note=(f"The backtest of this rule from {days[0].session_date.isoformat()} to "
                       f"{days[-1].session_date.isoformat()} ends at ${result.equity_curve[-1].value:,.2f}; "
-                      f"the bot is at ${days[-1].value:,.2f}. " + svc.DIVIDEND_NOTE),
+                      f"the bot is at ${days[-1].value:,.2f}. " + svc.SALE_COST_NOTE + " "
+                      + svc.DIVIDEND_NOTE),
             )
         except Exception:  # noqa: BLE001 — the ledger is still shown
             svc._log.exception("paper bot %s: comparison backtest failed", bot.id)
