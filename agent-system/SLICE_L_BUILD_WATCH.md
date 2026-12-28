@@ -307,6 +307,34 @@ Railway variables, secrets. It ends when Slice L is done.
   back for the fixture and two small points (the period said twice; the rule
   test opened from a row should use the row's period). Not merged.
 
+- 10:15 #474 at 9b11d82 (main merged in): the stored NVDA table is the -demo
+  fixture (no account data in it: checked); the period is said once; the rule
+  test opened from a row runs over the row's days and says so. `swift test`
+  587 passed, build succeeded. On the real account the 200-day row's "Change
+  the numbers" opened the rule test "From Dec 27, 2016 to Dec 24, 2026 ... The
+  same days as the published-rules table."; running it gave "$10,000 became
+  $639,872 under the rule and $492,826 held", the row's figures exactly. (One
+  backtest run on production, as any use of the rule test is.)
+- 10:23 **#474 merged → `f585bdf`.** GitHub: API agreement, Postgres and iOS
+  package tests passed; the Mac build job cancelled in the queue, no failed
+  step.
+- 10:24 `f585bdf` built and installed on Jimmy's iPhone.
+- 10:24 **Every Slice L PR is merged: #467, #468, #469, #470, #471, #472,
+  #473, #474.** No builder has anything in flight. The merge appointment for
+  Slice L has no further use and is treated as ended.
+
+## Still to verify (cannot be done by the planner alone)
+
+- The nightly job's first run, 18:45 New York on 2026-12-28: its WARNING line
+  is in production logs the planner cannot read. After it, `POST
+  /api/unusual-today` signed out should return checked rows for the twenty
+  sample names with `session_date` 2026-12-28: that the planner can check.
+- Rows 2 to 5 of the classic-rules table on real bars against an independent
+  calculation.
+- Signed-out screens on a device; a new user with no stocks; live VoiceOver.
+- An Ask answer that cites the scan; the `ask_timing` log line.
+- The "New filing" mark on real data.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
