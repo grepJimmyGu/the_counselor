@@ -85,33 +85,37 @@ public enum UnusualToday {
     public static func summary(
         symbols: [String], rows: [String: UnusualTodayRow], own: Bool, signedIn: Bool
     ) -> String? {
-        let mine = symbols.compactMap { rows[$0] }
+        let all = Array(NSOrderedSet(array: symbols.map { $0.uppercased() })) as? [String] ?? symbols
+        let mine = all.compactMap { rows[$0] }
         guard !mine.isEmpty else { return nil }
+        let total = all.count
         let checked = mine.filter { $0.status == .checked }
         let whose = own ? "your" : "these"
-        let notChecked = mine.filter { $0.status == .notChecked }
-        let uncovered = notChecked.filter { $0.message == Self.notCovered }.count
-        let pending = notChecked.count - uncovered
+        let uncovered = mine.filter { $0.status == .notChecked && $0.message == Self.notCovered }.count
+        // Not checked yet: a "not checked" row, or a card not answered yet.
+        let pending = total - checked.count - uncovered
         var sentences: [String] = []
         if checked.isEmpty {
             if pending > 0 {
                 sentences.append(signedIn
-                    ? "None of \(whose) stocks has been checked yet. They will be checked after today's close."
-                    : "None of \(whose) stocks has been checked yet. Sign in so Livermore can check them now.")
+                    ? "None of \(whose) \(count(total, "stock")) has been checked yet. They will be checked after today's close."
+                    : "None of \(whose) \(count(total, "stock")) has been checked yet. Sign in so Livermore can check them now.")
             }
         } else {
             let when = closes(checked.compactMap(\.sessionDate))
             let scans = checked.filter { $0.scanUnusual == true }.count
             let filings = checked.filter { $0.findingNew == true }.count
             let new = checked.filter { $0.unusualNew == true }.count
-            let of = "\(new) of \(whose) \(count(checked.count, "stock"))"
-            if new == 0 {
-                sentences.append("Nothing new in \(whose) \(count(checked.count, "stock")): no unusual reading \(when), and no new filing with anything unusual.")
-            } else {
+            let noneLine = "no unusual reading \(when), and no new filing with anything unusual."
+            if new > 0 {
                 var parts: [String] = []
                 if scans > 0 { parts.append("\(scans) unusual \(when)") }
                 if filings > 0 { parts.append("\(filings) with a new filing") }
-                sentences.append("\(of) \(new == 1 ? "has" : "have") something new: \(parts.joined(separator: ", ")).")
+                sentences.append("\(new) of \(whose) \(count(total, "stock")) \(new == 1 ? "has" : "have") something new: \(parts.joined(separator: ", ")).")
+            } else if checked.count == total - uncovered {
+                sentences.append("Nothing new in \(whose) \(count(total, "stock")): \(noneLine)")
+            } else {
+                sentences.append("Nothing new in the \(checked.count) of \(whose) \(count(total, "stock")) checked so far: \(noneLine)")
             }
             if pending > 0 {
                 sentences.append(signedIn
@@ -186,10 +190,17 @@ public final class UnusualTodayStore {
     }
 
     private let service: UnusualTodayService
-    /// Symbols asked this session. A "not checked" one is asked once more at
-    /// a later load: signed in, the server goes on computing it.
+    /// Symbols not to ask again this session: answered, never checked, or
+    /// out of tries.
     @ObservationIgnored private var asked: Set<String> = []
-    @ObservationIgnored private var askedAgain: Set<String> = []
+    /// How often a "not checked" symbol has been asked again. Signed in, the
+    /// server computes at most ten new symbols a request, so a long list fills
+    /// over a few loads; each later load asks the rest once, up to this many
+    /// times a session. Signed out it computes nothing, so nothing is re-asked.
+    @ObservationIgnored private var tries: [String: Int] = [:]
+    public static let notCheckedTries = 3
+    /// A failed read is tried once more.
+    @ObservationIgnored private var failedOnce: Set<String> = []
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var samplesRead = false
 
@@ -197,35 +208,46 @@ public final class UnusualTodayStore {
         self.service = service
     }
 
-    /// Reads the rows for those of `symbols` not read yet (at most 60, one
-    /// call). A load under way is joined.
-    public func load(_ symbols: [String]) async {
+    /// Reads the rows for those of `symbols` not read yet: every one of them,
+    /// in requests of at most 60 (Today's cards are at most 100, so two). One
+    /// pass a call, never a loop; a load under way is joined first.
+    public func load(_ symbols: [String], signedIn: Bool) async {
         if let running {
             await running.value
         }
-        let wanted = Array(symbols.map { $0.uppercased() }.filter { !asked.contains($0) }.prefix(UnusualToday.perRequest))
+        var seen = Set<String>()
+        let wanted = symbols.map { $0.uppercased() }.filter { !asked.contains($0) && seen.insert($0).inserted }
         guard !wanted.isEmpty else { return }
         asked.formUnion(wanted)
-        let task = Task { await read(wanted) }
+        let task = Task {
+            for start in stride(from: 0, to: wanted.count, by: UnusualToday.perRequest) {
+                await read(Array(wanted[start..<min(start + UnusualToday.perRequest, wanted.count)]), signedIn: signedIn)
+            }
+        }
         running = task
         await task.value
         running = nil
     }
 
-    private func read(_ wanted: [String]) async {
+    private func read(_ wanted: [String], signedIn: Bool) async {
         do throws(APIFailure) {
             let view = try await service.rows(wanted, detail: false)
             for row in view.rows { rows[row.symbol.uppercased()] = row }
             failed = false
             hasRead = true
+            guard signedIn else { return }
             for row in view.rows where row.status == .notChecked && row.message != UnusualToday.notCovered {
                 let s = row.symbol.uppercased()
-                if askedAgain.insert(s).inserted { asked.remove(s) }
+                let used = tries[s, default: 0]
+                if used < Self.notCheckedTries {
+                    tries[s] = used + 1
+                    asked.remove(s)
+                }
             }
         } catch {
             failed = rows.isEmpty
             hasRead = true
-            asked.subtract(wanted.filter { askedAgain.insert($0).inserted })
+            asked.subtract(wanted.filter { failedOnce.insert($0).inserted })
         }
     }
 
@@ -254,7 +276,8 @@ public final class UnusualTodayStore {
         ordered = []
         hasRead = false
         asked = []
-        askedAgain = []
+        tries = [:]
+        failedOnce = []
         samplesRead = false
     }
 }

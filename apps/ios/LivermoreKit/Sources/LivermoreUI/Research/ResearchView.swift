@@ -205,8 +205,10 @@ struct ResearchView: View {
             // Only what the holdings added; the rest was read a moment ago.
             await session.today.refreshMoves(missing)
         }
-        // Marks for cards the holdings added; the order is not changed.
-        async let marks: Void = session.unusualToday.load(TodaySections.cards(session).map(\.symbol))
+        // Every card's row, the ones the holdings added and the ones not
+        // checked yet (signed in, the server computes ten a request, so a long
+        // list fills over a few loads); the order is not changed.
+        async let marks: Void = session.unusualToday.load(TodaySections.cards(session).map(\.symbol), signedIn: session.isSignedIn)
         async let lines: Void = loadMonthLines()
         _ = await (marks, lines)
     }
@@ -235,7 +237,7 @@ struct ResearchView: View {
         // the prices (a signed-in user's stocks being computed); a mark that
         // arrives later, or for a stock the plans or holdings add, is added
         // without moving a card.
-        let unusual = Task { await session.unusualToday.load(own.isEmpty ? first : wanted) }
+        let unusual = Task { await session.unusualToday.load(own.isEmpty ? first : wanted, signedIn: session.isSignedIn) }
         async let largest: Void = own.isEmpty ? session.today.refreshLargest() : ()
         async let moves: Void = first.isEmpty ? () : session.today.refreshMoves(first)
         async let plans: Void = session.isSignedIn ? session.plans.loadIfNeeded() : ()

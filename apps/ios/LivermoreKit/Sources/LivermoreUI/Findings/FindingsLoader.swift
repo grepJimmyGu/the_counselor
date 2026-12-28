@@ -2,7 +2,8 @@ import LivermoreKit
 import SwiftUI
 
 /// Reads the two computed findings for a stock, once a session each: the
-/// filings finding (K1) and the indicator scan (K4). The stock page and Ask's
+/// filings finding (K1) and the indicator scan (K4). The stock page (whose
+/// Financials still read the filings) and Ask's
 /// prepared questions (Slice L, L1b) share these, and the session's caches,
 /// so a stock opened in one is not read again in the other. Neither calls the
 /// language model or counts against Ask's questions.
