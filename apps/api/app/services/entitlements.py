@@ -27,6 +27,11 @@ from app.models.user import User, MonthlyUsage
 from app.models.weekly_usage import WeeklyUsage
 from app.schemas.identity import AnonymousEntitlements, Entitlements
 
+# ── Paper trading bots (K3a) ───────────────────────────────────────────────────
+# Running bots per user, the same on every tier. A placeholder Jimmy may change;
+# stopped and paused bots do not count.
+PAPER_BOTS_MAX_RUNNING = 3
+
 # ── Tier capability caps (Stage 1a matrix) ────────────────────────────────────
 
 TIER_CAPS: dict[str, dict] = {
