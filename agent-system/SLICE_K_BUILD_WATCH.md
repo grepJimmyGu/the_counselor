@@ -177,6 +177,22 @@ main into it after K1 lands.
 | D26 | K5 is split. K5a (to the K1 builder): remaining performance obligation read from filings and offered to K1's ranking; the company's earnings release found in the SEC feed and linked with its date. No figures parsed from release text and no model: reading the release's words is the engine's job (J1), not Slice K's |
 | D27 | K5b, the personal question, will be a card on the company page for a stock the user holds, built from holdings and the Your trading record, shown only in the app. Not briefed yet |
 
+### K4, #461 (draft): the indicator scan's backend. Review at cd22cb6: sound, four small changes (10:05pm PST by the clock)
+
+- 14 candidates; stochastic, stochastic RSI and Williams %R left out because
+  they sit at their limits; unusual = at least this extreme on no more than
+  5% of days and in no more than 12 earlier runs.
+- Planner's check on Nvidia's real closes (2,000 sessions): as of 2026-12-24
+  nothing is unusual and the last unusual day is Dec 23; distance from the
+  200-day average −28.2% on 5.5% of days with 3 earlier runs, equal to the
+  planner's own calculation. As of 2026-12-15 three readings are unusual and
+  each is marked "too few".
+- Sent back: one reading per family in the three shown (on Dec 15 all three
+  were the same fact); "today" replaced by the as-of date; plain words for
+  the oscillator; one minus sign.
+- Only close-based readings were checked on real data; range and volume ones
+  rest on the builder's tests.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
