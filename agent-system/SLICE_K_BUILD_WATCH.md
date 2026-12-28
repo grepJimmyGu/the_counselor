@@ -193,6 +193,18 @@ main into it after K1 lands.
 - Only close-based readings were checked on real data; range and volume ones
   rest on the builder's tests.
 
+### K1, #458: merged 2026-12-27 10:33pm PST as `f14e505`
+
+Reviewed at 15bc146. GitHub's package tests, Postgres smoke test and API
+agreement passed. Its simulator build sat queued on GitHub for an hour and
+never started; the planner built that head locally with the workflow's own
+command (Xcode 27.2), which succeeded, and merged on that.
+
+| Decision | |
+|---|---|
+| D28 | For Slice K, the Linux checks must pass on GitHub. For the two iOS checks the planner accepts its own local `swift test` and the workflow's build command at the exact head when the hosted job has not started within 15 minutes; the hosted run on main stays as the backstop. Reason: the macOS queue held one build for an hour, and four branches were queued behind it |
+| D29 | The K4 scan's plain-word phrases for RSI, ADX and band width are accepted as built; they are long and Jimmy may want them shorter |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
