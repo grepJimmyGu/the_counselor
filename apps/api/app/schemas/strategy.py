@@ -312,6 +312,15 @@ class StrategyJSON(BaseModel):
     transaction_cost_bps: float = Field(5.0, ge=0)
     slippage_bps: float = Field(5.0, ge=0)
     rules: list[StrategyRule] = Field(default_factory=list)
+    # Slice L5: `custom_build` only, and only when set. With exit rules the
+    # strategy is out until `rules` are true at a close, then in until
+    # `exit_rules` are true at a close (a rule held until its own exit, as
+    # published rules are written). On a close where both are true: in, the
+    # exit wins and it goes out; out, it stays out (an entry counts only while
+    # the exit is false). Absent (None, the default, and every strategy saved
+    # before L5): `rules` alone decide each day, exactly as before. The
+    # website's read-only "WHEN OUT" text is a description and never sets this.
+    exit_rules: Optional[list[StrategyRule]] = None
     position_sizing: PositionSizing
     risk_management: RiskManagement = Field(default_factory=RiskManagement)
     cash_management: CashManagement = Field(default_factory=CashManagement)
@@ -419,6 +428,20 @@ class StrategyJSON(BaseModel):
                         f"custom_build rule {i} missing primitive_id "
                         "(every rule references a catalog primitive)"
                     )
+        # Slice L5: exit rules are a custom_build block with the same contract
+        # as `rules` (a catalog primitive each, folded left to right).
+        if self.exit_rules is not None:
+            if self.strategy_type != "custom_build":
+                raise ValueError("exit_rules apply to custom_build strategies only")
+            if not self.exit_rules:
+                raise ValueError("exit_rules, when set, must contain at least one rule")
+            for i, rule in enumerate(self.exit_rules):
+                if rule.primitive_id is None:
+                    raise ValueError(f"custom_build exit rule {i} missing primitive_id")
+                if i == 0 and rule.logic_with_prior is not None:
+                    raise ValueError("First exit rule cannot have logic_with_prior")
+                if i > 0 and rule.logic_with_prior is None:
+                    raise ValueError(f"custom_build exit rule {i} must have logic_with_prior set (AND or OR)")
         # Logic-with-prior contract — applies to ANY strategy type (not just
         # custom_build): first rule must NOT have logic_with_prior; subsequent
         # rules with logic_with_prior set are folded via the multi-rule path.

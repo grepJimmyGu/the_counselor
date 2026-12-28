@@ -62,6 +62,7 @@ from app.api.routes.options import router as options_router
 from app.api.routes.trade_plans import router as trade_plans_router
 from app.api.routes.paper_bots import router as paper_bots_router
 from app.api.routes.unusual_today import router as unusual_today_router
+from app.api.routes.classic_rules import router as classic_rules_router
 from app.api.routes.today import router as today_router
 from app.api.routes.ask import router as ask_router
 from app.api.routes.signal_primitives import router as signal_primitives_router
@@ -930,6 +931,7 @@ app.include_router(options_router)  # PRD-44 — options builder
 app.include_router(trade_plans_router)  # revamp B1 — stored trades
 app.include_router(paper_bots_router)  # K3a — paper trading bots
 app.include_router(unusual_today_router)  # L2 — "unusual today" rows
+app.include_router(classic_rules_router)  # L5 — every published rule on one stock
 app.include_router(today_router)  # revamp C1 — Today's moves and sectors
 app.include_router(ask_router)  # revamp D1 — Ask, grounded answers (off by default)
 app.include_router(insights_router)

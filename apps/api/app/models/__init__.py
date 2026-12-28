@@ -19,6 +19,7 @@ from app.models.price_bar import PriceBar
 from app.models.trade_plan import TradePlan  # noqa: F401
 from app.models.paper_bot import PaperBot, PaperBotDay, PaperBotFill  # noqa: F401
 from app.models.unusual_check import UnusualCheck  # noqa: F401
+from app.models.classic_rule_table import ClassicRuleTable  # noqa: F401
 from app.models.published_strategy import PublishedStrategy  # noqa: F401
 from app.models.robustness_job import RobustnessJob
 from app.models.saved_strategy import SavedStrategy  # noqa: F401
