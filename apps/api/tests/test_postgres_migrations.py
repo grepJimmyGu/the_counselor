@@ -645,3 +645,36 @@ def test_unusual_checks_upsert_replaces_only_an_incomplete_row():
     finally:
         db.close()
         engine.dispose()
+
+
+def test_classic_rule_tables_keep_one_table_per_stock_and_session():
+    """Slice L5: `classic_rule_tables` is created by create_all on a fresh
+    Postgres, and `store` writes once per (symbol, session): a second write of
+    the same table (two requests computing at once) stores nothing and says
+    so, counted from RETURNING at Core level (see the L2 lesson above), and
+    a newer session's table removes the older one."""
+    from datetime import date
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models.classic_rule_table import ClassicRuleTable
+    from app.schemas.classic_rules import ClassicRulesView
+    from app.services import classic_rules as svc
+
+    engine = _fresh_engine()
+    Base.metadata.create_all(bind=engine)
+    run_startup_migrations(engine)
+    maker = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    original = svc._session_local
+    svc._session_local = lambda: maker
+    try:
+        view = ClassicRulesView(symbol="ZZZ", session_date=date(2026, 12, 23), status="ready")
+        assert svc.store(view) is True
+        assert svc.store(view) is False
+        assert svc.store(view.model_copy(update={"session_date": date(2026, 12, 24)})) is True
+        with maker() as db:
+            assert [r.session_date for r in db.query(ClassicRuleTable).all()] == [date(2026, 12, 24)]
+        assert svc.stored("ZZZ", date(2026, 12, 24)).status == "ready"
+    finally:
+        svc._session_local = original
+        engine.dispose()
