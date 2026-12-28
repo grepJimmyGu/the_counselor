@@ -152,6 +152,31 @@ main into it after K1 lands.
 | D21 | K4 always shows what followed earlier runs beside the same figure for any day, and says "too few earlier cases to say anything" under 5 runs |
 | D22 | Jimmy signed in to production on the planner's simulator (iPhone 17e) at about 9:50pm PST so K1, K2, K3 and K5 can be checked on his account overnight. The planner views those screens and may deploy one paper bot; it places no order and changes no plan, setting or broker link |
 
+### K3a, #460: the paper bot's backend. Review at e70732d: passes, one addition (10:05pm PST)
+
+- How it gets the holding: the builder moved the engine's "weights for the
+  test period" step into its own method, which `run` and the bot both call,
+  so a bot's holding on a session is the last row of a backtest ending then.
+  `run(persist=False)` stores no row.
+- Planner's probe, independent of the engine: 12 stored sessions with a
+  10-for-1 split and a dividend, a holding series chosen by hand, judged in
+  two stages, each stage twice. Final value 10,943.993 by hand and in the
+  ledger; held line 11,450.00 both ways; value continuous across the split;
+  the second run of each stage judged nothing; next open recorded per fill.
+- Full backend suite 3,726 passed on the planner's machine.
+- Sent back for one thing: a switch (`paper_bots_enabled`) so the nightly job
+  and new deploys can be stopped without a deploy.
+- Not verified: Postgres (CI's job covers table creation); anything on
+  production.
+
+| Decision | |
+|---|---|
+| D23 | K3a: a sale's cost is 0.1% of the proceeds (checkable against the fill), not the engine's 0.1% of the previous close's value; the 0.0076% gap is stated on the detail page |
+| D24 | K3a: class shares with a dot (BRK.B) cannot run a bot for now; the symbol test is strict because the calendar helper reads BTCUSD as US |
+| D25 | K3a gets a switch, default on, that Jimmy can turn off on Railway |
+| D26 | K5 is split. K5a (to the K1 builder): remaining performance obligation read from filings and offered to K1's ranking; the company's earnings release found in the SEC feed and linked with its date. No figures parsed from release text and no model: reading the release's words is the engine's job (J1), not Slice K's |
+| D27 | K5b, the personal question, will be a card on the company page for a stock the user holds, built from holdings and the Your trading record, shown only in the app. Not briefed yet |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
