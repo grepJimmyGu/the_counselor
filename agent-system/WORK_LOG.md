@@ -74,7 +74,13 @@ by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 `dividend_amount` on production's ex-dividend bars.
 **Open PRs:** #399 (these docs) only.
 
-**Research agent (discussion, nothing agreed):** paper test run 2026-12-27,
+**Slice K (research agent) is being built, 2026-12-27 on.** Jimmy appointed
+the planner to run it to completion: decide, review and merge Slice K pull
+requests, with builders doing the work. Order and slices: `docs/RESEARCH_AGENT_PLAN.md`
+§9b-3. Decisions, reviews and merges: `agent-system/SLICE_K_BUILD_WATCH.md`.
+Production writes, flags and secrets stay Jimmy's.
+
+**Research agent, how it got here:** paper test run 2026-12-27,
 result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. A second test the same night (indicators and a
 trading rule, on Nvidia) is in `docs/RESEARCH_AGENT_PAPER_TEST_2.md`; it found
 the indicator route is not adjusted for share splits. Jimmy sent that to the
