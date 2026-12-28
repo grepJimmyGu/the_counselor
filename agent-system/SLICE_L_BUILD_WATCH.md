@@ -276,6 +276,18 @@ Railway variables, secrets. It ends when Slice L is done.
 - 09:52 Backend builder: nothing further assigned. Phone builder told the route
   is live; the table is its PR after L3.
 
+- 09:55 #473 (L3 and the D19 fix, head cc9273d) reviewed: merged with
+  `9a27b50` locally, `swift test` 581 passed and the build succeeded; run on
+  a real account against production. Today: "5 of your 21 stocks have
+  something new: 5 unusual at the close on Dec 24, 1 with a new filing. 6
+  aren't stocks Livermore checks." The stock page has the "Ask about
+  {SYMBOL}" row between the header and the tabs with the same mark; the three
+  cards are gone; the rest of the page is as it was.
+- 10:00 **#473 merged → `89dc85b`** at head 0151f31 (the builder merged main in; zero
+  difference in `apps/` from the tree tested here). GitHub: Postgres, iOS
+  package tests and the iOS build all ran and passed.
+- 10:00 The backend builder removed its four merged worktrees and is idle.
+
 ## Found outside Slice L
 
 - Ask's number check is loose for any item that carries many figures: a value
@@ -299,3 +311,8 @@ Railway variables, secrets. It ends when Slice L is done.
 - ETFs a user holds are in neither ticker list, so "unusual today" and the
   classic-rules table both answer "Livermore doesn't check / run the rules on
   this stock" for them. Accepted for Slice L; unassigned.
+
+- On 2026-12-24's close five of fifteen checked stocks on one account were
+  marked for the same indicator ("Average daily range"), a quiet holiday week
+  across large stocks. Plausible, not shown to be wrong; if one indicator
+  often marks many stocks at once the mark carries little. Not changed.
