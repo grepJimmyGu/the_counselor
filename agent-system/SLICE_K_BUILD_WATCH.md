@@ -262,6 +262,22 @@ quarter to 2025-12-31, ORCL's from $138B to $455B in the quarter to
 | D31 | K3b (the bot on the phone) goes to the K1 builder, who built its backend. Bots are created only from K2's result screen; they live in the Plans tab in their own section "Paper bots · made-up money", absent when there are none; unseen simulated trades show on the bot's row and are not added to the tab's badge, which is for real reminders |
 | D32 | The deploy sheet states: made-up money; judged after each close at the closing price; a real order after the close would get the next open; in-app only; at most three |
 
+### K4, #461: merged 2026-12-27 11:22pm PST as `5d9c949`
+
+At 6b3cde7: the scan's backend line for line the 5323fc9 reviewed (one
+reading per family, dated nothing-unusual line, plain words, one minus
+sign); the phone card and reading screen read from the PR's screenshots;
+backend 3,785, phone 538, simulator build passed on the planner's machine;
+both Linux checks passed on GitHub. Also in it: one shared view that keeps a
+money figure on one line, used by K1's card, K2's outcome line and K4; and
+the K4 card with the "Test a rule" row moved up the Price section (D30). A
+fixed line under "What followed": it is not a forecast and the cases overlap.
+
+| Decision | |
+|---|---|
+| D33 | K5b ("this stock and you") goes to the K2/K4 builder. A card on the Price section, only for a signed-in user who holds or has traded the stock: share of the account first, cost against price, the prices they set, their own record with the stock. Facts with dates only; nothing about tax, account type or horizon unless the data is there; no word that judges the size of a position; the data never leaves the app or enters a log, an event or a fixture |
+| D34 | K5b must not trigger a fresh broker read when a company page opens; it shows the read time it has and says when that is over a day old |
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
