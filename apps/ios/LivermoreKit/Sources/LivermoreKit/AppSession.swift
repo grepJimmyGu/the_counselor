@@ -105,6 +105,7 @@ public final class AppSession {
     public let recentOverviews = RecentValues<CompanyOverview>()
     public let recentTrends = RecentValues<CompanyTrend>()
     public let recentFilings = RecentValues<FilingAnalysis>()
+    public let recentSignalScans = RecentValues<SignalScan>()
 
     /// Exits waiting on a decision and unread notices.
     public let inbox: ActionInbox
@@ -546,6 +547,7 @@ public final class AppSession {
         recentOverviews.removeAll()
         recentTrends.removeAll()
         recentFilings.removeAll()
+        recentSignalScans.removeAll()
     }
 
     /// Loads the plan tier. A 401 here means the stored token has expired

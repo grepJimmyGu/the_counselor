@@ -70,6 +70,8 @@ filter:
     - /api/data/intraday/{symbol}
     # Quarterly filing analysis (10-Q / 10-K)
     - /api/company/{symbol}/filings
+    # What is unusual in its trend and indicators (Slice K4)
+    - /api/company/{symbol}/signal-scan
     # Options builder (PRD-44)
     - /api/options/{symbol}/chain
     - /api/options/plans
