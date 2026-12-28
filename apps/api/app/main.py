@@ -59,6 +59,7 @@ from app.api.routes.signals import router as signals_router
 from app.api.routes.notifications import router as notifications_router
 from app.api.routes.options import router as options_router
 from app.api.routes.trade_plans import router as trade_plans_router
+from app.api.routes.paper_bots import router as paper_bots_router
 from app.api.routes.today import router as today_router
 from app.api.routes.ask import router as ask_router
 from app.api.routes.signal_primitives import router as signal_primitives_router
@@ -621,6 +622,22 @@ def _start_scheduler() -> None:
             coalesce=True,
             misfire_grace_time=120,
         )
+        # Paper trading bots (K3a): judge each running bot on the session
+        # that just closed, at 18:30 and 21:30 New York time, and again at
+        # 08:00 the next morning to catch up a session whose bar came late.
+        # Idempotent per (bot, session); see app/jobs/paper_bot_job.py.
+        # Not scheduled at all while PAPER_BOTS_ENABLED is false.
+        from app.jobs.paper_bot_job import PAPER_BOT_SCHEDULE, judge_paper_bots
+        for job_id, days, hour, minute in (PAPER_BOT_SCHEDULE if get_settings().paper_bots_enabled else ()):
+            scheduler.add_job(
+                judge_paper_bots, "cron",
+                day_of_week=days, hour=hour, minute=minute,
+                timezone="America/New_York",
+                id=job_id,
+                max_instances=1,
+                coalesce=True,
+                misfire_grace_time=3600,
+            )
         scheduler.start()
     except Exception as exc:
         logger.warning("APScheduler failed to start: %s", exc)
@@ -891,6 +908,7 @@ app.include_router(filings_router)
 app.include_router(agent_router)
 app.include_router(options_router)  # PRD-44 — options builder
 app.include_router(trade_plans_router)  # revamp B1 — stored trades
+app.include_router(paper_bots_router)  # K3a — paper trading bots
 app.include_router(today_router)  # revamp C1 — Today's moves and sectors
 app.include_router(ask_router)  # revamp D1 — Ask, grounded answers (off by default)
 app.include_router(insights_router)

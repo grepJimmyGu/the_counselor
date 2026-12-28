@@ -74,6 +74,81 @@ class BacktestRunRequest(BaseModel):
     template_id: Optional[str] = None
 
 
+class SummaryLeg(BaseModel):
+    """One line of the comparison: the rule, or the stock held throughout."""
+    ending_value: float
+    yearly_rate: Optional[float] = None
+    # "engine": the engine's own annualised figure (the stored metrics);
+    # "summary": worked out here because the engine had none.
+    yearly_rate_source: Optional[str] = None
+    # Deepest drop from a running high, as a negative fraction (-0.418).
+    largest_fall: Optional[float] = None
+    largest_fall_peak_date: Optional[date] = None
+    largest_fall_trough_date: Optional[date] = None
+
+
+class SummaryTrade(BaseModel):
+    entry_date: date
+    exit_date: date
+    return_pct: float
+
+
+class SummaryOpenTrade(BaseModel):
+    """A position still held on the last bar: not a finished trade."""
+    entry_date: date
+    return_so_far: float
+
+
+class SummaryTrades(BaseModel):
+    """Finished trades only (`open_trade` is separate)."""
+    finished: int
+    gained: int
+    lost: int                       # returned zero or less, after costs
+    median_return: Optional[float] = None
+    best: Optional[SummaryTrade] = None
+    worst: Optional[SummaryTrade] = None
+
+
+class SummaryYear(BaseModel):
+    year: int
+    rule: float
+    held: Optional[float] = None
+    # The test covers only part of this calendar year.
+    partial: bool = False
+
+
+class BacktestSummary(BaseModel):
+    """A plain summary of a one-stock test (Slice K2). Arithmetic on this
+    result only; see app/services/backtester/summary.py. A None figure has
+    its reason in `unavailable` under the same key."""
+    symbol: str
+    first_date: date
+    last_date: date
+    starting_value: float
+    rule: SummaryLeg
+    held: Optional[SummaryLeg] = None
+    share_of_days_holding: float
+    trades: SummaryTrades
+    open_trade: Optional[SummaryOpenTrade] = None
+    two_best: list[SummaryTrade] = []
+    # The two best finished trades' share of the rule's growth:
+    # (ln(1+r1) + ln(1+r2)) / ln(ending / starting). Above 1 when the other
+    # trades lost overall.
+    concentration: Optional[float] = None
+    years: list[SummaryYear] = []
+    # Years the rule ended more than half a point below holding, and years
+    # within half a point either way (a year fully in the stock differs
+    # from holding only by its costs).
+    years_trailed: Optional[int] = None
+    years_level: Optional[int] = None
+    in_stock_at_end: bool
+    in_stock_or_cash_since: date
+    transaction_cost_bps: float
+    slippage_bps: float
+    held_costs_note: str
+    unavailable: dict[str, str] = {}
+
+
 class BacktestResult(BaseModel):
     backtest_id: str
     strategy_json: StrategyJSON
@@ -107,3 +182,6 @@ class BacktestResult(BaseModel):
     # frame. An all-zero row is a meaningful answer (fully in cash) and is
     # returned as-is rather than collapsed to None.
     current_weights: Optional[dict[str, float]] = None
+    # A plain summary for a one-stock test (Slice K2); None for anything
+    # else and for results stored before it existed.
+    summary: Optional[BacktestSummary] = None

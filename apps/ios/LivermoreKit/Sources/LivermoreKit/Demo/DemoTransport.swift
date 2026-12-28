@@ -554,6 +554,17 @@ struct DemoTransport: ClientTransport {
         if let reply = DemoData.replies[operationID] {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(reply))
         }
+        // "Test a rule" (Slice K2): a stored result, run by the real engine on
+        // a made-up NVIDIA-shaped price path, so the screen can be seen
+        // without a network. Any rule and stock gets the same sample, and the
+        // app's sample-data notice says so.
+        if operationID == "run_backtest_api_backtest_run_post"
+            || operationID == "anonymous_backtest_run_api_anonymous_backtest_run_post",
+           DemoTrades.arguments.contains("-demoRuleTest"),
+           let url = Bundle.module.url(forResource: "rule-test-nvda", withExtension: "json"),
+           let data = try? Data(contentsOf: url) {
+            return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
+        }
         // Filing analysis: the backend's answer on the SEC's real figures,
         // fetched 2026-12-27, so the screen can be seen without a network.
         // NVIDIA has a lead (days of sales uncollected); Costco has none, so
