@@ -1005,6 +1005,10 @@
       "title": "Years",
       "type": "array"
      },
+     "years_level": {
+      "title": "Years Level",
+      "type": "integer"
+     },
      "years_trailed": {
       "title": "Years Trailed",
       "type": "integer"
@@ -11438,6 +11442,10 @@
      "yearly_rate": {
       "title": "Yearly Rate",
       "type": "number"
+     },
+     "yearly_rate_source": {
+      "title": "Yearly Rate Source",
+      "type": "string"
      }
     },
     "required": [

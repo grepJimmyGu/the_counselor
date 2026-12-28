@@ -40,6 +40,12 @@ from app.schemas.backtest import (
 )
 
 HELD_COSTS_NOTE = "The held line has no trading costs; the rule's line pays them on every trade."
+# A calendar year counts as trailing only when the rule ended it more than
+# this far below holding; within it either way, the two are level. A year in
+# the stock throughout trails only by its costs (about 0.1%), and counting it
+# called the rule lower in years it simply matched (7 of 11 for NVDA's 200-day
+# rule against an honest 5).
+LEVEL_POINTS = 0.005
 
 
 def _yearly_rate(start: float, end: float, first: date, last: date) -> Optional[float]:
@@ -66,12 +72,20 @@ def _largest_fall(curve: Sequence[CurvePoint]) -> Tuple[Optional[float], Optiona
     return worst, worst_peak, worst_trough
 
 
-def _leg(curve: Sequence[CurvePoint], start: float) -> SummaryLeg:
+def _leg(curve: Sequence[CurvePoint], start: float, engine_rate: Optional[float]) -> SummaryLeg:
+    """One line. Its yearly rate is the engine's own annualised figure when
+    there is one, so the phone, the website and the stored metrics never
+    disagree; worked out here only where the engine has none."""
     first, last = curve[0], curve[-1]
     fall, peak, trough = _largest_fall(curve)
+    if engine_rate is not None and math.isfinite(engine_rate):
+        rate, source = engine_rate, "engine"
+    else:
+        rate, source = _yearly_rate(start, last.value, first.date, last.date), "summary"
     return SummaryLeg(
         ending_value=last.value,
-        yearly_rate=_yearly_rate(start, last.value, first.date, last.date),
+        yearly_rate=rate,
+        yearly_rate_source=source if rate is not None else None,
         largest_fall=fall,
         largest_fall_peak_date=peak,
         largest_fall_trough_date=trough,
@@ -104,11 +118,12 @@ def build_summary(result: BacktestResult) -> Optional[BacktestSummary]:
     first_date, last_date = curve[0].date, curve[-1].date
     unavailable: Dict[str, str] = {}
 
-    rule = _leg(curve, start)
+    metrics = result.metrics
+    rule = _leg(curve, start, metrics.annualized_return)
     held: Optional[SummaryLeg] = None
     held_curve = result.buy_and_hold_curve
     if held_curve:
-        held = _leg(held_curve, start)
+        held = _leg(held_curve, start, metrics.buy_and_hold_annualized_return)
     else:
         unavailable["held"] = "No held-throughout line for this test."
 
@@ -149,6 +164,7 @@ def build_summary(result: BacktestResult) -> Optional[BacktestSummary]:
     # Calendar years, rule against held.
     years: List[SummaryYear] = []
     years_trailed: Optional[int] = None
+    years_level: Optional[int] = None
     rule_years = _year_returns(curve, start)
     if held_curve:
         held_years = _year_returns(held_curve, start)
@@ -159,10 +175,13 @@ def build_summary(result: BacktestResult) -> Optional[BacktestSummary]:
                 year == last_date.year and last_date < date(year, 12, 24))
             years.append(SummaryYear(year=year, rule=rule_years[year], held=held_years.get(year),
                                      partial=partial))
-        years_trailed = sum(1 for y in years if y.held is not None and y.rule < y.held)
+        compared = [y for y in years if y.held is not None]
+        years_trailed = sum(1 for y in compared if y.rule < y.held - LEVEL_POINTS)
+        years_level = sum(1 for y in compared if abs(y.rule - y.held) <= LEVEL_POINTS)
     else:
         years = [SummaryYear(year=y, rule=r, held=None, partial=False) for y, r in sorted(rule_years.items())]
         unavailable["years_trailed"] = "No held-throughout line for this test."
+        unavailable["years_level"] = "No held-throughout line for this test."
 
     # In the stock or in cash at the end, and since when.
     if open_trade is not None:
@@ -193,6 +212,7 @@ def build_summary(result: BacktestResult) -> Optional[BacktestSummary]:
         concentration=concentration,
         years=years,
         years_trailed=years_trailed,
+        years_level=years_level,
         in_stock_at_end=in_stock,
         in_stock_or_cash_since=since,
         transaction_cost_bps=float(strategy.transaction_cost_bps),

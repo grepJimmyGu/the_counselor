@@ -78,6 +78,9 @@ class SummaryLeg(BaseModel):
     """One line of the comparison: the rule, or the stock held throughout."""
     ending_value: float
     yearly_rate: Optional[float] = None
+    # "engine": the engine's own annualised figure (the stored metrics);
+    # "summary": worked out here because the engine had none.
+    yearly_rate_source: Optional[str] = None
     # Deepest drop from a running high, as a negative fraction (-0.418).
     largest_fall: Optional[float] = None
     largest_fall_peak_date: Optional[date] = None
@@ -133,7 +136,11 @@ class BacktestSummary(BaseModel):
     # trades lost overall.
     concentration: Optional[float] = None
     years: list[SummaryYear] = []
+    # Years the rule ended more than half a point below holding, and years
+    # within half a point either way (a year fully in the stock differs
+    # from holding only by its costs).
     years_trailed: Optional[int] = None
+    years_level: Optional[int] = None
     in_stock_at_end: bool
     in_stock_or_cash_since: date
     transaction_cost_bps: float

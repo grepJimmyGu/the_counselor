@@ -105,7 +105,7 @@ struct RuleTestTests {
                  {"entry_date":"2023-01-12","exit_date":"2025-01-27","return_pct":6.01}],
      "concentration":0.7313,
      "years":[{"year":2016,"rule":1.2,"held":2.2,"partial":false},{"year":2017,"rule":0.8,"held":0.8,"partial":false}],
-     "years_trailed":1,"in_stock_at_end":false,"in_stock_or_cash_since":"2026-11-18",
+     "years_trailed":1,"years_level":1,"in_stock_at_end":false,"in_stock_or_cash_since":"2026-11-18",
      "transaction_cost_bps":5,"slippage_bps":5,
      "held_costs_note":"The held line has no trading costs; the rule's line pays them on every trade.",
      "unavailable":{}}
@@ -131,7 +131,7 @@ struct RuleTestTests {
         #expect(behind["Trades"] == "17 finished: 8 gained, 9 lost")
         #expect(behind["The middle trade"] == "-1.4%")
         #expect(behind["From the two best trades"] == "73% of the rule's growth (+670.0% from Jan 4, 2016, +601.0% from Jan 12, 2023)")
-        #expect(behind["Years the rule ended lower than holding"] == "1 of 2 calendar years")
+        #expect(behind["Years the rule ended lower than holding"] == "Lower in 1 of 2 calendar years, about level in 1")
         #expect(behind["Now"] == "In cash since Nov 18, 2026")
         #expect(o.costs == "Each trade pays 0.05% in costs and 0.05% in slippage.")
         #expect(o.heldCosts.contains("no trading costs"))

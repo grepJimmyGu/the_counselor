@@ -305,9 +305,12 @@ public enum RuleTest {
             ))
         }
         if let trailed = summary.yearsTrailed {
+            // Lower means more than half a point below holding; a year in
+            // the stock throughout differs only by its costs and is level.
             let years = summary.years?.count ?? 0
-            behind.append(Fact(label: "Years the rule ended lower than holding",
-                               value: "\(trailed) of \(years) calendar \(years == 1 ? "year" : "years")"))
+            var value = "Lower in \(trailed) of \(years) calendar \(years == 1 ? "year" : "years")"
+            if let level = summary.yearsLevel, level > 0 { value += ", about level in \(level)" }
+            behind.append(Fact(label: "Years the rule ended lower than holding", value: value))
         }
         if let open = summary.openTrade {
             behind.append(Fact(label: "Now",
