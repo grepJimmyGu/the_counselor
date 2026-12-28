@@ -387,11 +387,34 @@ struct FilingAnalysisTests {
         #expect(try #require(analysis.metric("diluted_shares")).formatted(24_285_000_000) == "24.29B")
     }
 
-    @Test("the sample account serves NVIDIA's filing analysis from its bundled copy")
+    @Test("the sample account serves NVIDIA's filing analysis from its bundled copy, with its lead")
     func demo() async throws {
         let analysis = try await AppSession.demo().research.filings("nvda")
         #expect(analysis.symbol == "NVDA")
-        #expect(analysis.latest.value("revenue") == 96_221_000_000)
+        #expect(analysis.latest.periodEnd == "2026-10-25")
+        #expect(analysis.latest.value("revenue") == 115_844_000_000)
+        let lead = try #require(analysis.lead)
+        #expect(lead.key == "days_sales_outstanding")
+        #expect(lead.sentence == "Receivables were 63.7 days of sales at 25 Oct 2026, the highest of the last nine quarters; a year earlier they were 53.3.")
+        #expect(lead.periodEnd == "2026-10-25" && lead.comparedPeriodEnd == "2025-10-26")
+        #expect(lead.form == "10-Q" && lead.filed != nil)
+        #expect(lead.filingUrl?.hasPrefix("https://www.sec.gov/Archives/edgar/data/1045810/") == true)
+        #expect((analysis.alsoUnusual ?? []).map(\.key) == ["net_cash"])
+        #expect(analysis.nothingUnusual == nil)
+    }
+
+    @Test("the sample account's Costco has no lead and says nothing is far from its last eight")
+    func demoNothingUnusual() async throws {
+        let analysis = try await AppSession.demo().research.filings("cost")
+        #expect(analysis.lead == nil)
+        #expect((analysis.alsoUnusual ?? []).isEmpty)
+        #expect(analysis.nothingUnusual == "Nothing in the latest quarter is far from its last eight.")
+    }
+
+    @Test("a response from before the lead existed still decodes, with no lead")
+    func decodesWithoutLead() async throws {
+        let analysis = try await load()
+        #expect(analysis.lead == nil && analysis.alsoUnusual == nil && analysis.nothingUnusual == nil)
     }
 
     @Test("a company with no quarterly filings is unavailable, with the backend's reason")

@@ -3432,6 +3432,13 @@
    },
    "FilingAnalysisResponse": {
     "properties": {
+     "also_unusual": {
+      "items": {
+       "$ref": "#/components/schemas/FilingUnusual"
+      },
+      "title": "Also Unusual",
+      "type": "array"
+     },
      "cik": {
       "title": "Cik",
       "type": "string"
@@ -3454,12 +3461,19 @@
      "latest": {
       "$ref": "#/components/schemas/FilingQuarter"
      },
+     "lead": {
+      "$ref": "#/components/schemas/FilingUnusual"
+     },
      "metrics": {
       "items": {
        "$ref": "#/components/schemas/FilingMetric"
       },
       "title": "Metrics",
       "type": "array"
+     },
+     "nothing_unusual": {
+      "title": "Nothing Unusual",
+      "type": "string"
      },
      "quarters": {
       "items": {
@@ -3626,6 +3640,96 @@
      "period_end"
     ],
     "title": "FilingQuarter",
+    "type": "object"
+   },
+   "FilingUnusual": {
+    "description": "A figure in the latest quarter far from the company's own last eight.\n\nRanked by how far it moved from the same quarter a year earlier, plus how\nfar outside its prior range it sits, measured in that range (see\n`filing_financials.rank_unusual`). Facts and dates only.",
+    "properties": {
+     "compared_period_end": {
+      "title": "Compared Period End",
+      "type": "string"
+     },
+     "compared_value": {
+      "title": "Compared Value",
+      "type": "number"
+     },
+     "compared_with": {
+      "title": "Compared With",
+      "type": "string"
+     },
+     "event": {
+      "default": false,
+      "title": "Event",
+      "type": "boolean"
+     },
+     "extreme": {
+      "title": "Extreme",
+      "type": "string"
+     },
+     "filed": {
+      "title": "Filed",
+      "type": "string"
+     },
+     "filing_url": {
+      "title": "Filing Url",
+      "type": "string"
+     },
+     "form": {
+      "title": "Form",
+      "type": "string"
+     },
+     "gap": {
+      "title": "Gap",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "period_end": {
+      "title": "Period End",
+      "type": "string"
+     },
+     "quarter_label": {
+      "title": "Quarter Label",
+      "type": "string"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "unit": {
+      "title": "Unit",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "unit",
+     "value",
+     "compared_with",
+     "compared_value",
+     "compared_period_end",
+     "gap",
+     "score",
+     "quarter_label",
+     "period_end",
+     "sentence"
+    ],
+    "title": "FilingUnusual",
     "type": "object"
    },
    "FinancialCheckSection": {

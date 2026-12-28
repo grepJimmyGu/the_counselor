@@ -181,6 +181,28 @@ class Finding:
 
 
 @dataclass
+class UnusualFact:
+    """One figure in the latest quarter, against the same quarter a year before."""
+    key: str
+    label: str
+    unit: str                        # usd | percent | days | ratio | shares
+    value: float
+    compared_with: str               # "the same quarter a year earlier"
+    compared_value: float
+    compared_period_end: date
+    gap: str                         # "up 17.7 points from a year earlier"
+    score: float
+    extreme: Optional[str]           # "highest" | "lowest" of the quarters shown, when true
+    event: bool                      # a one-quarter event (a buyback, new debt), said with its size
+    quarter_label: str
+    period_end: date
+    form: Optional[str]
+    filed: Optional[date]
+    filing_url: Optional[str]
+    sentence: str
+
+
+@dataclass
 class FilingAnalysis:
     symbol: str
     company_name: str
@@ -188,6 +210,9 @@ class FilingAnalysis:
     quarters: list[Quarter]          # oldest first
     metrics: list[MetricTrend]
     findings: list[Finding]
+    lead: Optional[UnusualFact] = None
+    also_unusual: list[UnusualFact] = field(default_factory=list)
+    nothing_unusual: Optional[str] = None
 
 
 # ── Reading the facts ────────────────────────────────────────────────────────
@@ -875,6 +900,296 @@ def build_findings(quarters: list[Quarter]) -> list[Finding]:
     return findings
 
 
+# ── The one fact furthest from the company's own history ─────────────────────
+#
+# Each candidate is a figure that does not grow just because the business
+# does: a margin, a share of revenue, a day count, debt or net cash as a share
+# of total assets, the share count. Raw revenue, profit, receivables,
+# inventory and cash are never candidates (they rise with a growing company;
+# their ratios stand in for them), and nor is any LENGTH_DEPENDENT flow.
+#
+# The score, for the latest quarter Q against the eight before it:
+#
+#     score = (|Q − the same quarter a year earlier| + how far Q sits outside
+#              the range of the eight prior quarters) / that range
+#
+# The year-earlier reference keeps a season from winning (Apple's December
+# quarter is set against last December, not September). Scaling by the
+# metric's own range measures it against its own history, not other
+# companies or a fixed line. A metric moving in a straight line scores 0.71
+# (4/7 + 1/7), so steady growth or decline stays under the cut-off; a figure
+# has to have moved a whole range's worth from a year earlier to lead.
+#
+# The range is floored (UNUSUAL_RANGE_FLOOR), so a figure that has barely
+# moved for two years cannot score high on a small wobble.
+UNUSUAL_CUTOFF = 1.0             # to lead
+ALSO_UNUSUAL_CUTOFF = 0.75       # to sit beneath the lead: past what a steady trend scores (0.71)
+ALSO_UNUSUAL_MAX = 2
+# Materiality: the amount a figure is about (the inventory, the receivables,
+# a year of capital spending or buybacks at the quarter's rate, the debt or
+# cash) must be at least this share of total assets, now or a year earlier.
+# 2% keeps Microsoft's $1.8B of inventory (0.3% of its assets) from leading
+# on a jump in "days of inventory", and keeps every line that matters to the
+# balance sheet in.
+UNUSUAL_MATERIAL_SHARE_OF_ASSETS = 0.02
+UNUSUAL_MIN_PRIOR_QUARTERS = 6   # known values among the prior quarters before a range means anything
+# The share-count floor is 5% of the count: a count that has moved less than
+# that in two years is routine buyback or dilution, not news.
+UNUSUAL_RANGE_FLOOR = {"percent": 0.02, "days": 5.0, "ratio": 0.20, "assets_share": 0.02, "shares": 0.05}
+# Buybacks are said as an event when the quarter's are at least this multiple
+# of the largest in the prior quarters shown.
+BUYBACK_EVENT_MULTIPLE = 2.0
+# A debt change in the latest quarter is said as an event when the quarter's
+# step is at least this large and is most of the change from a year earlier.
+DEBT_EVENT_STEP = 0.20
+
+_NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+_MINUS = "\u2212"
+
+
+def _per_year(q: Quarter, key: str) -> Optional[float]:
+    value = q.get(key)
+    return value * 365 / q.days if value is not None and q.days else None
+
+
+def _share_of_assets(q: Quarter, key: str) -> Optional[float]:
+    value, assets = q.get(key), q.get("total_assets")
+    return value / assets if value is not None and assets and assets > 0 else None
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    key: str
+    label: str
+    unit: str                    # what is shown: usd | percent | days | ratio | shares
+    scale: str                   # which range floor: percent | days | ratio | assets_share | shares
+    flow: bool                   # built from flows: the year-earlier quarter must be the same length
+    family: str                  # facts that are one fact said twice; only the higher scorer is kept
+    shown: object                # Quarter -> the figure stated
+    scored: object               # Quarter -> the figure ranked
+    behind: object               # Quarter -> the amount it is about, for the materiality floor; None = always material
+
+
+def _ratio_of(numerator: str, denominator: str):
+    return lambda q: _ratio(q.get(numerator), q.get(denominator))
+
+
+def _net_cash_behind(q: Quarter) -> Optional[float]:
+    parts = [abs(q.get(key)) for key in ("cash_and_investments", "debt") if q.get(key) is not None]
+    return max(parts) if parts else None
+
+
+_CANDIDATES: list[_Candidate] = [
+    _Candidate("gross_margin", "Gross margin", "percent", "percent", True, "gross_margin",
+               lambda q: q.get("gross_margin"), lambda q: q.get("gross_margin"), lambda q: _per_year(q, "revenue")),
+    _Candidate("operating_margin", "Operating margin", "percent", "percent", True, "operating_margin",
+               lambda q: q.get("operating_margin"), lambda q: q.get("operating_margin"), lambda q: _per_year(q, "revenue")),
+    _Candidate("net_margin", "Net margin", "percent", "percent", True, "net_margin",
+               lambda q: q.get("net_margin"), lambda q: q.get("net_margin"), lambda q: _per_year(q, "revenue")),
+    _Candidate("free_cash_flow_margin", "Free cash flow ÷ revenue", "percent", "percent", True, "free_cash_flow_margin",
+               lambda q: q.get("free_cash_flow_margin"), lambda q: q.get("free_cash_flow_margin"),
+               lambda q: _per_year(q, "revenue")),
+    _Candidate("cash_conversion", "Operating cash flow ÷ net income", "ratio", "ratio", True, "cash_conversion",
+               lambda q: q.get("cash_conversion"), lambda q: q.get("cash_conversion"),
+               lambda q: _per_year(q, "net_income")),
+    _Candidate("capital_expenditure_share", "Capital spending ÷ revenue", "percent", "percent", True, "capital_expenditure",
+               _ratio_of("capital_expenditure", "revenue"), _ratio_of("capital_expenditure", "revenue"),
+               lambda q: _per_year(q, "capital_expenditure")),
+    _Candidate("buybacks", "Buybacks", "usd", "percent", True, "buybacks",
+               lambda q: q.get("buybacks"), _ratio_of("buybacks", "revenue"), lambda q: _per_year(q, "buybacks")),
+    _Candidate("stock_compensation_share", "Stock compensation ÷ revenue", "percent", "percent", True, "stock_compensation",
+               lambda q: q.get("stock_compensation_share"), lambda q: q.get("stock_compensation_share"),
+               lambda q: _per_year(q, "stock_compensation")),
+    _Candidate("days_sales_outstanding", "Days of sales uncollected", "days", "days", False, "receivables",
+               lambda q: q.get("days_sales_outstanding"), lambda q: q.get("days_sales_outstanding"),
+               lambda q: q.get("receivables")),
+    _Candidate("days_inventory", "Days of inventory", "days", "days", False, "inventory",
+               lambda q: q.get("days_inventory"), lambda q: q.get("days_inventory"), lambda q: q.get("inventory")),
+    _Candidate("debt", "Debt", "usd", "assets_share", False, "debt",
+               lambda q: q.get("debt"), lambda q: _share_of_assets(q, "debt"), lambda q: q.get("debt")),
+    _Candidate("net_cash", "Net cash (cash less debt)", "usd", "assets_share", False, "debt",
+               lambda q: q.get("net_cash"), lambda q: _share_of_assets(q, "net_cash"), _net_cash_behind),
+    _Candidate("diluted_shares", "Diluted shares", "shares", "shares", False, "diluted_shares",
+               lambda q: q.get("diluted_shares"), lambda q: q.get("diluted_shares"), lambda q: None),
+]
+
+
+def _when(day: date) -> str:
+    return f"{day.day} {day.strftime('%b %Y')}"
+
+
+def _signed_money(value: float) -> str:
+    text = _money(abs(value))
+    return f"{_MINUS}{text}" if value < 0 else f"+{text}"
+
+
+def _share_count(value: float) -> str:
+    return f"{value / 1e9:.2f}B" if value >= 1e9 else f"{value / 1e6:.0f}M"
+
+
+def _shown(candidate: _Candidate, value: float) -> str:
+    if candidate.unit == "percent":
+        return _pct(value)
+    if candidate.unit == "days":
+        return f"{value:.1f} days"
+    if candidate.unit == "ratio":
+        return f"{value:.2f} times"
+    if candidate.unit == "shares":
+        return _share_count(value)
+    if candidate.key == "net_cash":
+        return _signed_money(value)
+    return _money(value)
+
+
+def _gap(candidate: _Candidate, now: float, then: float) -> str:
+    change = now - then
+    if candidate.unit == "percent":
+        return f"{_moved(change)} {_points(change)} from a year earlier" if abs(change) >= 0.0005 \
+            else "unchanged from a year earlier"
+    if candidate.unit == "days":
+        return f"{abs(change):.1f} days {'more' if change > 0 else 'fewer'} than a year earlier"
+    if candidate.unit == "ratio":
+        return f"{_moved(change)} {abs(change):.2f} from a year earlier"
+    if candidate.unit == "shares":
+        relative = now / then - 1 if then else 0.0
+        return f"{abs(relative) * 100:.1f}% {'more' if relative > 0 else 'fewer'} than a year earlier"
+    return f"{_money(abs(change))} {'higher' if change > 0 else 'lower'} than a year earlier"
+
+
+def _unusual_sentence(candidate: _Candidate, quarters: list[Quarter],
+                      now: float, then: float, extreme: Optional[str]) -> tuple[str, bool]:
+    """Facts and dates only: the figure, its date, the figure a year before."""
+    now_q, then_q, prior_q, count = quarters[-1], quarters[-5], quarters[-2], len(quarters)
+    at = f"at {_when(now_q.period_end)}"
+    during = f"in the quarter to {_when(now_q.period_end)}"
+    tail = f", the {extreme} of the last {_NUMBER_WORDS.get(count, str(count))} quarters" if extreme else ""
+    event = False
+    if candidate.key == "buybacks":
+        earlier = [q.get("buybacks") for q in quarters[:-1] if q.get("buybacks") is not None]
+        event = bool(earlier) and now >= BUYBACK_EVENT_MULTIPLE * max(earlier) and now > 0
+        return (f"{_money(now)} of stock was bought back {during}{tail}; "
+                f"in the same quarter a year earlier it was {_money(then)}.", event)
+    if candidate.key == "diluted_shares":
+        return (f"Diluted shares were {_share_count(now)} {during}, "
+                f"{_gap(candidate, now, then).replace(' than a year earlier', '')} than a year earlier "
+                f"({_share_count(then)}){tail}.", event)
+    if candidate.unit == "percent":
+        subject = {"gross_margin": "Gross margin was", "operating_margin": "Operating margin was",
+                   "net_margin": "Net margin was"}.get(candidate.key)
+        if subject:
+            head = f"{subject} {_pct(now)} {during}"
+        else:
+            noun = {"free_cash_flow_margin": "Free cash flow", "capital_expenditure_share": "Capital spending",
+                    "stock_compensation_share": "Stock compensation"}[candidate.key]
+            head = f"{noun} was {_pct(now)} of revenue {during}"
+        return f"{head}{tail}; in the same quarter a year earlier it was {_pct(then)}.", event
+    if candidate.key == "cash_conversion":
+        return (f"Operating cash flow was {now:.2f} times net income {during}{tail}; "
+                f"in the same quarter a year earlier it was {then:.2f} times.", event)
+    if candidate.key == "days_sales_outstanding":
+        return (f"Receivables were {now:.1f} days of sales {at}{tail}; a year earlier they were {then:.1f}.", event)
+    if candidate.key == "days_inventory":
+        return (f"Inventory was {now:.1f} days of cost of sales {at}{tail}; a year earlier it was {then:.1f}.", event)
+    if candidate.key == "net_cash":
+        sentence = f"Cash less debt was {_signed_money(now)} {at}{tail}; a year earlier it was {_signed_money(then)}."
+        # When debt is most of the change, the two debt figures are stated too.
+        debt_now_v, debt_then_v = now_q.get("debt"), then_q.get("debt")
+        if debt_now_v is not None and debt_then_v is not None and \
+                abs(debt_now_v - debt_then_v) >= 0.5 * abs(now - then) > 0:
+            sentence += f" Debt was {_money(debt_now_v)}, against {_money(debt_then_v)} a year earlier."
+    else:
+        sentence = f"Debt was {_money(now)} {at}{tail}; a year earlier it was {_money(then)}."
+    # New debt (or debt repaid) in this quarter is an event: say its size.
+    debt_now, debt_before, debt_then = now_q.get("debt"), (prior_q.get("debt") if prior_q else None), then_q.get("debt")
+    if debt_now is not None and debt_before and debt_then is not None:
+        step = debt_now - debt_before
+        if abs(step) / debt_before >= DEBT_EVENT_STEP and abs(step) >= 0.5 * abs(debt_now - debt_then):
+            event = True
+            sentence += f" Debt {'rose' if step > 0 else 'fell'} {_money(abs(step))} in the quarter."
+    return sentence, event
+
+
+def rank_unusual(quarters: list[Quarter]) -> list[UnusualFact]:
+    """Every candidate the latest quarter can be scored on, furthest first.
+
+    Deterministic: ties keep the order of `_CANDIDATES`, and scores are
+    rounded before sorting so float noise cannot swap two equal figures."""
+    if len(quarters) < 5:
+        return []
+    now_q, then_q, prior_q = quarters[-1], quarters[-5], quarters[-2]
+    count = len(quarters)
+    ranked: list[tuple[float, int, UnusualFact]] = []
+    for order, candidate in enumerate(_CANDIDATES):
+        if candidate.flow and not comparable_lengths(now_q.days, then_q.days):
+            continue
+        scored = [candidate.scored(q) for q in quarters]
+        now_s, then_s = scored[-1], scored[-5]
+        prior = [value for value in scored[:-1] if value is not None]
+        if now_s is None or then_s is None or len(prior) < UNUSUAL_MIN_PRIOR_QUARTERS:
+            continue
+        now, then = candidate.shown(now_q), candidate.shown(then_q)
+        if now is None or then is None:
+            continue
+        behind_now, behind_then = candidate.behind(now_q), candidate.behind(then_q)
+        if candidate.scale != "shares":
+            assets = [q.get("total_assets") for q in (now_q, then_q)]
+            material = any(
+                amount is not None and total and total > 0
+                and abs(amount) / total >= UNUSUAL_MATERIAL_SHARE_OF_ASSETS
+                for amount, total in zip((behind_now, behind_then), assets)
+            )
+            if not material:
+                continue
+        floor = UNUSUAL_RANGE_FLOOR[candidate.scale]
+        if candidate.scale == "shares":
+            floor *= abs(now_s)
+        spread = max(max(prior) - min(prior), floor)
+        outside = max(0.0, now_s - max(prior), min(prior) - now_s)
+        score = round((abs(now_s - then_s) + outside) / spread, 4)
+
+        shown_series = [value for value in (candidate.shown(q) for q in quarters) if value is not None]
+        extreme = None
+        if len(shown_series) == count:
+            if now == max(shown_series) and shown_series.count(now) == 1:
+                extreme = "highest"
+            elif now == min(shown_series) and shown_series.count(now) == 1:
+                extreme = "lowest"
+        sentence, event = _unusual_sentence(candidate, quarters, now, then, extreme)
+        ranked.append((-score, order, UnusualFact(
+            key=candidate.key, label=candidate.label, unit=candidate.unit, value=now,
+            compared_with="the same quarter a year earlier", compared_value=then,
+            compared_period_end=then_q.period_end, gap=_gap(candidate, now, then), score=score,
+            extreme=extreme, event=event, quarter_label=now_q.label, period_end=now_q.period_end,
+            form=now_q.form, filed=now_q.filed, filing_url=now_q.filing_url, sentence=sentence,
+        )))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return [fact for _, _, fact in ranked]
+
+
+def pick_unusual(quarters: list[Quarter]) -> tuple[Optional[UnusualFact], list[UnusualFact], Optional[str]]:
+    """The lead, up to two more, or the plain statement that nothing stands out.
+
+    Two candidates in one family (debt and net cash) are one fact; only the
+    higher-scoring one is kept."""
+    ranked = rank_unusual(quarters)
+    if not ranked:
+        return None, [], None
+    family = {candidate.key: candidate.family for candidate in _CANDIDATES}
+    kept: list[UnusualFact] = []
+    seen: set[str] = set()
+    for fact in ranked:
+        if family[fact.key] in seen:
+            continue
+        seen.add(family[fact.key])
+        kept.append(fact)
+    if kept[0].score < UNUSUAL_CUTOFF:
+        prior = len(quarters) - 1
+        return None, [], (f"Nothing in the latest quarter is far from its last "
+                          f"{_NUMBER_WORDS.get(prior, str(prior))}.")
+    also = [fact for fact in kept[1:] if fact.score >= ALSO_UNUSUAL_CUTOFF][:ALSO_UNUSUAL_MAX]
+    return kept[0], also, None
+
+
 # ── The whole thing ──────────────────────────────────────────────────────────
 
 class NoQuarterlyData(ValueError):
@@ -904,7 +1219,9 @@ def analyse(company_facts: dict, symbol: str, cik: str, today: Optional[date] = 
             "Foreign filers (20-F, 6-K) and very recent listings are not covered."
         )
     _add_growth(quarters)
+    lead, also_unusual, nothing_unusual = pick_unusual(quarters)
     return FilingAnalysis(
         symbol=symbol.upper(), company_name=company_facts.get("entityName") or symbol.upper(), cik=str(cik),
         quarters=quarters, metrics=build_metrics(quarters), findings=build_findings(quarters),
+        lead=lead, also_unusual=also_unusual, nothing_unusual=nothing_unusual,
     )
