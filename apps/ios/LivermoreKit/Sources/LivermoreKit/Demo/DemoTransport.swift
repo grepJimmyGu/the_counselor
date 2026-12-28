@@ -565,11 +565,14 @@ struct DemoTransport: ClientTransport {
            let data = try? Data(contentsOf: url) {
             return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
         }
-        // Filing analysis: NVIDIA's real figures from the SEC, captured
-        // 2026-11-17, so the screen can be seen before the endpoint is live.
+        // Filing analysis: the backend's answer on the SEC's real figures,
+        // fetched 2026-12-27, so the screen can be seen without a network.
+        // NVIDIA has a lead (days of sales uncollected); Costco has none, so
+        // it shows "Nothing in the latest quarter is far from its last eight."
         if operationID == "get_company_filings_api_company__symbol__filings_get" {
-            if (request.path ?? "").uppercased().contains("/NVDA/"),
-               let url = Bundle.module.url(forResource: "filings-nvda", withExtension: "json"),
+            let path = (request.path ?? "").uppercased()
+            if let symbol = ["NVDA", "COST"].first(where: { path.contains("/\($0)/") }),
+               let url = Bundle.module.url(forResource: "filings-\(symbol.lowercased())", withExtension: "json"),
                let data = try? Data(contentsOf: url) {
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
             }

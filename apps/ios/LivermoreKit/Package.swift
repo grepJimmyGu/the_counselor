@@ -38,7 +38,8 @@ let package = Package(
             // The website's strategy templates, exported by scripts/gen_templates.mjs.
             // The second is sample data for the debug build's demo account.
             resources: [
-                .process("Builder/templates.json"), .process("Demo/filings-nvda.json"), .process("Demo/rule-test-nvda.json"),
+                .process("Builder/templates.json"), .process("Demo/filings-nvda.json"), .process("Demo/filings-cost.json"),
+                .process("Demo/rule-test-nvda.json"),
                 .process("Demo/option-chains-nvda.json"),
             ]
         ),

@@ -47,6 +47,31 @@ class FilingFinding(BaseModel):
     metrics: list[str] = Field(default_factory=list)
 
 
+class FilingUnusual(BaseModel):
+    """A figure in the latest quarter far from the company's own last eight.
+
+    Ranked by how far it moved from the same quarter a year earlier, plus how
+    far outside its prior range it sits, measured in that range (see
+    `filing_financials.rank_unusual`). Facts and dates only."""
+    key: str                                # metric key, e.g. net_cash, capital_expenditure_share
+    label: str
+    unit: str                               # usd | percent | days | ratio | shares
+    value: float
+    compared_with: str                      # "the same quarter a year earlier"
+    compared_value: float
+    compared_period_end: str                # ISO date
+    gap: str                                # "up 17.7 points from a year earlier"
+    score: float
+    extreme: Optional[str] = None           # highest | lowest of the quarters shown
+    event: bool = False                     # a one-quarter event, said with its size
+    quarter_label: str
+    period_end: str                         # ISO date
+    form: Optional[str] = None
+    filed: Optional[str] = None
+    filing_url: Optional[str] = None
+    sentence: str
+
+
 class FilingAnalysisResponse(BaseModel):
     symbol: str
     company_name: str
@@ -56,4 +81,9 @@ class FilingAnalysisResponse(BaseModel):
     quarters: list[FilingQuarter]           # oldest first; the last one is `latest`
     metrics: list[FilingMetric]
     findings: list[FilingFinding]
+    # The one fact furthest from the company's own history, and up to two
+    # more. When nothing is, `lead` is null and `nothing_unusual` says so.
+    lead: Optional[FilingUnusual] = None
+    also_unusual: list[FilingUnusual] = Field(default_factory=list)
+    nothing_unusual: Optional[str] = None
     computed_at: str
