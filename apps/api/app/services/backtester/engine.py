@@ -1745,6 +1745,16 @@ class BacktestEngine:
             warnings=warnings,
             engine_version=BACKTEST_ENGINE_VERSION,
         )
+        # Slice K2: one summary every client shares (single-stock tests).
+        # It must never fail a backtest (this runs in every one-stock run,
+        # the nightly signal cron included): on any error, said at ERROR
+        # and the result returned with no summary.
+        from app.services.backtester.summary import build_summary
+        try:
+            result.summary = build_summary(result)
+        except Exception:
+            logger.exception("backtest summary failed for %s; returned without one", strategy.universe)
+            result.summary = None
 
         db.add(
             BacktestRecord(
