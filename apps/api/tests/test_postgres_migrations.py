@@ -584,3 +584,64 @@ def test_basis_reconcile_rewrites_only_the_rows_that_differ():
     finally:
         db.close()
         engine.dispose()
+
+
+def test_unusual_checks_upsert_replaces_only_an_incomplete_row():
+    """Slice L2: `unusual_checks` is created by create_all on a fresh Postgres,
+    and its write (`ON CONFLICT (symbol, session_date) DO UPDATE ... WHERE
+    complete IS false`) replaces an incomplete row and never a complete one.
+    The scheduler has no leader lock, so two processes can write the same
+    row; this is what keeps that safe."""
+    import warnings
+    from datetime import date
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models.unusual_check import UnusualCheck
+    from app.services import unusual_today as svc
+
+    engine = _fresh_engine()
+    Base.metadata.create_all(bind=engine)
+    run_startup_migrations(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)()
+
+    def computed(complete, scan_as_of):
+        return svc.Computed(symbol="ZZZ", session_date=date(2026, 12, 24), finding=None,
+                            finding_note=svc.SEC_UNREACHABLE, finding_unusual=None,
+                            scan={"status": "ok"}, scan_unusual=False, scan_as_of=scan_as_of,
+                            complete=complete)
+
+    def stored():
+        db.expire_all()
+        [row] = db.query(UnusualCheck).all()
+        return row.complete, row.origin, row.scan_as_of
+
+    try:
+        assert svc.write(db, computed(False, date(2026, 12, 23)), "on_demand")
+        assert stored() == (False, "on_demand", date(2026, 12, 23))
+        assert svc.write(db, computed(True, date(2026, 12, 24)), "nightly")
+        assert stored() == (True, "nightly", date(2026, 12, 24))
+
+        # On the complete row, the 4ca970b form (no explicit RETURNING, through
+        # the session's ORM path, counted by rowcount) and then the statement
+        # at Core level: what each reports, and what is stored afterwards. The
+        # stored row decides which bug the 4ca970b failure was: a replaced row
+        # (the WHERE not holding) or a wrong count.
+        old = db.execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql",
+                                    returning=False))
+        old_rowcount = getattr(old, "rowcount", "none")
+        db.commit()
+        assert stored() == (True, "nightly", date(2026, 12, 24)), "the complete row was replaced (old form)"
+        core = db.connection().execute(svc.upsert(computed(False, date(2026, 12, 23)), "on_demand", "postgresql"))
+        returned, core_rowcount = core.fetchall(), core.rowcount
+        db.commit()
+        warnings.warn(f"unusual_checks upsert on a complete row: 4ca970b form rowcount={old_rowcount} "
+                      f"({type(old).__name__}); Core rowcount={core_rowcount}, rows returned={len(returned)}")
+        assert stored() == (True, "nightly", date(2026, 12, 24)), "the complete row was replaced"
+        assert returned == []
+
+        assert not svc.write(db, computed(False, date(2026, 12, 23)), "on_demand")
+        assert stored() == (True, "nightly", date(2026, 12, 24))
+    finally:
+        db.close()
+        engine.dispose()

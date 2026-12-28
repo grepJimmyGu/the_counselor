@@ -61,6 +61,7 @@ from app.api.routes.notifications import router as notifications_router
 from app.api.routes.options import router as options_router
 from app.api.routes.trade_plans import router as trade_plans_router
 from app.api.routes.paper_bots import router as paper_bots_router
+from app.api.routes.unusual_today import router as unusual_today_router
 from app.api.routes.today import router as today_router
 from app.api.routes.ask import router as ask_router
 from app.api.routes.signal_primitives import router as signal_primitives_router
@@ -639,6 +640,23 @@ def _start_scheduler() -> None:
                 coalesce=True,
                 misfire_grace_time=3600,
             )
+        # "Unusual today" (Slice L2): the filings finding and the indicator scan
+        # for every symbol the server keeps per user, plus twenty samples,
+        # once per session: 18:45 New York (after the 18:30 paper-bot run),
+        # 21:45 for what a late close bar left incomplete, and 08:15 the next
+        # morning as the catch-up. Idempotent per (symbol, session); see
+        # app/jobs/unusual_today_job.py.
+        from app.jobs.unusual_today_job import UNUSUAL_TODAY_SCHEDULE, check_unusual_today
+        for job_id, days, hour, minute in UNUSUAL_TODAY_SCHEDULE:
+            scheduler.add_job(
+                check_unusual_today, "cron",
+                day_of_week=days, hour=hour, minute=minute,
+                timezone="America/New_York",
+                id=job_id,
+                max_instances=1,
+                coalesce=True,
+                misfire_grace_time=3600,
+            )
         scheduler.start()
     except Exception as exc:
         logger.warning("APScheduler failed to start: %s", exc)
@@ -911,6 +929,7 @@ app.include_router(agent_router)
 app.include_router(options_router)  # PRD-44 — options builder
 app.include_router(trade_plans_router)  # revamp B1 — stored trades
 app.include_router(paper_bots_router)  # K3a — paper trading bots
+app.include_router(unusual_today_router)  # L2 — "unusual today" rows
 app.include_router(today_router)  # revamp C1 — Today's moves and sectors
 app.include_router(ask_router)  # revamp D1 — Ask, grounded answers (off by default)
 app.include_router(insights_router)

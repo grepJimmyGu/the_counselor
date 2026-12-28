@@ -14583,6 +14583,137 @@
     "title": "UnresolvedExit",
     "type": "object"
    },
+   "UnusualTodayRequest": {
+    "properties": {
+     "detail": {
+      "default": false,
+      "title": "Detail",
+      "type": "boolean"
+     },
+     "symbols": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 60,
+      "minItems": 1,
+      "title": "Symbols",
+      "type": "array"
+     }
+    },
+    "required": [
+     "symbols"
+    ],
+    "title": "UnusualTodayRequest",
+    "type": "object"
+   },
+   "UnusualTodayRow": {
+    "properties": {
+     "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+     },
+     "finding": {
+      "$ref": "#/components/schemas/FilingAnalysisResponse"
+     },
+     "finding_label": {
+      "title": "Finding Label",
+      "type": "string"
+     },
+     "finding_note": {
+      "title": "Finding Note",
+      "type": "string"
+     },
+     "finding_unusual": {
+      "title": "Finding Unusual",
+      "type": "boolean"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "scan": {
+      "$ref": "#/components/schemas/SignalScanResponse"
+     },
+     "scan_as_of": {
+      "format": "date",
+      "title": "Scan As Of",
+      "type": "string"
+     },
+     "scan_labels": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Scan Labels",
+      "type": "array"
+     },
+     "scan_unusual": {
+      "title": "Scan Unusual",
+      "type": "boolean"
+     },
+     "session_date": {
+      "format": "date",
+      "title": "Session Date",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "checked",
+       "not_checked"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "unusual": {
+      "default": false,
+      "title": "Unusual",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "symbol",
+     "status"
+    ],
+    "title": "UnusualTodayRow",
+    "type": "object"
+   },
+   "UnusualTodayView": {
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/UnusualTodayRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "session_date": {
+      "format": "date",
+      "title": "Session Date",
+      "type": "string"
+     },
+     "unusual": {
+      "title": "Unusual",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "session_date",
+     "rows",
+     "checked",
+     "unusual"
+    ],
+    "title": "UnusualTodayView",
+    "type": "object"
+   },
    "UpdateRequest": {
     "properties": {
      "description": {
@@ -24898,6 +25029,47 @@
     "summary": "Uiux Review",
     "tags": [
      "uiux"
+    ]
+   }
+  },
+  "/api/unusual-today": {
+   "post": {
+    "operationId": "unusual_today_api_unusual_today_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UnusualTodayRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UnusualTodayView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unusual Today",
+    "tags": [
+     "unusual-today"
     ]
    }
   },
