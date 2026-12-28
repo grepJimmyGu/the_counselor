@@ -61,6 +61,19 @@ Railway variables, secrets. It ends when Slice L is done.
   questions and stores the question as a chat row, as any use of Ask does. One
   question per merged Ask change, no more, and each is recorded here.
 
+- **D12** The nightly job may top up a symbol's stored bars before scanning
+  (one provider call per symbol that is behind, through the paper bots'
+  existing guarded path). The plan said the job writes only its own table;
+  without the top-up the evening scan reads the day before. The count goes in
+  the run's log line. Jimmy is told: it costs at most one provider call per
+  followed symbol per night.
+- **D13** #469 is not merged until: an identifier that is not a ticker returns
+  a "not checked" row instead of failing the whole request (a real account's
+  holdings include one); computing on demand needs a signed-in caller (signed
+  out, anyone could make the server compute and store the whole known list,
+  about 90 MB a session); a 21:45 run is added beside 18:45, as the paper bots
+  have 21:30; the agent profile's `watchlist` column is checked as a source.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -115,6 +128,9 @@ Railway variables, secrets. It ends when Slice L is done.
 - 08:10 L2 handed to the backend builder; L1b first part handed to the phone
   builder (prepared questions and the computed cards from the existing routes;
   samples and Today marks wait for L2, the rules table for L5).
+
+- 08:14 #469 (L2, head 4ca970b) reviewed: every new file read; backend 3,865
+  passed. **Sent back with four changes (D13).** Not merged.
 
 ## Found outside Slice L
 
