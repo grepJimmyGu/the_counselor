@@ -225,6 +225,16 @@ signed-in account). Proposed order now: the filings finding first; earnings
 releases to keep level; then the three missing pieces (valuation history,
 past-cases route, alert on a filing figure). Nothing agreed.
 
+**Second paper test, 2026-12-27; see `RESEARCH_AGENT_PAPER_TEST_2.md`.**
+Jimmy named three sources of the aha that evening: filings data; trend and
+technical-indicator signals, finding the outlier; and a paper trading test of
+a simple rule. On Nvidia, testing a rule was the clearest difference yet (the
+chatbot said it could not compute; Livermore gave the figure in 4.4 s). The
+indicator scan was a partial win and is blocked by a defect: the indicator
+route is not adjusted for share splits. Proposed order now: filings finding;
+test a rule; then the indicator scan with a count of past cases. Nothing
+agreed.
+
 ## 9c. What four hedge funds publish, and what to borrow (2026-12-14)
 
 Jimmy asked for a pass over the public GitHub organisations of Two Sigma,

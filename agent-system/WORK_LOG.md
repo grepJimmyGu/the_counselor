@@ -75,7 +75,9 @@ by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 **Open PRs:** #399 (these docs) only.
 
 **Research agent (discussion, nothing agreed):** paper test run 2026-12-27,
-result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. Six production defects were
+result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. A second test the same night (indicators and a
+trading rule, on Nvidia) is in `docs/RESEARCH_AGENT_PAPER_TEST_2.md`; it found
+the indicator route is not adjusted for share splits (not assigned). Six production defects were
 met on the way (Costco filings 404, a holiday price bar on AAPL and MSFT, a
 fiscal-year label, undated valuation figures); listed there. Jimmy sent two
 to the builder as fixes on 2026-12-27 ("Send both"): the Costco filings 404
