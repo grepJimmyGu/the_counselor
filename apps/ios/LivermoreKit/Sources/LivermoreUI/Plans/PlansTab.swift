@@ -62,6 +62,10 @@ struct PlansTab: View {
                 if path.isEmpty, let index = args.firstIndex(of: "-demoPaperBot"), index + 1 < args.count {
                     path.append(PaperBotRoute(id: args[index + 1]))
                 }
+                // `-demoCompany <SYMBOL>` (K4): that company's page.
+                if path.isEmpty, let index = args.firstIndex(of: "-demoCompany"), index + 1 < args.count {
+                    path.append(args[index + 1].uppercased())
+                }
                 if path.isEmpty, args.contains("-demoYourTrading") {
                     path.append(YourTradingRoute())
                     // `-demoHoldings` (H3b): on to the holdings with no kept

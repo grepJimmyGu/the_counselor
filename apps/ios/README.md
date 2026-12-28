@@ -662,7 +662,7 @@ A rule from "Test a rule" run forward with made-up money. After a result, "Run t
 - **The bot's page:** the fact line, the two lines, what it holds, every simulated trade with the next day's open, the server's comparison and notes verbatim, the rule, the adapted note, Stop and Delete (each confirmed). Opening it marks trades seen.
 - **States:** not yet judged ("It first judges at the close on Mon, Dec 28, 2026", the date from the server), waiting on a late price, paused (the server's reason), stopped, the limit (the server's 402 text), switched off (503), no network.
 - **Sample account:** one bot with five trades, the last unseen; `-demoPaperBotsNone`, `-demoPaperBotNew`, `-demoPaperBotPaused`, `-demoPaperBotsOff`; `-demoPaperBot <id>` opens a bot's page (sample-bot-nvda, sample-bot-new, sample-bot-paused).
-- Money figures are plain `Text` until K4's shared unbreakable-money view lands; at the largest sizes a line can still break after "$".
+- Every sentence with a money figure is laid out with `WordFlowText` (K4), so "$10,489" never splits across lines.
 
 ## Layout
 

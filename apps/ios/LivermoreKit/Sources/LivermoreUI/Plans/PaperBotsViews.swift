@@ -46,12 +46,11 @@ struct PaperBotRow: View {
                     Tag("\(bot.unseenFills) new", tint: .brand, systemImage: "circle.fill")
                 }
             }
-            Text("Paper bot: \(PaperBotText.money(bot.value)) (\(PaperBotText.change(bot.change)))"
+            WordFlowText("Paper bot: \(PaperBotText.money(bot.value)) (\(PaperBotText.change(bot.change)))"
                  + (bot.holding.rawValue == "in" ? " · in \(bot.symbol)" : " · in cash"))
                 .font(.subheadline.monospacedDigit())
-                .fixedSize(horizontal: false, vertical: true)
             if let held = bot.heldValue, let change = bot.heldChange {
-                Text("Held: \(PaperBotText.money(held)) (\(PaperBotText.change(change)))")
+                WordFlowText("Held: \(PaperBotText.money(held)) (\(PaperBotText.change(change)))")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.inkSecondary)
             }
             if let line = PaperBotText.state(bot) {
@@ -139,8 +138,7 @@ struct PaperBotView: View {
         // 1. A line of fact, or the state it is in.
         Card {
             if let fact = PaperBotText.factLine(bot) {
-                Text(fact).font(.title3.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                WordFlowText(fact).font(.title3.weight(.semibold))
                     .accessibilityIdentifier("paper-bot-fact")
             }
             if let state = PaperBotText.state(bot) {
@@ -175,23 +173,23 @@ struct PaperBotView: View {
             ForEach(Array(bot.fills.reversed().enumerated()), id: \.offset) { index, fill in
                 if index > 0 { Divider() }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(PaperBotText.fillLine(fill)).font(.subheadline.monospacedDigit())
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(PaperBotText.nextOpenLine(fill)).font(.caption).foregroundStyle(.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    WordFlowText(PaperBotText.fillLine(fill)).font(.subheadline.monospacedDigit())
+                    WordFlowText(PaperBotText.nextOpenLine(fill)).font(.caption).foregroundStyle(.inkSecondary)
                 }
-                .accessibilityElement(children: .combine)
+                // One element: the trade, then the next day's open.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(PaperBotText.fillLine(fill)) \(PaperBotText.nextOpenLine(fill))")
                 .accessibilityIdentifier("paper-bot-trade")
             }
             if bot.costsPaid > 0 {
-                Text("Costs paid: \(PaperBotText.money(bot.costsPaid, cents: true))").font(.caption).foregroundStyle(.inkSecondary)
+                WordFlowText("Costs paid: \(PaperBotText.money(bot.costsPaid, cents: true))").font(.caption).foregroundStyle(.inkSecondary)
             }
         }
 
         // 5. The server's comparison with the backtest and its notes, verbatim.
         Card("Against the backtest of the same rule") {
             if let comparison = bot.comparison {
-                Text(comparison.note).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                WordFlowText(comparison.note).font(.footnote)
             } else if let unavailable = bot.comparisonUnavailable {
                 Text(unavailable).font(.footnote).foregroundStyle(.inkSecondary)
             }
@@ -202,8 +200,8 @@ struct PaperBotView: View {
         // 6. The rule in words.
         Card("The rule") {
             Text(bot.ruleInWords).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            Text("Started with \(PaperBotText.money(bot.startingCash)) of made-up money; first close judged \(PaperBotText.day(bot.firstSession)).")
-                .font(.caption).foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            WordFlowText("Started with \(PaperBotText.money(bot.startingCash)) of made-up money; first close judged \(PaperBotText.day(bot.firstSession)).")
+                .font(.caption).foregroundStyle(.inkSecondary)
         }
 
         Card { Text(PaperBotText.note).font(.footnote).foregroundStyle(.inkSecondary)
@@ -296,7 +294,7 @@ struct PaperBotDeploySheet: View {
                                     .font(.title3.monospacedDigit())
                                     .accessibilityIdentifier("paper-bot-amount")
                             }
-                            Text(cash == nil ? "Between $1,000 and $1,000,000." : "From \(PaperBotText.money(cash!)).")
+                            WordFlowText(cash == nil ? "Between $1,000 and $1,000,000." : "From \(PaperBotText.money(cash!)).")
                                 .font(.caption).foregroundStyle(cash == nil ? Color.caution : .inkSecondary)
                         }
                         if case .failed(let failure) = phase {

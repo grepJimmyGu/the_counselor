@@ -10905,6 +10905,253 @@
     "title": "SignalQualityRiskSection",
     "type": "object"
    },
+   "SignalScanFollowed": {
+    "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "median_20": {
+      "title": "Median 20",
+      "type": "number"
+     },
+     "median_60": {
+      "title": "Median 60",
+      "type": "number"
+     },
+     "share_higher_20": {
+      "title": "Share Higher 20",
+      "type": "number"
+     },
+     "share_higher_60": {
+      "title": "Share Higher 60",
+      "type": "number"
+     }
+    },
+    "required": [
+     "days"
+    ],
+    "title": "SignalScanFollowed",
+    "type": "object"
+   },
+   "SignalScanReading": {
+    "properties": {
+     "also": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
+     "as_of": {
+      "format": "date",
+      "title": "As Of",
+      "type": "string"
+     },
+     "baseline": {
+      "$ref": "#/components/schemas/SignalScanFollowed"
+     },
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "earlier_runs": {
+      "title": "Earlier Runs",
+      "type": "integer"
+     },
+     "family": {
+      "default": "",
+      "title": "Family",
+      "type": "string"
+     },
+     "followed": {
+      "$ref": "#/components/schemas/SignalScanFollowed"
+     },
+     "history_start": {
+      "format": "date",
+      "title": "History Start",
+      "type": "string"
+     },
+     "ignored": {
+      "title": "Ignored",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "recent_runs": {
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Recent Runs",
+      "type": "array"
+     },
+     "record_date": {
+      "format": "date",
+      "title": "Record Date",
+      "type": "string"
+     },
+     "record_value": {
+      "title": "Record Value",
+      "type": "number"
+     },
+     "runs": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SignalScanRun"
+      },
+      "title": "Runs",
+      "type": "array"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "share_of_days": {
+      "title": "Share Of Days",
+      "type": "number"
+     },
+     "side": {
+      "title": "Side",
+      "type": "string"
+     },
+     "too_few_cases": {
+      "default": false,
+      "title": "Too Few Cases",
+      "type": "boolean"
+     },
+     "too_few_note": {
+      "title": "Too Few Note",
+      "type": "string"
+     },
+     "unusual": {
+      "title": "Unusual",
+      "type": "boolean"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "value",
+     "as_of",
+     "side",
+     "share_of_days",
+     "days",
+     "earlier_runs",
+     "recent_runs",
+     "record_value",
+     "record_date",
+     "history_start",
+     "unusual",
+     "sentence"
+    ],
+    "title": "SignalScanReading",
+    "type": "object"
+   },
+   "SignalScanResponse": {
+    "properties": {
+     "always": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SignalScanReading"
+      },
+      "title": "Always",
+      "type": "array"
+     },
+     "as_of": {
+      "format": "date",
+      "title": "As Of",
+      "type": "string"
+     },
+     "first_bar": {
+      "format": "date",
+      "title": "First Bar",
+      "type": "string"
+     },
+     "items": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SignalScanReading"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "last_unusual": {
+      "format": "date",
+      "title": "Last Unusual",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "nothing_unusual": {
+      "title": "Nothing Unusual",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "thresholds": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Thresholds",
+      "type": "object"
+     }
+    },
+    "required": [
+     "symbol",
+     "status",
+     "thresholds"
+    ],
+    "title": "SignalScanResponse",
+    "type": "object"
+   },
+   "SignalScanRun": {
+    "description": "One earlier run at least this extreme, and what the price did after it.",
+    "properties": {
+     "change_20": {
+      "title": "Change 20",
+      "type": "number"
+     },
+     "change_60": {
+      "title": "Change 60",
+      "type": "number"
+     },
+     "close": {
+      "title": "Close",
+      "type": "number"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "close"
+    ],
+    "title": "SignalScanRun",
+    "type": "object"
+   },
    "SignalScore": {
     "properties": {
      "bear_votes": {
@@ -18286,6 +18533,73 @@
     "summary": "Get Company Overview",
     "tags": [
      "company-overview"
+    ]
+   }
+  },
+  "/api/company/{symbol}/signal-scan": {
+   "get": {
+    "operationId": "get_signal_scan_api_company__symbol__signal_scan_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "title": "Symbol",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Scan as of this day (on or before it).",
+      "in": "query",
+      "name": "as_of",
+      "required": false,
+      "schema": {
+       "description": "Scan as of this day (on or before it).",
+       "format": "date",
+       "title": "As Of",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Use only the last N years of stored history.",
+      "in": "query",
+      "name": "years",
+      "required": false,
+      "schema": {
+       "description": "Use only the last N years of stored history.",
+       "maximum": 40,
+       "minimum": 3,
+       "title": "Years",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignalScanResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Signal Scan",
+    "tags": [
+     "company-signal-scan"
     ]
    }
   },

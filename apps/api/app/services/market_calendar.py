@@ -100,3 +100,26 @@ def is_us_listed(symbol: str) -> bool:
     """
     head, dot, suffix = symbol.partition(".")
     return not dot or len(suffix) == 1
+
+
+def is_early_close(day: date) -> bool:
+    """A trading day the exchange closes at 1 pm: the day after Thanksgiving,
+    Christmas Eve, and the day before Independence Day, when each is a
+    trading day. Volume on these days is about half a normal session's, so a
+    volume reading on one says nothing about interest in the stock.
+
+    The rule is applied to every year. The exchange has varied it in the
+    past (some years had no 3 July early close); treating such a day as a
+    half-day only drops that day's volume readings, which is the cautious
+    side.
+    """
+    if not is_trading_day(day):
+        return False
+    thanksgiving = _nth_weekday(day.year, 11, 3, 4)
+    if day == thanksgiving + timedelta(days=1):
+        return True
+    if day.month == 12 and day.day == 24:
+        return True
+    if day.month == 7 and day.day == 3:
+        return True
+    return False
