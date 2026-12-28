@@ -77,8 +77,10 @@ by Jimmy ("merge 449"), deployed; production returns SGOV with no ratio and
 **Research agent (discussion, nothing agreed):** paper test run 2026-12-27,
 result in `docs/RESEARCH_AGENT_PAPER_TEST.md`. Six production defects were
 met on the way (Costco filings 404, a holiday price bar on AAPL and MSFT, a
-fiscal-year label, undated valuation figures); listed there, not sent to the
-builder.
+fiscal-year label, undated valuation figures); listed there. Jimmy sent two
+to the builder as fixes on 2026-12-27 ("Send both"): the Costco filings 404
+and the holiday price bar. Two PRs expected; neither merges until he names
+it. The other four are not assigned.
 
 **Proposed to Jimmy on 2026-12-11, not answered, nothing written or handed
 over:** a website revamp (lighter, readable by AI search, mirroring the
