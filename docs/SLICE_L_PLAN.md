@@ -1,8 +1,10 @@
 # Slice L — the three findings move into Ask, and Today is reorganised
 
-Written 2026-12-28 07:10 PST by the planning session. **A plan, not started.**
-No builder has been assigned and nothing here is covered by the Slice K merge
-appointment. It needs Jimmy's go-ahead before any code.
+Written 2026-12-28 by the planning session; last revised 07:30 PST.
+**Jimmy said go on 2026-12-28: "写进计划，然后就开始实施吧，直到做完为止".**
+Builders implement; the planner writes the plan and reviews every PR. Whether
+the planner also merges Slice L PRs, as it did for Slice K, has been asked and
+is not yet answered: until it is, a PR is opened, reviewed and left.
 
 ## What Jimmy decided (2026-12-28)
 
@@ -21,6 +23,19 @@ After installing `main` (`c99ffa1`) on his phone:
 He also found that tapping a row in "Prices you care about" opens a plan, not
 the stock. That is how it was built on 2026-12-06 (#424): a row that carries a
 kept plan's entry price links to the plan.
+
+Later the same morning he added:
+
+6. Ask must lead with prepared questions and show a sample of what each
+   returns; the user is not left to ask at random.
+7. On Today each stock appears once; tapping it opens the stock's page; a price
+   you care about is a line inside the stock's card.
+8. Rule testing should offer classic combinations the market already uses, and
+   the user should not try them one by one.
+9. Ask turned on in production (he set the Railway variables and got answers on
+   his phone), and "anything new about Google" came back with nothing. It
+   should be smarter.
+10. His one worry: too much background data to process. See "Data budget".
 
 ## What is true today (checked 2026-12-28 on `main` and on production)
 
@@ -44,6 +59,42 @@ kept plan's entry price links to the plan.
 - A stock with two kept plans appears as two rows.
 
 ## The design
+
+### L0 — Ask understands the question before it fetches (backend)
+
+**Symptom:** "anything new about Google" answers that there is nothing new.
+**Cause, reproduced locally with `find_subject`:** the subject is found only
+from an upper-case ticker or the company's registered name. "Google" and
+"Facebook" are neither ("Alphabet" and "GOOGL" both resolve), so no stock is
+found, only market news and sector rows are gathered, and the model truthfully
+says the items do not mention Google. The production log of his question was
+not read.
+
+**Change:** two steps instead of one.
+
+1. *Understand.* The model is given the question only and returns JSON:
+   the stock or stocks it is about (ticker), and which sources to fetch from a
+   fixed menu (`news`, `move`, `closes`, `sector`, `finding`, `scan`). The
+   ticker is accepted only if it is in the known list; anything else falls back
+   to today's `find_subject`.
+2. *Answer.* As now: only from the fetched items, every number checked against
+   an item the reply cites.
+
+Unchanged: nothing about the user is sent; no tools are given to the model; a
+reply that fails the check is not shown.
+
+When nothing answers the question, the reply says what was looked at and the
+phone offers the stock's prepared questions. Never a bare "nothing".
+
+Cost: two model calls a question instead of one. The first is short (the
+question in, under 100 tokens out). The daily limits count questions, not
+calls, and stay as they are.
+
+Done when: "Google", "google", "Facebook", "GOOGL", "Alphabet" and "the
+company that makes iPhones" resolve to the right stock; a question naming no
+stock still answers from market news; a made-up ticker from the model is
+refused; the existing Ask tests pass unchanged except where this contract
+changes, and each such test says so in its docstring.
 
 ### L1 — Ask answers with the computed findings (backend, then phone)
 
@@ -154,6 +205,63 @@ Today then reads: **Market today, Ask, Your stocks, Where money moved.**
 Removed from Today: the tile block and the separate "Prices you care about"
 section. This changes existing screens; Jimmy asked for it.
 
+### L5 — Classic rules, all run at once (backend, then phone)
+
+Jimmy, 2026-12-28: offer the classic combinations the market already uses; the
+user should not try them one at a time.
+
+The answer to "Would a simple rule have beaten holding {SYMBOL}?" becomes a
+table: **every classic rule, run over the same ten years, all shown, the losers
+included.** "8 published rules on NVDA, Dec 2016 to Dec 2026: 2 ended above
+holding, 6 below." The user tests nothing by hand and never sees only the best
+one, so there is no picking the winner after the fact.
+
+| Rule | Logic | Source to verify before building |
+|---|---|---|
+| Trend filter | hold while above the 200-day average | Faber 2007 (built) |
+| Golden cross | 50-day above 200-day | classic (built) |
+| Pullback in an uptrend | above the 200-day average and 2-day RSI under 10: buy; close above the 5-day average: sell | Connors & Alvarez 2008 |
+| Turtle breakout | new 55-day high: buy; new 20-day low: sell | Dennis / Eckhardt |
+| Squeeze breakout | band width at a six-month low, then a close above the upper band | Bollinger |
+| 12-month momentum | hold while the 12-month change is positive | Moskowitz, Ooi, Pedersen 2012 |
+| Trend strength and direction | ADX above 25 and +DI above -DI | Wilder |
+| MACD with a trend filter | above the 200-day average and MACD above its signal line | common practice |
+
+**The list above is from the planner's memory. The builder checks every rule's
+numbers against its source and records the citation, or drops the rule.** A
+rule the engine cannot express exactly is dropped, not approximated.
+
+Each row: the rule in one sentence, what $10,000 became against holding, the
+largest fall against holding's, trades, and time in the stock. Tapping a row
+opens the existing rule-test screen for that rule, where the numbers can be
+changed and a paper bot deployed. The four rules already on that screen stay.
+
+Where a rule groups with others, the grouping is the catalogue's existing
+`IntentGroup` (Jimmy's taxonomy). No new taxonomy.
+
+First step for the builder: prove the engine's multi-rule path
+(`custom_build`, entry plus exit) end to end for one rule and **time it**.
+That number decides the caching below.
+
+Done when: every rule's result matches a hand-run of the engine for three
+stocks; the table shows all rules or says which could not run and why; it
+opens in under a second from the stored result.
+
+## Data budget (Jimmy's worry: too much background processing)
+
+Nothing is computed for the whole market.
+
+| What | When | For which stocks |
+|---|---|---|
+| Filings finding, indicator scan | after the close, by a job | stocks any user follows or holds, plus a fixed list of about 20 well-known names for the samples |
+| The same, for any other stock | when first asked, then kept for that session's day | that stock only |
+| The classic-rules table | when first asked, kept until the next close | that stock only |
+
+So the nightly job grows with the number of distinct followed stocks, not with
+the market. Each builder reports the measured time per stock and the rows
+written per night in the PR, and the job logs both as a WARNING-level line so
+it shows in production logs.
+
 ## Defaults the planner chose (say so if any is wrong)
 
 0. The tile block is removed, not kept beside the list. "Each stock once"
@@ -175,13 +283,16 @@ section. This changes existing screens; Jimmy asked for it.
 - Say whether the 20-a-day limit should be different once Ask carries the
   findings.
 
-## Order and size (revised 07:20 PST after Jimmy's two points)
+## Order and who builds
 
-L4 → L1 backend → L2 job → L1b phone → L3. L4 goes first: it depends on nothing
-and the marks are added to its cards when L2 lands.
+| Step | What | Builder |
+|---|---|---|
+| L4 | Today as one list | phone |
+| L0 + L1 | Ask understands, then answers with the findings | backend |
+| L2 | the nightly job and its stored rows | backend |
+| L5 backend | classic rules, timed, stored per stock | backend |
+| L1b + L5 phone | prepared questions, samples, the rules table | phone |
+| L3 | stock page: three cards out, "Ask about {SYMBOL}" in | phone |
 
-## Order and size (first draft, superseded)
-
-L1 backend → L1 phone and L2 job in parallel → L2 phone → L3 and L4 (phone
-only, can be one PR each). Five PRs. L4 does not depend on the others and can
-go first if Jimmy wants the Today clean-up sooner.
+L4 and L0+L1 start together: they share no files. L3 is last so the three
+findings are never unreachable.
