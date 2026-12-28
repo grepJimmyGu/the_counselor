@@ -26,6 +26,12 @@ struct AskView: View {
     @State private var filings: [String: FilingsState] = [:]
     @State private var scans: [String: SignalScanState] = [:]
     @State private var tables: [String: ClassicRulesState] = [:]
+    /// M3: the answer opened last shows its hook; the others fold to one line.
+    @State private var focus: OpenAnswer?
+    /// M3: answers whose full card is open under their hook.
+    @State private var details: Set<OpenAnswer> = []
+    /// M3: earlier model answers opened again from their one line.
+    @State private var reopened: Set<UUID> = []
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -64,6 +70,18 @@ struct AskView: View {
                         PreparedQuestionsView(
                             symbol: symbol, canAsk: canType, moveNote: moveNote,
                             isOpen: { open.contains(OpenAnswer(symbol: symbol, question: $0)) },
+                            focus: focus?.symbol == symbol ? focus?.question : nil,
+                            detailsOpen: { details.contains(OpenAnswer(symbol: symbol, question: $0)) },
+                            toggleDetails: { q in
+                                let key = OpenAnswer(symbol: symbol, question: q)
+                                withMotion(reduceMotion) { if details.contains(key) { details.remove(key) } else { details.insert(key) } }
+                            },
+                            refocus: { q in withMotion(reduceMotion) { focus = OpenAnswer(symbol: symbol, question: q) } },
+                            askFollowUp: { question in
+                                guard canType, !ask.isAsking else { return }
+                                focused = false
+                                Task { await ask.ask(question, symbol: symbol) }
+                            },
                             filings: filings[symbol] ?? .loading, scan: scans[symbol] ?? .loading,
                             rules: tables[symbol] ?? .loading,
                             signIn: { sheet = .signIn },
@@ -81,6 +99,12 @@ struct AskView: View {
                             .font(.subheadline).foregroundStyle(.inkSecondary)
                     }
                     ForEach(ask.exchanges) { exchange in
+                        // M3: earlier answers fold to one line each.
+                        if exchange.id != ask.exchanges.last?.id, !reopened.contains(exchange.id),
+                           let line = Self.oneLine(exchange) {
+                            OneLineAnswer(text: line) { withMotion(reduceMotion) { _ = reopened.insert(exchange.id) } }
+                                .id(exchange.id)
+                        } else {
                         ExchangeView(exchange: exchange, sheet: $sheet, retry: { Task { await ask.retry(exchange) } },
                                      prepared: { question, stock in
                                          chosen = stock
@@ -88,6 +112,7 @@ struct AskView: View {
                                          withMotion(reduceMotion) { proxy.scrollTo("prepared", anchor: .top) }
                                      })
                             .id(exchange.id)
+                        }
                     }
                     // The model's privacy line, under the questions it covers.
                     privacyNote
@@ -132,6 +157,14 @@ struct AskView: View {
         }
     }
 
+    /// An earlier exchange as one line: the question and its answer's first
+    /// sentence. Nil while it is waiting or failed (it stays as it is).
+    static func oneLine(_ exchange: AskExchange) -> String? {
+        guard let answer = exchange.answer else { return nil }
+        let head = answer.shownParagraph.map(AnswerHooks.firstSentence) ?? answer.message
+        return head.map { "\(exchange.question) — \($0)" }
+    }
+
     private var privacyNote: some View {
         Text(Ask.privacyLine(providerHost: ask.status?.providerHost))
             .font(.footnote).foregroundStyle(.inkSecondary)
@@ -172,7 +205,15 @@ struct AskView: View {
         case .filing, .price, .rule:
             let key = OpenAnswer(symbol: symbol, question: question)
             withMotion(reduceMotion) {
-                if open.contains(key) { open.remove(key) } else { open.insert(key) }
+                // An open answer folded to one line comes back first; the
+                // answer showing its hook closes.
+                if open.contains(key), focus == key {
+                    open.remove(key)
+                    focus = nil
+                } else {
+                    open.insert(key)
+                    focus = key
+                }
             }
             Task { await load(question, symbol) }
         case .move:
@@ -302,6 +343,13 @@ private struct PreparedQuestionsView: View {
     /// Under the model's question when it can't be asked now.
     let moveNote: String
     let isOpen: (PreparedQuestion) -> Bool
+    /// The answer showing its hook; the other open ones are one line each.
+    let focus: PreparedQuestion?
+    let detailsOpen: (PreparedQuestion) -> Bool
+    let toggleDetails: (PreparedQuestion) -> Void
+    let refocus: (PreparedQuestion) -> Void
+    /// Sends a follow-up to Ask, for this stock.
+    let askFollowUp: (String) -> Void
     let filings: FilingsState
     let scan: SignalScanState
     /// The classic-rules table (L5), for the third question.
@@ -319,6 +367,10 @@ private struct PreparedQuestionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ask about \(symbol)").sectionByline() // F4
+            // M3: said once for the group, not under every row.
+            Text(AnswerHooks.groupNote).font(.caption).foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ask-group-note")
             ForEach(PreparedQuestion.allCases) { question in
                 VStack(alignment: .leading, spacing: 10) {
                     row(question)
@@ -356,10 +408,12 @@ private struct PreparedQuestionsView: View {
         case .filing:
             switch filings {
             case .loading:
-                Card { Text("Against its own history").eyebrowStyle(); SkeletonBlock(height: 72) }
+                HookSkeleton()
             case .loaded(let analysis):
-                if analysis.lead != nil || analysis.nothingUnusual != nil {
-                    UnusualLeadCard(analysis: analysis)
+                if let hook = AnswerHooks.filing(analysis) {
+                    hooked(question, hook, followUps: AnswerHooks.filingFollowUps(analysis, symbol: symbol)) {
+                        UnusualLeadCard(analysis: analysis)
+                    }
                 } else {
                     Card { Notice(text: "\(symbol)'s latest filing has too few quarters to compare against its last eight.") }
                 }
@@ -371,19 +425,93 @@ private struct PreparedQuestionsView: View {
             }
         case .price:
             switch scan {
+            case .loading:
+                HookSkeleton()
             case .loaded(let found) where found.isEmpty:
                 Card { Notice(text: "The indicator scan has nothing to show for \(symbol).") }
+            case .loaded(let found):
+                if let hook = AnswerHooks.price(found) {
+                    hooked(question, hook, followUps: AnswerHooks.priceFollowUps(found, symbol: symbol)) {
+                        SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
+                    }
+                } else {
+                    SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
+                }
             case .unavailable:
                 Card {
                     Notice(text: "\(symbol)'s indicator scan isn't available right now.", systemImage: "waveform.path.ecg")
                 }
-            default:
-                SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
             }
         case .rule:
-            ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+            switch rules {
+            case .loading:
+                HookSkeleton()
+            case .loaded(let view):
+                if let hook = AnswerHooks.rules(view) {
+                    hooked(question, hook, followUps: AnswerHooks.rulesFollowUps(view)) {
+                        ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+                    }
+                } else {
+                    ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+                }
+            case .failed:
+                ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+            }
         case .move:
             EmptyView()
+        }
+    }
+
+    /// An answer with a hook: the hook and its actions when it is the answer
+    /// opened last, with the full card under it when asked; otherwise one line.
+    @ViewBuilder private func hooked<Details: View>(
+        _ question: PreparedQuestion, _ hook: AnswerHook, followUps: [FollowUp], @ViewBuilder details: () -> Details
+    ) -> some View {
+        if focus == question {
+            HookCard(hook: hook, detailsOpen: detailsOpen(question), toggleDetails: { toggleDetails(question) }) {
+                ForEach(followUps.prefix(3), id: \.self) { followUp in followUpRow(followUp, question) }
+            }
+            if detailsOpen(question) { details() }
+        } else {
+            OneLineAnswer(text: hook.headline) { refocus(question) }
+        }
+    }
+
+    /// A follow-up, doing only what the server can do. A question for Ask is
+    /// offered only while Ask can take one.
+    @ViewBuilder private func followUpRow(_ followUp: FollowUp, _ question: PreparedQuestion) -> some View {
+        switch followUp {
+        case .ask(let text):
+            if canAsk {
+                Button { askFollowUp(text) } label: { FollowUpLabel(followUp: followUp) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ask-follow-up-ask")
+            }
+        case .openFiling(let url):
+            Link(destination: url) { FollowUpLabel(followUp: followUp) }
+                .accessibilityIdentifier("ask-follow-up-filing")
+        case .howRare:
+            if case .loaded(let found) = scan, let top = found.items?.first {
+                NavigationLink { SignalReadingView(reading: top, symbol: symbol, historyStart: nil) } label: {
+                    FollowUpLabel(followUp: followUp)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ask-follow-up-rare")
+            }
+        case .seeAllRules:
+            Button { toggleDetails(question) } label: { FollowUpLabel(followUp: followUp) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ask-follow-up-all-rules")
+        case .changeNumbers:
+            if case .loaded(let view) = rules,
+               let row = (view.rows ?? []).first(where: { ClassicRulesText.ruleTest($0) != nil }),
+               let rule = ClassicRulesText.ruleTest(row) {
+                NavigationLink {
+                    RuleTestView(symbol: symbol, historyStart: nil, rule: rule, period: ClassicRulesText.period(view))
+                } label: { FollowUpLabel(followUp: followUp) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ask-follow-up-numbers")
+            }
         }
     }
 }
@@ -411,9 +539,9 @@ private struct SampleLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "text.quote").foregroundStyle(.inkSecondary).accessibilityHidden(true)
+            // M3: one line; tapping opens the whole answer.
             Text(text).font(.footnote).foregroundStyle(.inkSecondary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -440,8 +568,12 @@ private struct QuestionLabel: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(question.question(symbol)).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(note ?? question.source).font(.caption).foregroundStyle(.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // M3: the rows are plain; where each answer comes from is said
+                // once for the group. Only a reason it can't be asked shows.
+                if let note {
+                    Text(note).font(.caption).foregroundStyle(.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: open ? "chevron.up" : question.isComputed ? "chevron.down" : "arrow.up.circle")
