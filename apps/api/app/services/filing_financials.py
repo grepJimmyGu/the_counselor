@@ -922,6 +922,15 @@ def build_findings(quarters: list[Quarter]) -> list[Finding]:
 #
 # The range is floored (UNUSUAL_RANGE_FLOOR), so a figure that has barely
 # moved for two years cannot score high on a small wobble.
+#
+# Four guards, each from a fault seen on 41 large companies (review of #458):
+#   - a single one-quarter event in the prior quarters is left out of the
+#     range (`_one_event`); if the year-earlier quarter is that event, the
+#     figure is not ranked at all;
+#   - a ratio over a flow (cash conversion, days of inventory) needs that
+#     flow to be at least 5% of revenue in both quarters compared;
+#   - the share count needs a 5% move from a year earlier;
+#   - buybacks count only in a record quarter (they are lumpy).
 UNUSUAL_CUTOFF = 1.0             # to lead
 ALSO_UNUSUAL_CUTOFF = 0.75       # to sit beneath the lead: past what a steady trend scores (0.71)
 ALSO_UNUSUAL_MAX = 2
@@ -933,9 +942,21 @@ ALSO_UNUSUAL_MAX = 2
 # balance sheet in.
 UNUSUAL_MATERIAL_SHARE_OF_ASSETS = 0.02
 UNUSUAL_MIN_PRIOR_QUARTERS = 6   # known values among the prior quarters before a range means anything
-# The share-count floor is 5% of the count: a count that has moved less than
-# that in two years is routine buyback or dilution, not news.
-UNUSUAL_RANGE_FLOOR = {"percent": 0.02, "days": 5.0, "ratio": 0.20, "assets_share": 0.02, "shares": 0.05}
+# Range floors, by what is being ranked. Percentages: 5 points, so a margin
+# that has held within a point or two for two years cannot outrank a margin
+# that halved on a 2.7-point dip (Meta's gross margin led over its operating
+# margin falling from 40.1% to 20.1% with a 2-point floor). The share count:
+# 10% of the count, so a 5-6% move cannot outrank a collapse in cash flow.
+UNUSUAL_RANGE_FLOOR = {"percent": 0.05, "days": 5.0, "ratio": 0.20, "assets_share": 0.02, "shares": 0.10}
+# A share count is a candidate only when it moved at least this much from a
+# year earlier: less than that is routine buyback or dilution, not news.
+SHARE_COUNT_MIN_MOVE = 0.05
+# A ratio whose denominator is a flow (net income for cash conversion, cost
+# of sales for days of inventory) is a candidate only when that denominator
+# is at least this share of revenue in both quarters compared. Near zero, the
+# ratio explodes: Johnson & Johnson's cash conversion read 36.76 times net
+# income in a quarter whose net margin was 0.8%, and outranked the margin.
+UNUSUAL_MIN_DENOMINATOR_SHARE = 0.05
 # Buybacks are said as an event when the quarter's are at least this multiple
 # of the largest in the prior quarters shown.
 BUYBACK_EVENT_MULTIPLE = 2.0
@@ -968,6 +989,7 @@ class _Candidate:
     shown: object                # Quarter -> the figure stated
     scored: object               # Quarter -> the figure ranked
     behind: object               # Quarter -> the amount it is about, for the materiality floor; None = always material
+    denominator: Optional[str] = None   # a flow whose share of revenue must clear UNUSUAL_MIN_DENOMINATOR_SHARE
 
 
 def _ratio_of(numerator: str, denominator: str):
@@ -991,7 +1013,7 @@ _CANDIDATES: list[_Candidate] = [
                lambda q: _per_year(q, "revenue")),
     _Candidate("cash_conversion", "Operating cash flow ÷ net income", "ratio", "ratio", True, "cash_conversion",
                lambda q: q.get("cash_conversion"), lambda q: q.get("cash_conversion"),
-               lambda q: _per_year(q, "net_income")),
+               lambda q: _per_year(q, "net_income"), denominator="net_income"),
     _Candidate("capital_expenditure_share", "Capital spending ÷ revenue", "percent", "percent", True, "capital_expenditure",
                _ratio_of("capital_expenditure", "revenue"), _ratio_of("capital_expenditure", "revenue"),
                lambda q: _per_year(q, "capital_expenditure")),
@@ -1004,7 +1026,8 @@ _CANDIDATES: list[_Candidate] = [
                lambda q: q.get("days_sales_outstanding"), lambda q: q.get("days_sales_outstanding"),
                lambda q: q.get("receivables")),
     _Candidate("days_inventory", "Days of inventory", "days", "days", False, "inventory",
-               lambda q: q.get("days_inventory"), lambda q: q.get("days_inventory"), lambda q: q.get("inventory")),
+               lambda q: q.get("days_inventory"), lambda q: q.get("days_inventory"), lambda q: q.get("inventory"),
+               denominator="cost_of_revenue"),
     _Candidate("debt", "Debt", "usd", "assets_share", False, "debt",
                lambda q: q.get("debt"), lambda q: _share_of_assets(q, "debt"), lambda q: q.get("debt")),
     _Candidate("net_cash", "Net cash (cash less debt)", "usd", "assets_share", False, "debt",
@@ -1014,8 +1037,52 @@ _CANDIDATES: list[_Candidate] = [
 ]
 
 
+def _one_event(scored: list[Optional[float]], floor: float = 0.0) -> Optional[int]:
+    """The index of a single one-quarter event among the prior quarters, if any.
+
+    A prior quarter is an event (a one-off gain, a single huge buyback) when it
+    sits further beyond the other prior quarters than their whole range (and
+    than the metric's range floor, so float noise in a flat series is not an
+    event), and
+    the quarters either side of it are back within that range. Left in, it
+    stretches the range so far that a real break in the latest quarter scores
+    as ordinary: Johnson & Johnson's net margin of 0.8% scored 0.83 against a
+    range stretched to 50.2% by one quarter's gain.
+
+    Only one quarter is ever left out. A steady trend never qualifies (each
+    step is far smaller than the range of the rest), and nor does a quarter
+    the latest quarter has followed out to a new level (Chevron's net margin
+    at 18.0% then 15.2%): that is not a one-quarter event."""
+    prior = [(index, value) for index, value in enumerate(scored[:-1]) if value is not None]
+    if len(prior) < 3:
+        return None
+    ordered = sorted(prior, key=lambda item: item[1])
+    candidates = []
+    for index, value in (ordered[-1], ordered[0]):
+        rest = [v for i, v in prior if i != index]
+        low, high = min(rest), max(rest)
+        gap = value - high if value > high else low - value
+        if gap <= max(high - low, floor):
+            continue
+        neighbours = [scored[i] for i in (index - 1, index + 1) if 0 <= i < len(scored)]
+        if all(n is not None and low <= n <= high for n in neighbours):
+            candidates.append((gap, index))
+    return max(candidates)[1] if candidates else None
+
+
+def _denominator_holds(q: Quarter, key: str) -> bool:
+    value, revenue = q.get(key), q.get("revenue")
+    return value is not None and bool(revenue) and revenue > 0 and value / revenue >= UNUSUAL_MIN_DENOMINATOR_SHARE
+
+
 def _when(day: date) -> str:
-    return f"{day.day} {day.strftime('%b %Y')}"
+    """The app's date style: "Oct 25, 2026"."""
+    return f"{day.strftime('%b')} {day.day}, {day.year}"
+
+
+def _spct(value: float) -> str:
+    """A percentage in a finding sentence, with the same minus sign as money."""
+    return _pct(value).replace("-", _MINUS)
 
 
 def _signed_money(value: float) -> str:
@@ -1029,7 +1096,7 @@ def _share_count(value: float) -> str:
 
 def _shown(candidate: _Candidate, value: float) -> str:
     if candidate.unit == "percent":
-        return _pct(value)
+        return _spct(value)
     if candidate.unit == "days":
         return f"{value:.1f} days"
     if candidate.unit == "ratio":
@@ -1038,7 +1105,7 @@ def _shown(candidate: _Candidate, value: float) -> str:
         return _share_count(value)
     if candidate.key == "net_cash":
         return _signed_money(value)
-    return _money(value)
+    return _money(value).replace("-", _MINUS)
 
 
 def _gap(candidate: _Candidate, now: float, then: float) -> str:
@@ -1077,12 +1144,12 @@ def _unusual_sentence(candidate: _Candidate, quarters: list[Quarter],
         subject = {"gross_margin": "Gross margin was", "operating_margin": "Operating margin was",
                    "net_margin": "Net margin was"}.get(candidate.key)
         if subject:
-            head = f"{subject} {_pct(now)} {during}"
+            head = f"{subject} {_spct(now)} {during}"
         else:
             noun = {"free_cash_flow_margin": "Free cash flow", "capital_expenditure_share": "Capital spending",
                     "stock_compensation_share": "Stock compensation"}[candidate.key]
-            head = f"{noun} was {_pct(now)} of revenue {during}"
-        return f"{head}{tail}; in the same quarter a year earlier it was {_pct(then)}.", event
+            head = f"{noun} was {_spct(now)} of revenue {during}"
+        return f"{head}{tail}; in the same quarter a year earlier it was {_spct(then)}.", event
     if candidate.key == "cash_conversion":
         return (f"Operating cash flow was {now:.2f} times net income {during}{tail}; "
                 f"in the same quarter a year earlier it was {then:.2f} times.", event)
@@ -1130,6 +1197,15 @@ def rank_unusual(quarters: list[Quarter]) -> list[UnusualFact]:
         now, then = candidate.shown(now_q), candidate.shown(then_q)
         if now is None or then is None:
             continue
+        if candidate.denominator is not None and not all(
+            _denominator_holds(q, candidate.denominator) for q in (now_q, then_q)
+        ):
+            continue
+        if candidate.scale == "shares" and (not then or abs(now / then - 1) < SHARE_COUNT_MIN_MOVE):
+            continue
+        if candidate.key == "buybacks" and now < max(value for value in (candidate.shown(q) for q in quarters)
+                                                     if value is not None):
+            continue    # lumpy: only a record quarter, a spike, is a break from history
         behind_now, behind_then = candidate.behind(now_q), candidate.behind(then_q)
         if candidate.scale != "shares":
             assets = [q.get("total_assets") for q in (now_q, then_q)]
@@ -1143,8 +1219,12 @@ def rank_unusual(quarters: list[Quarter]) -> list[UnusualFact]:
         floor = UNUSUAL_RANGE_FLOOR[candidate.scale]
         if candidate.scale == "shares":
             floor *= abs(now_s)
-        spread = max(max(prior) - min(prior), floor)
-        outside = max(0.0, now_s - max(prior), min(prior) - now_s)
+        event_index = _one_event(scored, floor)
+        if event_index == len(quarters) - 5:
+            continue    # the year-earlier quarter was a one-off; a gap from it says nothing
+        usual = [value for index, value in enumerate(scored[:-1]) if value is not None and index != event_index]
+        spread = max(max(usual) - min(usual), floor)
+        outside = max(0.0, now_s - max(usual), min(usual) - now_s)
         score = round((abs(now_s - then_s) + outside) / spread, 4)
 
         shown_series = [value for value in (candidate.shown(q) for q in quarters) if value is not None]

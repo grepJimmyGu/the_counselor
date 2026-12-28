@@ -211,7 +211,7 @@ def test_salesforce_leads_with_cash_less_debt_against_a_year_earlier():
     assert analysis.quarters[-1].period_end == date(2026, 10, 31)
     assert analysis.lead.key == "net_cash"
     assert analysis.lead.sentence == (
-        "Cash less debt was \u2212$32.0B at 31 Oct 2026, the lowest of the last nine quarters; "
+        "Cash less debt was \u2212$32.0B at Oct 31, 2026, the lowest of the last nine quarters; "
         "a year earlier it was +$2.9B. Debt was $39.3B, against $8.4B a year earlier."
     )
     assert analysis.lead.form == "10-Q" and analysis.lead.filing_url
@@ -232,7 +232,7 @@ def test_salesforce_in_june_2026_led_with_the_debt_and_the_buyback_as_events():
     assert analysis.lead.sentence.endswith("Debt rose $24.8B in the quarter.")
     buyback = analysis.also_unusual[0]
     assert buyback.key == "buybacks" and buyback.event
-    assert buyback.sentence.startswith("$27.2B of stock was bought back in the quarter to 30 Apr 2026")
+    assert buyback.sentence.startswith("$27.2B of stock was bought back in the quarter to Apr 30, 2026")
 
 
 def test_nvidia_leads_with_days_to_collect():
@@ -240,7 +240,7 @@ def test_nvidia_leads_with_days_to_collect():
     assert analysis.quarters[-1].period_end == date(2026, 10, 25)
     assert analysis.lead.key == "days_sales_outstanding"
     assert analysis.lead.sentence == (
-        "Receivables were 63.7 days of sales at 25 Oct 2026, the highest of the last nine quarters; "
+        "Receivables were 63.7 days of sales at Oct 25, 2026, the highest of the last nine quarters; "
         "a year earlier they were 53.3."
     )
     net_cash = analysis.also_unusual[0]
@@ -253,7 +253,7 @@ def test_apple_leads_with_days_of_inventory():
     assert analysis.quarters[-1].period_end == date(2026, 9, 26)
     assert analysis.lead.key == "days_inventory"
     assert analysis.lead.sentence == (
-        "Inventory was 22.2 days of cost of sales at 26 Sep 2026, the highest of the last nine quarters; "
+        "Inventory was 22.2 days of cost of sales at Sep 26, 2026, the highest of the last nine quarters; "
         "a year earlier it was 9.6."
     )
 
@@ -263,7 +263,7 @@ def test_microsoft_leads_with_capital_spending_as_a_share_of_revenue():
     assert analysis.quarters[-1].period_end == date(2026, 9, 30)
     assert analysis.lead.key == "capital_expenditure_share"
     assert analysis.lead.sentence == (
-        "Capital spending was 42.7% of revenue in the quarter to 30 Sep 2026, the highest of the last nine quarters; "
+        "Capital spending was 42.7% of revenue in the quarter to Sep 30, 2026, the highest of the last nine quarters; "
         "in the same quarter a year earlier it was 25.0%."
     )
     assert analysis.lead.gap == "up 17.7 points from a year earlier"
@@ -291,3 +291,125 @@ def test_the_route_returns_the_lead_with_its_filing():
     costco = to_response(_analyse("cost")).model_dump()
     assert costco["lead"] is None and costco["also_unusual"] == []
     assert costco["nothing_unusual"].startswith("Nothing in the latest quarter")
+
+
+# ── Review of #458 (planner, 2026-12-27): five faults found on 41 companies ──
+
+
+def _ranked_keys(quarters):
+    return {fact.key: fact for fact in ff.rank_unusual(quarters)}
+
+
+def test_a_ratio_over_a_near_zero_net_income_is_not_a_candidate():
+    # Johnson & Johnson, quarter to 2026-09-27: net margin 0.8%, so operating
+    # cash flow came to 36.76 times net income and led at 26.58, above the
+    # real fact (the margin). Net income under 5% of revenue: not a candidate.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    quarters = company(net_income=lambda i: revenue(i) * (0.15 if i < 8 else 0.008))
+    ranked = _ranked_keys(quarters)
+    assert "cash_conversion" not in ranked
+    assert ff.pick_unusual(quarters)[0].key == "net_margin"
+
+
+def test_a_margin_with_one_one_off_quarter_in_its_history_still_breaks():
+    # J&J's shape: one prior quarter at 50% (a one-off gain) stretched the
+    # range so far that a fall to 0.8% scored 0.83. That quarter is left out
+    # of the range, being further beyond the rest than their whole range,
+    # with its neighbours back within it.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    margins = [0.12, 0.15, 0.50, 0.23, 0.215, 0.21, 0.22, 0.22, 0.008]
+    quarters = company(net_income=lambda i: revenue(i) * margins[i])
+    lead = ff.pick_unusual(quarters)[0]
+    assert lead.key == "net_margin" and lead.score > 2
+
+
+def test_a_new_level_the_latest_quarter_follows_is_not_a_one_off():
+    # Chevron's shape: 18.0% then 15.2%. The quarter before is not an event
+    # because the latest followed it there; it stays in the range.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    margins = [0.09, 0.07, 0.076, 0.056, 0.073, 0.061, 0.046, 0.18, 0.152]
+    assert ff._one_event(margins, 0.05) is None
+    quarters = company(net_income=lambda i: revenue(i) * margins[i])
+    assert _ranked_keys(quarters)["net_margin"].score < ff.UNUSUAL_CUTOFF
+
+
+def test_a_one_off_in_the_year_earlier_quarter_is_no_reference():
+    # Meta and Oracle: the year-earlier quarter itself was the one-off (a tax
+    # charge, a gain). A gap from it says nothing, so the figure is not ranked.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    margins = [0.39, 0.43, 0.39, 0.39, 0.05, 0.38, 0.40, 0.39, 0.38]
+    quarters = company(net_income=lambda i: revenue(i) * margins[i])
+    assert ff._one_event(margins, 0.05) == 4
+    assert "net_margin" not in _ranked_keys(quarters)
+    assert "cash_conversion" not in _ranked_keys(quarters)
+
+
+def test_a_routine_share_count_change_is_not_a_candidate():
+    # Disney led with "4.2% fewer than a year earlier". Under 5% is routine.
+    quarters = company(diluted_shares=lambda i: 1e9 * (1 - 0.0105 * i))
+    assert quarters[-1].get("diluted_shares") / quarters[-5].get("diluted_shares") - 1 > -0.05
+    assert "diluted_shares" not in _ranked_keys(quarters)
+    assert ff.pick_unusual(quarters)[0] is None
+
+
+def test_a_large_share_count_change_still_appears_but_does_not_outrank_a_cash_collapse():
+    # Intel's +17.1% still appears; a 6% move with a 10%-of-count floor does
+    # not outrank free cash flow falling far below its history (Oracle).
+    big = company(diluted_shares=lambda i: 1e9 * (1.0 if i < 5 else 1.171))
+    assert _ranked_keys(big)["diluted_shares"].score >= ff.ALSO_UNUSUAL_CUTOFF
+    revenue = lambda i: 10e9 * 1.08 ** i
+    both = company(
+        diluted_shares=lambda i: 1e9 * (1.0 if i < 8 else 1.06),
+        capital_expenditure=lambda i: revenue(i) * (0.05 if i < 8 else 0.9),
+    )
+    ranked = ff.rank_unusual(both)
+    assert ranked[0].key in {"free_cash_flow_margin", "capital_expenditure_share"}
+    shares = _ranked_keys(both)["diluted_shares"]
+    assert shares.score < ranked[0].score
+
+
+def test_a_small_move_in_a_steady_margin_does_not_outrank_a_large_move_in_a_varied_one():
+    # Meta: gross margin 79.3% against 82.0% (held within 0.7 points for two
+    # years) led over operating margin 20.1% against 40.1%. With a 5-point
+    # floor the operating margin leads.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    gross = [0.818, 0.817, 0.821, 0.821, 0.820, 0.818, 0.819, 0.814, 0.793]
+    operating = [0.427, 0.483, 0.415, 0.430, 0.401, 0.413, 0.406, 0.309, 0.201]
+    quarters = company(
+        cost_of_revenue=lambda i: revenue(i) * (1 - gross[i]),
+        operating_income=lambda i: revenue(i) * operating[i],
+    )
+    lead = ff.pick_unusual(quarters)[0]
+    assert lead.key == "operating_margin"
+    assert _ranked_keys(quarters)["gross_margin"].score < lead.score
+
+
+def test_a_quiet_buyback_quarter_is_not_a_candidate():
+    # Buybacks are lumpy: none this quarter against a busy one a year ago is
+    # not a break. Only a record quarter (a spike) is.
+    revenue = lambda i: 10e9 * 1.08 ** i
+    quarters = company(buybacks=lambda i: 0.0 if i == 8 else (0.4 if i == 4 else 0.03) * revenue(i))
+    assert "buybacks" not in _ranked_keys(quarters)
+
+
+def test_sentences_use_the_apps_date_style_and_one_minus_sign():
+    revenue = lambda i: 10e9 * 1.08 ** i
+    quarters = company(capital_expenditure=lambda i: revenue(i) * (0.05 if i < 8 else 0.9))
+    fact = _ranked_keys(quarters)["free_cash_flow_margin"]
+    when = quarters[-1].period_end
+    assert f"{when.strftime('%b')} {when.day}, {when.year}" in fact.sentence
+    assert "\u2212" in fact.sentence and "-" not in fact.sentence
+
+
+def test_johnson_and_johnson_shaped_real_numbers_lead_with_the_margin():
+    # J&J's reported net margins and cash flows, quarter to 2026-09-27, as
+    # the live SEC data gave them on 2026-12-27 (rounded): the margin leads.
+    revenue = lambda i: 22e9
+    margins = [0.120, 0.152, 0.502, 0.233, 0.215, 0.208, 0.218, 0.219, 0.008]
+    quarters = company(
+        revenue=revenue, net_income=lambda i: revenue(i) * margins[i],
+        operating_cash_flow=lambda i: revenue(i) * (0.29 if i == 8 else 0.25),
+    )
+    lead = ff.pick_unusual(quarters)[0]
+    assert lead.key == "net_margin"
+    assert lead.sentence.startswith("Net margin was 0.8% in the quarter to ")

@@ -395,11 +395,11 @@ struct FilingAnalysisTests {
         #expect(analysis.latest.value("revenue") == 115_844_000_000)
         let lead = try #require(analysis.lead)
         #expect(lead.key == "days_sales_outstanding")
-        #expect(lead.sentence == "Receivables were 63.7 days of sales at 25 Oct 2026, the highest of the last nine quarters; a year earlier they were 53.3.")
+        #expect(lead.sentence == "Receivables were 63.7 days of sales at Oct 25, 2026, the highest of the last nine quarters; a year earlier they were 53.3.")
         #expect(lead.periodEnd == "2026-10-25" && lead.comparedPeriodEnd == "2025-10-26")
         #expect(lead.form == "10-Q" && lead.filed != nil)
         #expect(lead.filingUrl?.hasPrefix("https://www.sec.gov/Archives/edgar/data/1045810/") == true)
-        #expect((analysis.alsoUnusual ?? []).map(\.key) == ["net_cash"])
+        #expect((analysis.alsoUnusual ?? []).map(\.key) == ["net_cash", "operating_margin"])
         #expect(analysis.nothingUnusual == nil)
     }
 
