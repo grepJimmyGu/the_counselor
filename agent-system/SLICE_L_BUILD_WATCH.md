@@ -101,6 +101,17 @@ Railway variables, secrets. It ends when Slice L is done.
   session. Older filing leads stay in Ask. The mark says which: "Unusual at
   the close" or "New filing, filed {date}".
 
+- **D18** The source standard for a classic rule is changed. The planner asked
+  for author, title and year; the builder, correctly by that standard, kept
+  five moving-average rules from one paper plus the pullback rule and dropped
+  the golden cross. Five rows that move together are not the comparison Jimmy
+  asked for. Now: a rule needs a source the builder actually read that states
+  its numbers, the original or a named reference; the row says exactly what
+  was read; one row per kind of rule, at most two of a kind; no padding. Asked
+  for: 200-day filter, golden cross, the pullback rule, and a breakout, RSI
+  30/70 and MACD-above-signal each only if a read source states it as a rule
+  the engine runs exactly.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -210,6 +221,15 @@ Railway variables, secrets. It ends when Slice L is done.
   work. First paint on the real account, three launches each: 2,280 / 3,082 /
   2,234 ms against 3,012 / 2,186 / 2,790 ms for main. **Sent back for D17.**
   Not merged.
+
+- 09:26 #471 (L5 backend, head f1d2afd) reviewed: engine and schema diff, rules
+  file, service and route read; backend 3,925 passed; Postgres and the API
+  agreement green on GitHub. **Engine half accepted**: `hold_until_exit` runs
+  only when a strategy has exit rules; a golden fixture of 23 strategies was
+  captured from main before the change and matches after it (bit for bit on
+  one machine, to 1 in 10^9 across machines, equal trades). **Rule list sent
+  back (D18).** Not merged. Timings reported on synthetic bars: one rule 0.06
+  to 0.09 s, six rules 0.4 s, a stored table 0.5 ms.
 
 ## Found outside Slice L
 
