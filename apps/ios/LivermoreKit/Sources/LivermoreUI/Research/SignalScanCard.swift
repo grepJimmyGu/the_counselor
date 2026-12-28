@@ -124,6 +124,9 @@ struct SignalReadingView: View {
     /// The runs shown, latest first.
     static let runsShown = 12
 
+    /// Under "What followed", always.
+    static let followedNote = "What happened after earlier cases. It is not a forecast, and the cases overlap."
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
@@ -164,13 +167,17 @@ struct SignalReadingView: View {
                         FollowedBlock(title: "After the \(followed.days.formatted()) earlier days at least this extreme", followed: followed)
                         Divider()
                         FollowedBlock(title: "After every one of its \(baseline.days.formatted()) days since \(SignalScanFormat.day(reading.historyStart))", followed: baseline)
-                        Text("Changes in the adjusted close, as they happened.")
-                            .font(.caption).foregroundStyle(.inkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Notice(text: reading.tooFewNote ?? "Too few earlier cases to say anything about what followed.")
                             .accessibilityIdentifier("signal-reading-too-few")
                     }
+                    // Always: the days fall in a few runs, so they are not
+                    // that many separate cases, and figures beside a
+                    // baseline invite reading them as a prediction.
+                    Text(SignalReadingView.followedNote)
+                        .font(.footnote).foregroundStyle(.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("signal-reading-followed-note")
                 }
                 Card {
                     NavigationLink { RuleTestView(symbol: symbol, historyStart: historyStart) } label: {
