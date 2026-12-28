@@ -5,7 +5,7 @@ import Testing
 @testable import LivermoreKit
 
 // Revamp E3: Market today's cards, the catalogue kept on the device, watched
-// prices, the order of Prices you care about, month lines and Today's loading.
+// prices, the order of Your stocks (L4), month lines and Today's loading.
 
 private func defaults() -> UserDefaults {
     let name = "market-today-tests-\(UUID().uuidString)"
@@ -41,7 +41,7 @@ private func move(_ symbol: String, price: Double?, ratio: Double?) -> TodayMove
 }
 
 @MainActor
-@Suite("Market today and Prices you care about (E3)")
+@Suite("Market today and Your stocks (E3, L4)")
 struct MarketTodayTests {
     // MARK: Cards
 
@@ -144,10 +144,15 @@ struct MarketTodayTests {
         }
     }
 
-    // MARK: Prices you care about
+    // MARK: Your stocks (Slice L, L4)
+    //
+    // These replace the E3 tests of `PricesYouCareAbout.rows`, which pinned two
+    // lists: level rows, one per price (a stock with two plans was two rows),
+    // then the followed stocks without one. L4 (Jimmy, 2026-12-28): each stock
+    // appears once, a price is a line inside its card, so the contract changed.
 
-    @Test("level rows nearest first, then followed stocks most unusual first, unknown last")
-    func order() {
+    @Test("one card per stock: cards with a price first, nearest first, then the most unusual moves")
+    func cardOrder() {
         let moves = [
             "NVDA": move("NVDA", price: 140, ratio: 0.5), "AAPL": move("AAPL", price: 230, ratio: -2.1),
             "MSFT": move("MSFT", price: 500, ratio: 1.2), "TSLA": move("TSLA", price: 400, ratio: nil),
@@ -157,22 +162,86 @@ struct MarketTodayTests {
             PricesYouCareAbout.LevelRow(symbol: "AMD", source: .trade(id: "t1", name: "Entry"), level: 230),  // 15%
             PricesYouCareAbout.LevelRow(symbol: "IBM", source: .trade(id: "t2", name: "Target"), level: 303), // 1%
         ]
-        let rows = PricesYouCareAbout.rows(
-            trades: trades, watchlist: ["nvda", "AAPL", "MSFT", "TSLA"], holdings: ["MSFT", "META"],
-            watched: ["NVDA": WatchedPrice(level: 147)], moves: moves  // 5% away
+        let cards = YourStocks.cards(
+            watchlist: ["nvda", "AAPL", "MSFT", "TSLA"], holdings: ["MSFT", "META"],
+            trades: trades, watched: ["NVDA": WatchedPrice(level: 147)], moves: moves  // 5% away
         )
-        #expect(rows.levels.map(\.symbol) == ["IBM", "NVDA", "AMD"])
-        #expect(rows.levels[1].source == .watched)
-        // NVDA has a level row, so it isn't repeated; META is a holding with no move yet.
-        #expect(rows.plain.map(\.symbol) == ["AAPL", "MSFT", "META", "TSLA"])
-        #expect(rows.plain.first { $0.symbol == "META" }?.follow == .holding)
+        // IBM and AMD have plans but aren't followed: they still get a card.
+        #expect(cards.map(\.symbol) == ["IBM", "NVDA", "AMD", "AAPL", "MSFT", "META", "TSLA"])
+        #expect(Set(cards.map(\.symbol)).count == cards.count)
+        #expect(cards[1].nearest?.source == .watched && cards[1].follow == .watchlist)
+        #expect(cards[0].follow == .plan)
+        #expect(cards.first { $0.symbol == "META" }?.follow == .holding)
+        #expect(cards.first { $0.symbol == "AAPL" }?.nearest == nil)
     }
 
-    @Test("a holding can have a watched price")
+    @Test("REGRESSION: a stock with two plans is one card, its nearest price shown, \"2 plans\"")
+    func twoPlansOneCard() {
+        let trades = [
+            PricesYouCareAbout.LevelRow(symbol: "NVDA", source: .trade(id: "a", name: "Entry"), level: 130),   // $10 away
+            PricesYouCareAbout.LevelRow(symbol: "NVDA", source: .trade(id: "b", name: "Entry"), level: 138.81), // $1.19
+        ]
+        let cards = YourStocks.cards(watchlist: ["NVDA"], holdings: [], trades: trades, watched: [:],
+                                     moves: ["NVDA": move("NVDA", price: 140, ratio: 0.5)])
+        #expect(cards.count == 1)
+        #expect(cards[0].nearest?.level == 138.81)
+        #expect(cards[0].countText == "2 plans")
+        #expect(YourStocks.priceLine(cards[0].nearest!, price: 140) == "Entry $138.81 · $1.19 below the price")
+    }
+
+    @Test("an open trade's give-up price and target are one plan; with a watched price, \"2 prices\"")
+    func countsPlansNotLevels() {
+        let trades = [
+            PricesYouCareAbout.LevelRow(symbol: "MSFT", source: .trade(id: "t", name: "Give-up price"), level: 480),
+            PricesYouCareAbout.LevelRow(symbol: "MSFT", source: .trade(id: "t", name: "Target"), level: 520),
+        ]
+        let moves = ["MSFT": move("MSFT", price: 515, ratio: 1)]
+        let one = YourStocks.cards(watchlist: ["MSFT"], holdings: [], trades: trades, watched: [:], moves: moves)
+        #expect(one[0].plans == 1 && one[0].countText == nil)
+        #expect(one[0].nearest?.name == "Target")
+        #expect(YourStocks.priceLine(one[0].nearest!, price: 515) == "Target $520.00 · $5.00 above the price")
+        let two = YourStocks.cards(watchlist: ["MSFT"], holdings: [], trades: trades,
+                                   watched: ["MSFT": WatchedPrice(level: 600)], moves: moves)
+        #expect(two[0].countText == "2 prices" && two[0].watched)
+    }
+
+    @Test("a holding can have a watched price; with no price today the card says the level alone")
     func holdingWatched() {
-        let rows = PricesYouCareAbout.rows(trades: [], watchlist: [], holdings: ["META"],
-                                           watched: ["META": WatchedPrice(level: 700)], moves: [:])
-        #expect(rows.levels.map(\.symbol) == ["META"] && rows.plain.isEmpty)
+        let cards = YourStocks.cards(watchlist: [], holdings: ["META"], trades: [],
+                                     watched: ["META": WatchedPrice(level: 700)], moves: [:])
+        #expect(cards.map(\.symbol) == ["META"] && cards[0].watched)
+        #expect(YourStocks.priceLine(cards[0].nearest!, price: nil) == "Watching $700.00")
+    }
+
+    @Test("the largest companies stand in only while the user has no stocks and no plans")
+    func largestStandIn() {
+        let none = YourStocks.cards(watchlist: [], holdings: [], largest: ["AAPL", "MSFT"], trades: [], watched: [:], moves: [:])
+        #expect(none.map(\.follow) == [.largest, .largest])
+        let plan = [PricesYouCareAbout.LevelRow(symbol: "IBM", source: .trade(id: "t", name: "Entry"), level: 300)]
+        let withPlan = YourStocks.cards(watchlist: [], holdings: [], largest: ["AAPL"], trades: plan, watched: [:], moves: [:])
+        #expect(withPlan.map(\.symbol) == ["IBM"])
+    }
+
+    @Test("REGRESSION: Today's wait for the trades joins the tab's read and sends no second one")
+    func plansLoadIfNeeded() async {
+        let transport = MockTransport()
+        transport.stub("list_trades_api_trades_get", .json(status: 200, "[]"))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(DemoData.session), transport: transport)
+        // The tab view's read starts first, as at launch; Today waits beside it.
+        let tab = Task { await session.plans.refresh() }
+        await session.plans.loadIfNeeded()
+        await tab.value
+        await session.plans.loadIfNeeded()
+        let reads = transport.requests.filter { $0.operationID == "list_trades_api_trades_get" }
+        #expect(reads.count == 1)
+        #expect(session.plans.loadedAt != nil)
+    }
+
+    @Test("a watched price on a stock no longer followed is not shown")
+    func watchedNeedsFollow() {
+        let cards = YourStocks.cards(watchlist: ["AAPL"], holdings: [], trades: [],
+                                     watched: ["TSLA": WatchedPrice(level: 1)], moves: [:])
+        #expect(cards.map(\.symbol) == ["AAPL"] && cards[0].nearest == nil)
     }
 
     @Test("following and unfollowing: both sections, and the watched price goes with the stock")
@@ -203,8 +272,44 @@ struct MarketTodayTests {
         await lines.load(["SLOW"])
         #expect(Date().timeIntervalSince(started) < 1)
         #expect(lines.lines["SLOW"] == nil)
-        await lines.load(["SLOW"])   // not asked again today
-        #expect(await counter.asked.count == 3)
+        // Changed in Slice L (L4): this used to pin "never asked again today"
+        // after a time out, which left a first launch with no lines at all.
+        // A time out now gets exactly one more try; a second time out none.
+        await lines.load(["SLOW"])
+        #expect(await counter.asked.count == 4)
+        await lines.load(["SLOW"])
+        #expect(await counter.asked.count == 4)
+    }
+
+    @Test("REGRESSION: lines that ran out of time on a cold server arrive at the next load")
+    func monthLinesAfterATimeOut() async {
+        let counter = Counter()
+        let lines = MonthLines(limit: .milliseconds(50), today: { "2026-12-28" }) { symbols in
+            await counter.add(symbols)
+            // The first request is slow (the server is cold); the next is not.
+            if await counter.asked.count == 1 { try await Task.sleep(for: .seconds(5)) }
+            return Dictionary(uniqueKeysWithValues: symbols.map { ($0, [1, 2, 3]) })
+        }
+        await lines.load(["NVDA", "AAPL"])
+        #expect(lines.lines.isEmpty)
+        await lines.load(["NVDA", "AAPL", "TSLA"])
+        #expect(await counter.asked == [["NVDA", "AAPL"], ["NVDA", "AAPL", "TSLA"]])
+        #expect(lines.lines.keys.sorted() == ["AAPL", "NVDA", "TSLA"])
+        await lines.load(["NVDA", "AAPL", "TSLA"])   // all kept: nothing asked
+        #expect(await counter.asked.count == 2)
+    }
+
+    @Test("a month-lines request that failed is not asked again that day")
+    func monthLinesFailure() async {
+        struct Down: Error {}
+        let counter = Counter()
+        let lines = MonthLines(limit: .seconds(5), today: { "2026-12-28" }) { symbols in
+            await counter.add(symbols)
+            throw Down()
+        }
+        await lines.load(["NVDA"])
+        await lines.load(["NVDA"])
+        #expect(await counter.asked.count == 1)
     }
 
     // MARK: Loading

@@ -2,16 +2,14 @@ import LivermoreAPI
 import LivermoreKit
 import SwiftUI
 
-// Revamp E3: the Add sheet behind both sections' Add buttons. A stock added
-// here is followed (the watchlist), so it shows in Your stocks today and in
-// Prices you care about. From Prices you care about it also takes a price to
-// watch: kept on this device, shown as a distance, never a reminder (R33).
+// Revamp E3: the Add sheet. A stock added here is followed (the watchlist), so
+// it shows in Your stocks. Since Slice L (L4) there is one Add, on Your
+// stocks, and it always offers an optional price to watch: kept on this
+// device, shown on the stock's card as a distance, never a reminder (R33).
 
 struct AddStockSheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
-    /// Opened from Prices you care about: the price to watch is offered.
-    let withPrice: Bool
     /// Closes this sheet and opens the screenshot import.
     let importScreenshot: () -> Void
 
@@ -72,7 +70,7 @@ struct AddStockSheet: View {
                 .listRowBackground(Color.surface)
             }
             .screenBackground()
-            .navigationTitle(withPrice ? "Add a price you care about" : "Add a stock")
+            .navigationTitle("Add a stock")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -92,7 +90,7 @@ struct AddStockSheet: View {
                 // The title wraps rather than truncating at the largest sizes
                 // ("Add a price you care ab…"; F1, T9). Same words.
                 ToolbarItem(placement: .principal) {
-                    Text(withPrice ? "Add a price you care about" : "Add a stock")
+                    Text("Add a stock")
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -129,7 +127,7 @@ struct AddStockSheet: View {
                 .accessibilityIdentifier("add-price")
         } footer: {
             Group {
-                Text("Prices you care about shows how far the price is from it. Nothing reminds you.")
+                Text("Its card on Today shows how far the price is from it. Nothing reminds you.")
             }
             .foregroundStyle(.inkSecondary) // F1, K1: the system grey was 3.36 : 1
         }
@@ -142,18 +140,14 @@ struct AddStockSheet: View {
     }
 
     private func choose(_ match: SymbolMatch) {
-        if withPrice {
-            picked = match
-            if let watch = session.watchedPrices.level(for: match.symbol) {
-                priceText = String(format: "%.2f", watch.level)
-            }
-            // The keyboard moves from the search to the price.
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(100))
-                priceFocused = true
-            }
-        } else {
-            add(match, level: nil)
+        picked = match
+        if let watch = session.watchedPrices.level(for: match.symbol) {
+            priceText = String(format: "%.2f", watch.level)
+        }
+        // The keyboard moves from the search to the price.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            priceFocused = true
         }
     }
 

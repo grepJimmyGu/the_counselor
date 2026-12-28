@@ -326,7 +326,31 @@ public final class TradePlans {
 
     public func isSaving(_ draft: TradeDraft) -> Bool { saving.contains(draft.key) }
 
+    /// The read under way: a second refresh while it runs joins it, as
+    /// Today's reads do (`TodayStore`). At launch the tab view and Today both
+    /// want the trades; which asks first is not fixed, and one read serves both.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+
+    /// Reads the trades unless they have been read (or joins the read under
+    /// way). Today waits on this so its first price request includes the
+    /// stocks with a plan (Slice L, L4).
+    public func loadIfNeeded() async {
+        if loadedAt != nil, reading == nil { return }
+        await refresh()
+    }
+
     public func refresh() async {
+        if let reading {
+            await reading.value
+            return
+        }
+        let task = Task { await read() }
+        reading = task
+        await task.value
+        if reading == task { reading = nil }
+    }
+
+    private func read() async {
         async let rows = Result<[TradePlan], APIFailure>.capture { [service] () async throws(APIFailure) in
             try await service.trades()
         }
@@ -436,6 +460,8 @@ public final class TradePlans {
         loadedAt = nil
         saving = []
         savedDrafts = [:]
+        // A read started before sign-out is not joined by the next account's.
+        reading = nil
     }
 }
 
