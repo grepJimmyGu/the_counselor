@@ -125,6 +125,8 @@ public final class AppSession {
     public let today: TodayStore
     /// "Unusual today" (Slice L2): Today's marks and Ask's samples.
     public let unusualToday: UnusualTodayStore
+    /// The classic rules on one stock (Slice L5), kept for the close.
+    public let classicRules: ClassicRulesStore
     /// Ask's status and this visit's questions and answers (revamp D2), in memory only.
     public let ask: AskStore
     /// Market today's catalogue, chosen cards and their last numbers (revamp E3), on this device.
@@ -189,6 +191,7 @@ public final class AppSession {
         self.tradingRecord = TradingRecordStore(service: BrokerageService(client: client))
         self.today = TodayStore(service: TodayService(client: client))
         self.unusualToday = UnusualTodayStore(service: UnusualTodayService(client: client))
+        self.classicRules = ClassicRulesStore(service: ClassicRulesService(client: client))
         self.ask = AskStore(service: AskService(client: client))
         self.marketToday = MarketTodayStore(service: MarketTodayService(client: client))
         self.marketPanel = MarketPanelStore(service: MarketTodayService(client: client), today: TodayService(client: client))
@@ -546,6 +549,7 @@ public final class AppSession {
         ask.reset()
         // Signed out the server only serves stored rows: read them again.
         unusualToday.reset()
+        classicRules.reset()
         UserDefaults.standard.removeObject(forKey: Self.hadHoldingsKey)
         forgetRecentResearch()
         state = .signedOut

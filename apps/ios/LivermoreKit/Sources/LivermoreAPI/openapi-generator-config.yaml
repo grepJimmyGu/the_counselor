@@ -74,6 +74,8 @@ filter:
     - /api/company/{symbol}/signal-scan
     # "Unusual today": the nightly job's stored rows for a list (Slice L2)
     - /api/unusual-today
+    # Classic rules, all run at once, beside holding (Slice L5)
+    - /api/classic-rules
     # Options builder (PRD-44)
     - /api/options/{symbol}/chain
     - /api/options/plans

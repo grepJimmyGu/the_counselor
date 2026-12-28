@@ -643,6 +643,22 @@ struct DemoTransport: ClientTransport {
         switch operationID {
         case "ask_status_api_ask_status_get":
             return Self.json(DemoAsk.status(left: askCounter.current()))
+        case "classic_rules_api_classic_rules_post":
+            let symbol = (sent["symbol"] as? String ?? "").uppercased()
+            if let state = DemoClassicRules.forced() {
+                try await Task.sleep(for: .milliseconds(900))  // as a first compute takes about a second
+                if state == "network" { throw URLError(.notConnectedToInternet) }
+                return Self.json(DemoClassicRules.answer(state, symbol: symbol))
+            }
+            if let data = DemoClassicRules.fixture(symbol) {
+                try await Task.sleep(for: .milliseconds(900))
+                return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
+            }
+            // The body was read above: send it again, without the old length.
+            var resent = request
+            resent.headerFields[.contentLength] = nil
+            return try await live.send(resent, body: HTTPBody(try JSONSerialization.data(withJSONObject: sent)),
+                                       baseURL: baseURL, operationID: operationID)
         case "unusual_today_api_unusual_today_post":
             try await Task.sleep(for: .milliseconds(250))  // as the stored rows answer
             return Self.json(DemoUnusualToday.answer(sent))
