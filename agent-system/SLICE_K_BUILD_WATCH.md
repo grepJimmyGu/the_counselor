@@ -84,6 +84,29 @@ Reviewed at eeda01a, merged 2026-12-27 9:14pm PST as `27d2df4`.
   green. Not checked on production (the first is not visible from outside;
   the second will be seen on the next preview call).
 
+### K1, #458: the filings finding. First review at 4ac1963: sent back, 2026-12-27 9:30pm PST
+
+The builder's score: for figures that do not grow with the business
+(margins, shares of revenue, day counts, debt and net cash against assets,
+the share count), the gap from the same quarter a year earlier plus how far
+outside the prior eight quarters' range, over that range. Lead at 1.0 or
+more; a straight-line trend scores 0.71.
+
+Planner's check: ran it over the SEC's live facts for 41 large companies.
+20 lead, 20 "nothing", 1 no page (FedEx). The four hand-picked leads hold
+and Costco says nothing. Faults sent back:
+1. JNJ leads with "operating cash flow was 36.76 times net income" (26.58):
+   a ratio over a near-zero denominator. The fact is net margin 0.8% against
+   21.5%.
+2. A routine share-count change leads: Disney on 4.2% fewer shares; Oracle on
+   5.8% more, above free cash flow at −110.5% of revenue.
+3. A small move in a very steady margin outranks a large one in a less steady
+   margin: Meta leads with gross margin 79.3% against 82.0% over operating
+   margin 20.1% against 40.1%.
+4. Two date styles and two minus signs on one card.
+5. Exxon returns no candidates; asked why.
+Phone card read at normal and largest text from the PR's screenshots: holds.
+
 ## Found while mapping K2 and K3 (2026-12-27, read from code at f20f03f, not executed)
 
 Outside Slice K. Reported to Jimmy; not assigned.
