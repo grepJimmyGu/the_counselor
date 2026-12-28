@@ -99,6 +99,12 @@ INSTANT_TAGS: dict[str, list[str]] = {
     "purchase_commitments": [
         "PurchaseObligation", "UnrecordedUnconditionalPurchaseObligationBalanceSheetAmount",
     ],
+    # Remaining performance obligation: revenue under contract not yet
+    # recognised (ASC 606). One tag for every company checked on 2026-12-27
+    # (CRM, MSFT, ORCL, ADBE, NOW, SNOW, NVDA; AAPL and COST tag none). The
+    # current portion is not here: company facts hold only undimensioned
+    # facts, and every company checked tags that part on an axis.
+    "remaining_performance_obligation": ["RevenueRemainingPerformanceObligation"],
 }
 
 # Averages and per-share figures cannot be subtracted to get a quarter:
@@ -203,6 +209,20 @@ class UnusualFact:
 
 
 @dataclass
+class EarningsRelease:
+    """The company's own earnings release for the latest quarter: the 8-K
+    with Item 2.02 and its Exhibit 99.1, found in the SEC's filing index.
+    Offered to open and read; nothing is read out of it."""
+    filed: date
+    accession: str
+    url: str                         # Exhibit 99.1, or the filing's index when the exhibit was not identified
+    exhibit_found: bool
+    report_form: Optional[str]       # the 10-Q or 10-K it came before
+    report_filed: Optional[date]
+    days_before_report: Optional[int]
+
+
+@dataclass
 class FilingAnalysis:
     symbol: str
     company_name: str
@@ -213,6 +233,8 @@ class FilingAnalysis:
     lead: Optional[UnusualFact] = None
     also_unusual: list[UnusualFact] = field(default_factory=list)
     nothing_unusual: Optional[str] = None
+    release: Optional[EarningsRelease] = None
+    release_unavailable: Optional[str] = None
 
 
 # ── Reading the facts ────────────────────────────────────────────────────────
@@ -494,6 +516,10 @@ def _derive(q: Quarter, sometimes: frozenset = frozenset()) -> None:
     daily_cost = _ratio(v.get("cost_of_revenue"), q.days)
     v["days_inventory"] = _ratio(v.get("inventory"), daily_cost)
     v["stock_compensation_share"] = _ratio(v.get("stock_compensation"), revenue)
+    # RPO against a year of revenue at this quarter's rate (days-weighted, so
+    # a 16-week quarter is not read as a bigger year). Missing RPO stays None.
+    v["rpo_to_revenue"] = _ratio(v.get("remaining_performance_obligation"), _ratio(revenue * 365, q.days)
+                                 if revenue is not None and revenue > 0 else None)
 
     buybacks, dividends = v.get("buybacks"), v.get("dividends")
     v["returned_to_shareholders"] = (
@@ -544,6 +570,8 @@ METRICS: list[tuple[str, str, str, str, str]] = [
     ("inventory", "Inventory", "Balance sheet", "usd", "none"),
     ("days_inventory", "Days of inventory", "Balance sheet", "days", "down"),
     ("deferred_revenue", "Deferred revenue", "Balance sheet", "usd", "up"),
+    ("remaining_performance_obligation", "Contracted revenue (RPO)", "Balance sheet", "usd", "none"),
+    ("rpo_to_revenue", "RPO ÷ a year of revenue", "Balance sheet", "ratio", "none"),
     ("diluted_shares", "Diluted shares", "Shareholders", "shares", "down"),
     ("returned_to_shareholders", "Buybacks and dividends", "Shareholders", "usd", "none"),
     ("stock_compensation_share", "Stock compensation ÷ revenue", "Shareholders", "percent", "down"),
@@ -1034,6 +1062,12 @@ _CANDIDATES: list[_Candidate] = [
                lambda q: q.get("net_cash"), lambda q: _share_of_assets(q, "net_cash"), _net_cash_behind),
     _Candidate("diluted_shares", "Diluted shares", "shares", "shares", False, "diluted_shares",
                lambda q: q.get("diluted_shares"), lambda q: q.get("diluted_shares"), lambda q: None),
+    # K5a: contracted revenue not yet recognised, against a year of revenue.
+    # A flow ratio (revenue is a flow), so never set against a year-earlier
+    # quarter of another length; no special case beyond that.
+    _Candidate("rpo_to_revenue", "RPO ÷ a year of revenue", "ratio", "ratio", True, "rpo",
+               lambda q: q.get("rpo_to_revenue"), lambda q: q.get("rpo_to_revenue"),
+               lambda q: q.get("remaining_performance_obligation")),
 ]
 
 
@@ -1115,6 +1149,8 @@ def _gap(candidate: _Candidate, now: float, then: float) -> str:
             else "unchanged from a year earlier"
     if candidate.unit == "days":
         return f"{abs(change):.1f} days {'more' if change > 0 else 'fewer'} than a year earlier"
+    if candidate.key == "rpo_to_revenue":
+        return f"{_moved(change)} {abs(change):.2f} years of revenue from a year earlier"
     if candidate.unit == "ratio":
         return f"{_moved(change)} {abs(change):.2f} from a year earlier"
     if candidate.unit == "shares":
@@ -1150,6 +1186,12 @@ def _unusual_sentence(candidate: _Candidate, quarters: list[Quarter],
                     "stock_compensation_share": "Stock compensation"}[candidate.key]
             head = f"{noun} was {_spct(now)} of revenue {during}"
         return f"{head}{tail}; in the same quarter a year earlier it was {_spct(then)}.", event
+    if candidate.key == "rpo_to_revenue":
+        rpo_now = now_q.get("remaining_performance_obligation") or 0.0
+        rpo_then = then_q.get("remaining_performance_obligation") or 0.0
+        return (f"Remaining performance obligation was {_money(rpo_now)} {at}, {now:.2f} times a year of "
+                f"revenue at the quarter's rate{tail}; a year earlier it was {_money(rpo_then)}, "
+                f"{then:.2f} times.", event)
     if candidate.key == "cash_conversion":
         return (f"Operating cash flow was {now:.2f} times net income {during}{tail}; "
                 f"in the same quarter a year earlier it was {then:.2f} times.", event)

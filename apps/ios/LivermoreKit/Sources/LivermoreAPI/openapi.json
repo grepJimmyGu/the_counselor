@@ -3631,6 +3631,13 @@
       "title": "Quarters",
       "type": "array"
      },
+     "release": {
+      "$ref": "#/components/schemas/FilingRelease"
+     },
+     "release_unavailable": {
+      "title": "Release Unavailable",
+      "type": "string"
+     },
      "source": {
       "default": "SEC EDGAR XBRL company facts (10-Q and 10-K filings)",
       "title": "Source",
@@ -3789,6 +3796,47 @@
      "period_end"
     ],
     "title": "FilingQuarter",
+    "type": "object"
+   },
+   "FilingRelease": {
+    "description": "The company's own earnings release for the latest quarter (K5a): the\n8-K with Item 2.02 and its Exhibit 99.1. Offered to open and read; no\nfigure is taken out of it.",
+    "properties": {
+     "accession": {
+      "title": "Accession",
+      "type": "string"
+     },
+     "days_before_report": {
+      "title": "Days Before Report",
+      "type": "integer"
+     },
+     "exhibit_found": {
+      "title": "Exhibit Found",
+      "type": "boolean"
+     },
+     "filed": {
+      "title": "Filed",
+      "type": "string"
+     },
+     "report_filed": {
+      "title": "Report Filed",
+      "type": "string"
+     },
+     "report_form": {
+      "title": "Report Form",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "filed",
+     "url",
+     "exhibit_found",
+     "accession"
+    ],
+    "title": "FilingRelease",
     "type": "object"
    },
    "FilingUnusual": {

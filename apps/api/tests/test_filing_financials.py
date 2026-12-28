@@ -371,8 +371,12 @@ def test_endpoint_returns_the_analysis_and_caches_it(sec_stub):
     assert [quarter.values.get("revenue") for quarter in response.quarters][-1] == revenue.latest
     assert all(metric.key in response.latest.values for metric in response.metrics if metric.latest is not None)
 
+    # Changed openly in K5a (2026-12-27): the first call now also fetches the
+    # company's filing list (for its earnings release), so it makes three
+    # requests, not two. The point of the test stands: the second call makes none.
+    assert len(sec_stub) == 3
     asyncio.run(get_company_filings("NVDA"))
-    assert len(sec_stub) == 2, "the second request must be served from cache"
+    assert len(sec_stub) == 3, "the second request must be served from cache"
 
 
 def test_endpoint_errors_say_what_is_wrong(sec_stub):

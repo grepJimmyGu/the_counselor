@@ -7,6 +7,7 @@ public typealias FilingQuarter = Components.Schemas.FilingQuarter
 public typealias FilingMetric = Components.Schemas.FilingMetric
 public typealias FilingFinding = Components.Schemas.FilingFinding
 public typealias FilingUnusual = Components.Schemas.FilingUnusual
+public typealias FilingRelease = Components.Schemas.FilingRelease
 
 extension ResearchService {
     /// What the latest 10-Q or 10-K shows, against the quarters before it.
@@ -89,7 +90,8 @@ extension Components.Schemas.FilingMetric {
             switch unit {
             case "days": return String(format: "%+.0f days", change)
             case "usd": return (change >= 0 ? "+" : "−") + Self.money(abs(change))
-            default: return String(format: "%+.2f", change)
+            // A change that prints as zero has no sign, as for percentages (F2).
+            default: return abs(change) < 0.005 ? "0.00" : String(format: "%+.2f", change)
             }
         }
     }
