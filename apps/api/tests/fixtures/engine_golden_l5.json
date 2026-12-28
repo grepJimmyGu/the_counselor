@@ -1,0 +1,192 @@
+{
+ "cases": {
+  "bollinger_mean_reversion": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 9024.538388478499
+   },
+   "sha256": "39b259337abe9eb34cd365a0fcfbecb9cf7bf7e9804e169fe7dcbc2cdaf520eb",
+   "trades": 34
+  },
+  "cross_sectional_momentum": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 85925.43118541727
+   },
+   "sha256": "b9f39baa72a0cbb400bdd4d887fe417e18c1884966d6b2785ba71ef6935c2b13",
+   "trades": 43
+  },
+  "custom_build-and": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 7332.89946196321
+   },
+   "sha256": "96b5e9978d35cffe71956ca3740262ceb0ff58860aa444811e92b16f77a5bc6f",
+   "trades": 87
+  },
+  "custom_build-ladder": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 2304.830601651368
+   },
+   "sha256": "8cac612002d7a0b28fccaac3d625b750e2762b3b85eaaa751a3ebfea12a0688b",
+   "trades": 91
+  },
+  "custom_build-one": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 25572.58967168035
+   },
+   "sha256": "90d81a0e53f60a7d481c3212fb4d7d132c9dd50cf086c640d2683fdd90876e50",
+   "trades": 32
+  },
+  "custom_build-or": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 22887.567819060765
+   },
+   "sha256": "3ee3469ae21264f0c7992cc2caf45996de0ad53e5e2971e2bf95dc46336620c3",
+   "trades": 135
+  },
+  "dual_momentum": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 20328.791368467584
+   },
+   "sha256": "5ef38bf4723dda6004eb25f4a58d62b8f9b5f6d1a259fddfb1ff03f63ede10e1",
+   "trades": 35
+  },
+  "k2-above-average": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 27846.636593894193
+   },
+   "sha256": "76853366ff46169158acd04a80031b9db453f8e2628dbfadb6e7548bec7b80b5",
+   "trades": 32
+  },
+  "k2-average-cross": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 20406.871921226753
+   },
+   "sha256": "efde5e1d94caaaab5ffeffb25ba24bd64cd10b0f5b0eba708bff3f33b137212b",
+   "trades": 8
+  },
+  "k2-breakout": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 48272.68099585409
+   },
+   "sha256": "cfc3778b5f459424fd8760c4cfa486da6095f0a9a4930adee7b4ffbe85d30a3e",
+   "trades": 19
+  },
+  "k2-rsi": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 9014.084605568212
+   },
+   "sha256": "12b8015caf77eb24682c29b9120fe1ecbf7d502c76ef92195c80bb4afe4337a2",
+   "trades": 28
+  },
+  "low_volatility": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 54582.935049559004
+   },
+   "sha256": "8c6a1ddef15776f801c0f7ef3dfe64a242c6bd080946bc3d7574ff1407cbdbdf",
+   "trades": 10
+  },
+  "momentum_rotation": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 157242.09249378307
+   },
+   "sha256": "de1976d457de1f8f8dd31a15224611c1adbd02c71019d0dd7772f509210c9419",
+   "trades": 51
+  },
+  "moving_average_filter-monthly": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 56545.57863650577
+   },
+   "sha256": "71a5041a1ca08143921a91502c455e288b696c3d4c54cc1288d0f5efcd2fb776",
+   "trades": 56
+  },
+  "pairs_trading": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 11830.469830798382
+   },
+   "sha256": "be1735bec16f9c5406f720194168ceaf80ee27117aa557124775bdef9dfe0187",
+   "trades": 27
+  },
+  "portfolio_defensive_overlay": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 38287.83702140208
+   },
+   "sha256": "92540aba3070088ad92afb07cd55f06d239c2e5808a6d1caccb754705c56ffa4",
+   "trades": 41
+  },
+  "portfolio_rebalance_overlay": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 60576.215387577824
+   },
+   "sha256": "604926386550d9aed22d1fec68a64d209d389098a3dea22acb958eecffb9c884",
+   "trades": 2
+  },
+  "portfolio_rotation_overlay": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 136243.86689711091
+   },
+   "sha256": "d3d0181b2a6bfca469825ab179ae5c7773a8362313caad7dd488e42b0d06881a",
+   "trades": 39
+  },
+  "sector_rotation": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 136243.86689711091
+   },
+   "sha256": "d3d0181b2a6bfca469825ab179ae5c7773a8362313caad7dd488e42b0d06881a",
+   "trades": 39
+  },
+  "short_term_reversal": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 8503.838639225836
+   },
+   "sha256": "90b7ece5fbf7a67def0996b07a595ce4092ea6a11615886c903f7e74d3124465",
+   "trades": 610
+  },
+  "static_allocation": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 31513.166272956154
+   },
+   "sha256": "b4a68e44342c1a299b7d8b8af67ed7e60fb033d57b456539c39d3dc73ce6e577",
+   "trades": 2
+  },
+  "time_series_momentum": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 13519.577041658085
+   },
+   "sha256": "9dc00d7de1f5062f4b417735f306e7861a3db65b53e97a2e42d35432edb6f995",
+   "trades": 13
+  },
+  "vol_target-sizing": {
+   "last_equity": {
+    "date": "2026-12-24",
+    "value": 9230.755137678727
+   },
+   "sha256": "48b4f68364124f46721deb6c10ccd7f4cf0d42d96bb8a77f680e2143388c166d",
+   "trades": 34
+  }
+ },
+ "env": {
+  "numpy": "2.0.2",
+  "pandas": "2.2.3"
+ }
+}
