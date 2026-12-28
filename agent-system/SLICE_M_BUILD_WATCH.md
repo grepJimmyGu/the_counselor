@@ -20,6 +20,23 @@ answered), so reviewed PRs wait.
   Builder's first paint: main median 2,400 ms, grid 2,361 ms. GitHub checks
   were pending when looked at.
 
+- 15:46. **Nightly "unusual today" job, first run: rows arrived.** Signed-out
+  `POST /api/unusual-today` for the same eight sample names at 15:46:36 (the
+  job is scheduled 18:45 New York): every row `checked` with `session_date`
+  2026-12-28; 6 `unusual`, 0 `unusual_new`. This closes Slice L's "nightly
+  job's first run" check as far as it can be seen from outside; the job's
+  WARNING line in Railway's log is still unread (the planner cannot read it).
+- 15:50. **#476 (M2a, rule-test period), head `7ddb1f8`: reviewed, one change
+  asked.** Backend 3,955 passed, 1 failed (a timing test in
+  `test_unusual_today.py`, passes 3 of 3 alone; machine was building); 222
+  routes. Accepted: `no_trade` and `note` as fields, not a new status. Asked:
+  the pullback rule has no 200-day average for its first ~14 sessions (the
+  engine loads 252 days for custom_build); to be fixed by an opt-in longer
+  load window, default unchanged. D-M1: no pass until the Postgres migration
+  job has run green at the final head. M1 notes answered: the number check is
+  already per cited item (the plan was wrong); unit-aware check agreed; the
+  phone is to decode unknown item kinds tolerantly (added to M3).
+
 ## Slips
 
 - The plan's first commit carried two times written without running `date`;
