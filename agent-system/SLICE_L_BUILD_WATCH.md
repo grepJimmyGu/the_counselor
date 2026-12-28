@@ -50,6 +50,11 @@ Railway variables, secrets. It ends when Slice L is done.
   new kinds. Accepted: the app is not in the App Store; Jimmy's phone is
   rebuilt from main after the deploy.
 
+- **D9** #468 is not merged until (a) the list no longer reorders itself when
+  the plan-only stocks' prices arrive a moment after the followed ones, and
+  (b) month lines that timed out on the first fetch can be asked for once
+  more: on the first launch no card drew a line for the whole session.
+
 ## Log
 
 - 06:53 Installed `main` (`c99ffa1`) on Jimmy's iPhone with `devicectl`; his
@@ -73,6 +78,13 @@ Railway variables, secrets. It ends when Slice L is done.
   suite 3,843 passed; items built from production's /filings and /signal-scan
   (NVDA today, NVDA as of 2026-12-15, CRM; safe reads, 0.2 to 0.3 s each).
   **Sent back with two changes (D6, D7).** Not merged.
+
+- 07:45 #468 (L4, head 9f103f1) reviewed: diff read; `swift test` 561 passed and
+  the build succeeded locally; the build run on the planner's simulator against
+  production with a real signed-in account. Correct there: one card per stock,
+  two plans on one stock shown as one card with "2 plans", plan-only stocks
+  have cards, every card tapped opened the stock's page, Show all and Show 6.
+  **Sent back with two defects seen only on real data (D9).** Not merged.
 
 ## Found outside Slice L
 
