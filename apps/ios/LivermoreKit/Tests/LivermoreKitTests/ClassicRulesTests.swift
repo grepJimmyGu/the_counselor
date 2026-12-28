@@ -34,7 +34,13 @@ struct ClassicRulesTests {
     @Test("the period and the starting money once; every figure beside holding's")
     func words() throws {
         let view = try decode(viewJSON(rows: [row("a")]))
-        #expect(ClassicRulesText.period(view) == "Dec 23, 2016 to Dec 24, 2026, starting with $10,000 in each.")
+        // The period is in the count line; the line under it is the money only.
+        #expect(ClassicRulesText.starting(view) == "Starting with $10,000 in each.")
+        let period = try #require(ClassicRulesText.period(view))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        #expect(utc.dateComponents([.year, .month, .day], from: period.lowerBound) == DateComponents(year: 2016, month: 12, day: 23))
+        #expect(utc.dateComponents([.year, .month, .day], from: period.upperBound) == DateComponents(year: 2026, month: 12, day: 24))
         #expect(ClassicRulesText.costs(view)?.hasPrefix("Costs: 5 basis points a trade, and 5 of slippage.") == true)
         let r = try #require(view.rows?.first)
         #expect(ClassicRulesText.ending(r) == "$23,410 · holding: $41,200")
@@ -91,7 +97,7 @@ struct ClassicRulesTests {
     func noRankingWords() throws {
         let view = try decode(viewJSON(rows: [row("a", against: "above")]))
         let r = try #require(view.rows?.first)
-        let lines = [ClassicRulesText.period(view), ClassicRulesText.costs(view), ClassicRulesText.ending(r),
+        let lines = [ClassicRulesText.starting(view), ClassicRulesText.costs(view), ClassicRulesText.ending(r),
                      ClassicRulesText.fall(r), ClassicRulesText.activity(r), ClassicRulesText.against(r)]
             .compactMap { $0 }.joined(separator: " ").lowercased()
         for word in ["best", "winner", "top", "recommend", "should", "buy now"] {

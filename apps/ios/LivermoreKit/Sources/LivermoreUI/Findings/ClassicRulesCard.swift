@@ -76,10 +76,7 @@ struct ClassicRulesCard: View {
                 WordFlowText(count).font(.headline)
                     .accessibilityIdentifier("classic-rules-count")
             }
-            if let period = ClassicRulesText.period(view) {
-                Text(period).font(.footnote).foregroundStyle(.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(ClassicRulesText.starting(view)).font(.footnote).foregroundStyle(.inkSecondary)
             rows(view)
             if let costs = ClassicRulesText.costs(view) {
                 Text(costs).font(.caption).foregroundStyle(.inkSecondary)
@@ -92,7 +89,7 @@ struct ClassicRulesCard: View {
     @ViewBuilder private func rows(_ view: ClassicRulesView) -> some View {
         ForEach(Array((view.rows ?? []).enumerated()), id: \.element.id) { index, row in
             if index > 0 { Divider() }
-            ClassicRuleRowView(row: row, symbol: symbol)
+            ClassicRuleRowView(row: row, symbol: symbol, period: ClassicRulesText.period(view))
         }
     }
 
@@ -112,6 +109,8 @@ struct ClassicRulesCard: View {
 private struct ClassicRuleRowView: View {
     let row: ClassicRuleRow
     let symbol: String
+    /// The table's days: the rule test this row opens runs over them too.
+    let period: ClosedRange<Date>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -148,7 +147,7 @@ private struct ClassicRuleRowView: View {
             .accessibilityIdentifier("classic-rule-source-\(row.id)")
             if let rule = ClassicRulesText.ruleTest(row) {
                 NavigationLink {
-                    RuleTestView(symbol: symbol, historyStart: nil, rule: rule)
+                    RuleTestView(symbol: symbol, historyStart: nil, rule: rule, period: period)
                 } label: {
                     Label(row.paperBot ? "Change the numbers, or run it as a paper bot" : "Change the numbers",
                           systemImage: "slider.horizontal.3")

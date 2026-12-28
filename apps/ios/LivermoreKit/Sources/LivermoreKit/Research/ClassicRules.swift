@@ -63,11 +63,23 @@ public final class ClassicRulesStore {
 public enum ClassicRulesText {
     private static let us = Locale(identifier: "en_US")
 
-    /// "Dec 23, 2016 to Dec 24, 2026, starting with $10,000", stated once.
-    public static func period(_ view: ClassicRulesView) -> String? {
-        guard let first = view.firstDate.flatMap(day), let last = view.lastDate.flatMap(day) else { return nil }
-        let start = OptionText.dollars(view.startingValue ?? 10_000)
-        return "\(first) to \(last), starting with \(start) in each."
+    /// "Starting with $10,000 in each." The period itself is in the server's
+    /// count line, so it is not said twice.
+    public static func starting(_ view: ClassicRulesView) -> String {
+        "Starting with \(OptionText.dollars(view.startingValue ?? 10_000)) in each."
+    }
+
+    /// The table's first and last days, for the rule test a row opens, so it
+    /// runs over the same days as the row (midnight UTC, as the rule test's
+    /// own period is).
+    public static func period(_ view: ClassicRulesView) -> ClosedRange<Date>? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let a = view.firstDate.flatMap({ f.date(from: String($0.prefix(10))) }),
+              let b = view.lastDate.flatMap({ f.date(from: String($0.prefix(10))) }), a <= b else { return nil }
+        return a...b
     }
 
     /// "Costs: 5 basis points a trade, and 5 of slippage." Nil when unknown.

@@ -19,11 +19,18 @@ struct RuleTestView: View {
     @Environment(AppSession.self) private var session
     @State private var rule: RuleTest.Rule
 
+    /// The classic-rules table's period, when opened from one of its rows:
+    /// the test then runs over the same days as the row, so the figures one
+    /// tap apart can agree. Nil: ten years to today, as before.
+    let fixedPeriod: ClosedRange<Date>?
+
     /// `rule`: the rule to start on. A row of the classic-rules table (L5)
-    /// opens the screen on its own rule and numbers.
-    init(symbol: String, historyStart: Date?, rule: RuleTest.Rule = .standard(.aboveAverage)) {
+    /// opens the screen on its own rule, numbers and period.
+    init(symbol: String, historyStart: Date?, rule: RuleTest.Rule = .standard(.aboveAverage),
+         period: ClosedRange<Date>? = nil) {
         self.symbol = symbol
         self.historyStart = historyStart
+        self.fixedPeriod = period
         _rule = State(initialValue: rule)
     }
     @State private var phase: Phase = .idle
@@ -39,6 +46,7 @@ struct RuleTestView: View {
     private var today: Date { Date() }
 
     private var period: ClosedRange<Date>? {
+        if let fixedPeriod { return fixedPeriod }
         let known = firstStored ?? RuleTest.firstStored(historyStart: historyStart, yearsKept: PriceHistory.yearsKept, today: today)
         return RuleTest.period(rule: rule, firstStored: known, today: today)
     }
@@ -121,7 +129,8 @@ struct RuleTestView: View {
             .accessibilityLabel(rule.sentence(symbol))
 
             if let period {
-                Text("From \(RuleTest.day(iso(period.lowerBound))) to \(RuleTest.day(iso(period.upperBound))), starting with \(RuleTest.money(RuleTest.startingValue)).")
+                Text("From \(RuleTest.day(iso(period.lowerBound))) to \(RuleTest.day(iso(period.upperBound))), starting with \(RuleTest.money(RuleTest.startingValue))."
+                     + (fixedPeriod == nil ? "" : " The same days as the published-rules table."))
                     .font(.footnote).foregroundStyle(.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {

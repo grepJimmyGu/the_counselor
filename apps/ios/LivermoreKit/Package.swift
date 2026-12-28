@@ -42,7 +42,7 @@ let package = Package(
                 .process("Demo/rule-test-nvda.json"), .process("Demo/filings-crm.json"),
                 .process("Demo/signal-scan-ibm.json"), .process("Demo/signal-scan-ibm-quiet.json"),
                 .process("Demo/signal-scan-ibm-young.json"),
-                .process("Demo/option-chains-nvda.json"),
+                .process("Demo/option-chains-nvda.json"), .process("Demo/classic-rules-nvda.json"),
             ]
         ),
         .target(name: "LivermoreUI", dependencies: ["LivermoreKit", "LivermoreAPI"]),
