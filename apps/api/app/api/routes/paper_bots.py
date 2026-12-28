@@ -44,6 +44,11 @@ FILL_BASIS = (
 )
 
 
+def _day(day) -> str:
+    """The app's date style in a sentence: "Nov 2, 2026"."""
+    return f"{day.strftime('%b')} {day.day}, {day.year}"
+
+
 def _engine():
     from app.services.backtester.engine import BacktestEngine
     return BacktestEngine()
@@ -204,8 +209,8 @@ async def bot_detail(bot_id: str, user: User = Depends(get_current_user),
             comparison = BacktestComparison(
                 start=days[0].session_date.isoformat(), end=days[-1].session_date.isoformat(),
                 backtest_value=result.equity_curve[-1].value, bot_value=days[-1].value,
-                note=(f"The backtest of this rule from {days[0].session_date.isoformat()} to "
-                      f"{days[-1].session_date.isoformat()} ends at ${result.equity_curve[-1].value:,.2f}; "
+                note=(f"The backtest of this rule from {_day(days[0].session_date)} to "
+                      f"{_day(days[-1].session_date)} ends at ${result.equity_curve[-1].value:,.2f}; "
                       f"the bot is at ${days[-1].value:,.2f}. " + svc.SALE_COST_NOTE + " "
                       + svc.DIVIDEND_NOTE),
             )

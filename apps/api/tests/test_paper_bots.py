@@ -557,6 +557,12 @@ def test_deploy_list_detail_seen_stop_delete(db, api):
     assert comparison["backtest_value"] == pytest.approx(comparison["bot_value"], rel=2e-4)
     assert "reinvests them" in comparison["note"] and "reinvests them" in detail["fill_basis"]
     assert "0.1% of the proceeds on a sale" in comparison["note"]
+    # The app's date style, as every other date on the bot's page.
+    first, last = days[400], days[519]
+    assert comparison["note"].startswith(
+        f"The backtest of this rule from {first.strftime('%b')} {first.day}, {first.year} "
+        f"to {last.strftime('%b')} {last.day}, {last.year} ends at $")
+    assert first.isoformat() not in comparison["note"]
 
     assert api.client.post(f"/api/paper-bots/{bot_id}/seen").status_code == 204
     assert api.client.get("/api/paper-bots").json()["unseen_fills"] == 0

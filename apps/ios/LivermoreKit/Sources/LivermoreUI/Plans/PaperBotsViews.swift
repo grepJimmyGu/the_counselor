@@ -294,7 +294,7 @@ struct PaperBotDeploySheet: View {
                                     .font(.title3.monospacedDigit())
                                     .accessibilityIdentifier("paper-bot-amount")
                             }
-                            WordFlowText(cash == nil ? "Between $1,000 and $1,000,000." : "From \(PaperBotText.money(cash!)).")
+                            WordFlowText("From $1,000 to $1,000,000.")
                                 .font(.caption).foregroundStyle(cash == nil ? Color.caution : .inkSecondary)
                         }
                         if case .failed(let failure) = phase {

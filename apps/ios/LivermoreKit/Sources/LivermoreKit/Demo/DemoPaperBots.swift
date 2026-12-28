@@ -173,7 +173,7 @@ final class DemoPaperBots: @unchecked Sendable {
         ]
         bot["comparison"] = [
             "start": sessions[0], "end": sessions[through - 1], "backtest_value": value * 1.00003, "bot_value": value,
-            "note": "The backtest of this rule from \(sessions[0]) to \(sessions[through - 1]) ends at \(PaperBotText.money(value * 1.00003, cents: true)); the bot is at \(PaperBotText.money(value, cents: true)). The bot pays 0.1% of the proceeds on a sale; the backtest charges 0.1% of the value at the previous close, so they differ by 0.1% of the day's move on each sale day (a few thousandths of a percent over a year). The bot holds dividends as cash on their ex-date; the backtest reinvests them through adjusted prices, so on a stock that pays dividends the two differ by that much.",
+            "note": "The backtest of this rule from \(PaperBotText.day(sessions[0])) to \(PaperBotText.day(sessions[through - 1])) ends at \(PaperBotText.money(value * 1.00003, cents: true)); the bot is at \(PaperBotText.money(value, cents: true)). The bot pays 0.1% of the proceeds on a sale; the backtest charges 0.1% of the value at the previous close, so they differ by 0.1% of the day's move on each sale day (a few thousandths of a percent over a year). The bot holds dividends as cash on their ex-date; the backtest reinvests them through adjusted prices, so on a stock that pays dividends the two differ by that much.",
         ] as [String: Any]
         return bot
     }
