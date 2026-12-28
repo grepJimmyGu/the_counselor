@@ -93,3 +93,8 @@ filter:
     # Ask: answers grounded in collected news and market data (revamp D2)
     - /api/ask
     - /api/ask/status
+    # Paper bots: a rule run forward with made-up money (K3b)
+    - /api/paper-bots
+    - /api/paper-bots/{bot_id}
+    - /api/paper-bots/{bot_id}/seen
+    - /api/paper-bots/{bot_id}/stop

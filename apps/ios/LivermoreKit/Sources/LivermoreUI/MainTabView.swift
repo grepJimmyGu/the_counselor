@@ -40,7 +40,7 @@ struct MainTabView: View {
         .onAppear {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-demoPlans") || args.contains("-demoYourTrading") || args.contains("-demoRuleTestOpen")
-                || args.contains("-demoCompany") {
+                || args.contains("-demoCompany") || args.contains("-demoPaperBot") {
                 router.tab = .plans
             }
         }

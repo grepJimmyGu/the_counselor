@@ -6970,6 +6970,14 @@
       "title": "First Session",
       "type": "string"
      },
+     "held_change": {
+      "title": "Held Change",
+      "type": "number"
+     },
+     "held_value": {
+      "title": "Held Value",
+      "type": "number"
+     },
      "holding": {
       "enum": [
        "in",
@@ -7029,6 +7037,10 @@
      "value": {
       "title": "Value",
       "type": "number"
+     },
+     "waiting_on": {
+      "title": "Waiting On",
+      "type": "string"
      }
     },
     "required": [
@@ -7154,6 +7166,14 @@
       "title": "First Session",
       "type": "string"
      },
+     "held_change": {
+      "title": "Held Change",
+      "type": "number"
+     },
+     "held_value": {
+      "title": "Held Value",
+      "type": "number"
+     },
      "holding": {
       "enum": [
        "in",
@@ -7213,6 +7233,10 @@
      "value": {
       "title": "Value",
       "type": "number"
+     },
+     "waiting_on": {
+      "title": "Waiting On",
+      "type": "string"
      }
     },
     "required": [

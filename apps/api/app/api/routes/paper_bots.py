@@ -44,6 +44,11 @@ FILL_BASIS = (
 )
 
 
+def _day(day) -> str:
+    """The app's date style in a sentence: "Nov 2, 2026"."""
+    return f"{day.strftime('%b')} {day.day}, {day.year}"
+
+
 def _engine():
     from app.services.backtester.engine import BacktestEngine
     return BacktestEngine()
@@ -80,6 +85,19 @@ def _unseen(db: Session, bots: List[PaperBot]) -> Dict[str, int]:
     return out
 
 
+def _waiting_on(bot: PaperBot) -> Optional[str]:
+    """The session a running bot is owed and has not been judged on: the
+    first one after its last judged close (or its first session), when that
+    session's close has passed. Computed with the market calendar."""
+    if bot.status != "running":
+        return None
+    expected = last_completed_session()
+    start = bot.first_session if bot.last_judged_session is None else bot.last_judged_session
+    owed = (svc.sessions_from(start, expected) if bot.last_judged_session is None
+            else svc.sessions_after(start, expected))
+    return owed[0].isoformat() if owed else None
+
+
 def _summary(bot: PaperBot, last: Optional[PaperBotDay], unseen: int) -> dict:
     strategy = StrategyJSON.model_validate(bot.rule)
     value = last.value if last is not None else bot.starting_cash
@@ -91,6 +109,9 @@ def _summary(bot: PaperBot, last: Optional[PaperBotDay], unseen: int) -> dict:
         value=value, change=value / bot.starting_cash - 1,
         holding="in" if last is not None and last.shares > 0 else "out",
         unseen_fills=unseen, created_at=bot.created_at.isoformat(),
+        held_value=last.held_value if last is not None else None,
+        held_change=(last.held_value / bot.starting_cash - 1) if last is not None else None,
+        waiting_on=_waiting_on(bot),
     )
 
 
@@ -188,8 +209,8 @@ async def bot_detail(bot_id: str, user: User = Depends(get_current_user),
             comparison = BacktestComparison(
                 start=days[0].session_date.isoformat(), end=days[-1].session_date.isoformat(),
                 backtest_value=result.equity_curve[-1].value, bot_value=days[-1].value,
-                note=(f"The backtest of this rule from {days[0].session_date.isoformat()} to "
-                      f"{days[-1].session_date.isoformat()} ends at ${result.equity_curve[-1].value:,.2f}; "
+                note=(f"The backtest of this rule from {_day(days[0].session_date)} to "
+                      f"{_day(days[-1].session_date)} ends at ${result.equity_curve[-1].value:,.2f}; "
                       f"the bot is at ${days[-1].value:,.2f}. " + svc.SALE_COST_NOTE + " "
                       + svc.DIVIDEND_NOTE),
             )
