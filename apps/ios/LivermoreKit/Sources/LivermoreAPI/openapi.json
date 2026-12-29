@@ -15147,16 +15147,6 @@
       "type": "string"
      },
      "kind": {
-      "enum": [
-       "news",
-       "move",
-       "closes",
-       "sector",
-       "finding",
-       "scan",
-       "figures",
-       "indicators"
-      ],
       "title": "Kind",
       "type": "string"
      },

@@ -167,6 +167,8 @@ enum DemoAsk {
         }
         return [
             "status": "answered", "as_of": iso(Date.now), "symbol": symbol, "other_symbols": others,
+            // M1: one sentence of at most 20 words, its figures from the items.
+            "headline": "\(symbol) closed at $\(close) on Dec 4, \(direction) \(move)%, about \(ratio) times a normal day.",
             "paragraph": paragraph, "questions_left": left,
             "used": [
                 ["id": "n1", "kind": "news", "label": "\(s.name) signs a new supply agreement", "source": "Reuters",
