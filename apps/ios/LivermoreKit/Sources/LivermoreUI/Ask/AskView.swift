@@ -660,6 +660,8 @@ private struct AnswerView: View {
         case .sector: "square.grid.3x1.below.line.grid.1x2"
         case .finding: "doc.text"
         case .scan: "waveform.path.ecg"
+        case .figures: "tablecells"
+        case .indicators: "chart.line.uptrend.xyaxis"
         }
     }
 

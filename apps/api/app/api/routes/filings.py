@@ -41,6 +41,7 @@ def _quarter(quarter: Quarter) -> FilingQuarter:
         form=quarter.form,
         filed=quarter.filed.isoformat() if quarter.filed else None,
         filing_url=quarter.filing_url,
+        days=quarter.days,
         values={key: value for key, value in quarter.values.items() if value is not None},
     )
 

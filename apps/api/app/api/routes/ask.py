@@ -160,6 +160,7 @@ def _store_answer(conv_id: str, answer: AskAnswer, tokens_in: int, tokens_out: i
             id=str(uuid4()), conversation_id=conv_id, role="assistant", content=answer.paragraph,
             tool_results={
                 "status": answer.status,
+                "headline": answer.headline,
                 "used": [u.model_dump() for u in answer.used],
                 "picture": answer.picture.model_dump(mode="json") if answer.picture else None,
             },
@@ -236,13 +237,14 @@ async def ask(body: AskRequest, user: User = Depends(get_current_user), db: Sess
         retrieval_started = time.monotonic()
         with SessionLocal() as read_db:
             stored = retrieve.read_stored(read_db, subject, retrieve._now())
-        gathered = await retrieve.gather(subject, stored, retrieve.news_allowed_for(tier, subject.symbol), sources)
+        gathered = await retrieve.gather(subject, stored, retrieve.news_allowed_for(tier, subject.symbol), sources,
+                                         metrics=understood.metrics)
         retrieval_ms = int((time.monotonic() - retrieval_started) * 1000)
         about = dict(symbol=subject.symbol, other_symbols=subject.other_symbols, sector=subject.sector_etf,
                      looked_at=gathered.looked_at)
         if not gathered.items:
             name = subject.symbol or subject.sector_etf or "the market"
-            _timing("nothing_found", understood, retrieval_ms, 0, 0, 0, started)
+            _timing("nothing_found", understood, retrieval_ms, 0, 0, 0, started, sources, gathered)
             return reply("nothing_found", questions_left=left,
                          message=f"Livermore has no recent news or price data for {name}.", **about)
 
@@ -266,21 +268,26 @@ async def ask(body: AskRequest, user: User = Depends(get_current_user), db: Sess
         _store_answer(conv_id, answer, understood.tokens_in + tokens_in, understood.tokens_out + tokens_out)
         if verdict.reason:
             _log.warning("ask_check status=%s reason=%s", verdict.status, verdict.reason)
-        _timing(answer.status, understood, retrieval_ms, model_ms, tokens_in, tokens_out, started)
+        _timing(answer.status, understood, retrieval_ms, model_ms, tokens_in, tokens_out, started, sources, gathered)
         return answer
     finally:
         _in_flight -= 1
 
 
 def _timing(status: str, understood: understand.Understood, retrieval_ms: int, model_ms: int,
-            tokens_in: int, tokens_out: int, started: float) -> None:
+            tokens_in: int, tokens_out: int, started: float, sources: List[str] = (),
+            gathered: Optional[retrieve.Gathered] = None) -> None:
     """One line a question, at WARNING so production shows it (only three
-    `livermore.*` loggers print INFO there). No question text, no user."""
+    `livermore.*` loggers print INFO there). No question text, no user.
+    `sources` are those fetched; `items` the item ids they gave (Slice M1:
+    q1 and t1 among them); `metrics` the figures asked about."""
+    items = ",".join(i.id for i in gathered.items) if gathered else ""
     _log.warning(
         "ask_timing status=%s total_ms=%s understand_ms=%s understand_tokens_in=%s understand_tokens_out=%s "
-        "retrieval_ms=%s model_ms=%s tokens_in=%s tokens_out=%s",
+        "retrieval_ms=%s model_ms=%s tokens_in=%s tokens_out=%s sources=%s items=%s metrics=%s",
         status, int((time.monotonic() - started) * 1000), understood.ms, understood.tokens_in,
-        understood.tokens_out, retrieval_ms, model_ms, tokens_in, tokens_out,
+        understood.tokens_out, retrieval_ms, model_ms, tokens_in, tokens_out, ",".join(sources), items,
+        ",".join(understood.metrics),
     )
 
 
@@ -290,7 +297,8 @@ def _answer(verdict: checks.Verdict, gathered: retrieve.Gathered, about: Dict, l
     if verdict.status == "rejected":
         return reply("rejected", questions_left=left, **about)
     if verdict.status == "nothing_found":
-        return reply("nothing_found", questions_left=left, message=verdict.paragraph, **about)
+        return reply("nothing_found", questions_left=left, message=verdict.paragraph, headline=verdict.headline,
+                     **about)
     by_id = {item.id: item for item in gathered.items}
     ids = list(verdict.used)
     if gathered.picture_item and gathered.picture_item not in ids:
@@ -300,5 +308,6 @@ def _answer(verdict: checks.Verdict, gathered: retrieve.Gathered, about: Dict, l
                  date=by_id[i].date, url=by_id[i].url, shown_as_picture=(i == gathered.picture_item))
         for i in ids
     ]
-    return reply("answered", message=gathered.note, paragraph=verdict.paragraph, used=used,
+    return reply("answered", message=gathered.note, headline=verdict.headline, paragraph=verdict.paragraph,
+                 used=used,
                  picture=gathered.picture, questions_left=left, **about)

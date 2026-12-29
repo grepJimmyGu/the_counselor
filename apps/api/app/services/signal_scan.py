@@ -192,6 +192,9 @@ class Scan:
     nothing_unusual: Optional[str]
     last_unusual: Optional[date]
     message: Optional[str] = None
+    # Every candidate that could be read today, unusual or not, in
+    # CANDIDATES order (Slice M1: Ask's indicators item).
+    readings: List[Reading] = field(default_factory=list)
 
 
 # ── Reading the bars ─────────────────────────────────────────────────────────
@@ -401,7 +404,7 @@ def scan_frame(symbol: str, raw: pd.DataFrame, as_of: Optional[date] = None,
             if found:
                 last_unusual = frame.index[pos].date()
                 break
-    return Scan(symbol, "ok", last, first, unusual, always, nothing, last_unusual)
+    return Scan(symbol, "ok", last, first, unusual, always, nothing, last_unusual, readings=readings)
 
 
 def scan(db: Session, symbol: str, as_of: Optional[date] = None, years: Optional[int] = None) -> Scan:
