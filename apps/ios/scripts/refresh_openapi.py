@@ -35,6 +35,13 @@ key and an explicit `null` — exactly what the API sends.
 
 `OpenAPISchemaTests` fails if a `null` schema is ever left in the checked-in
 file, so a refresh that bypasses this script cannot land silently.
+
+Open enums: a few string fields grow new values on the server while older
+phone builds are still installed. swift-openapi-generator turns an `enum` into
+a closed Swift enum, and one unknown value then fails the *whole* response.
+The fields in `OPEN_ENUMS` lose their `enum` list here, so they arrive as
+plain strings and the app treats an unknown value as a plain case (Slice M2b:
+the periods the classic-rules table offers).
 """
 import argparse
 import json
@@ -50,6 +57,13 @@ OUT = IOS / "LivermoreKit/Sources/LivermoreAPI/openapi.json"
 GENERATOR_CONFIG = OUT.parent / "openapi-generator-config.yaml"
 API_ROOT = IOS.parent / "api"
 SCHEMA_REF = "#/components/schemas/"
+# (schema, property): sent as a plain string, so a value this build does not
+# know still decodes. See "Open enums" above.
+OPEN_ENUMS = {
+    ("ClassicRulesRequest", "period"),
+    ("ClassicRulesView", "period"),
+    ("ClassicRulePeriod", "id"),
+}
 
 
 def _is_null(schema) -> bool:
@@ -98,6 +112,15 @@ def normalize(node) -> int:
         for value in node:
             count += normalize(value)
     return count
+
+
+def open_enums(doc: dict) -> None:
+    """Drop the `enum` list from each field in OPEN_ENUMS, in place."""
+    schemas = doc.get("components", {}).get("schemas", {})
+    for name, prop in OPEN_ENUMS:
+        field = schemas.get(name, {}).get("properties", {}).get(prop)
+        if isinstance(field, dict):
+            field.pop("enum", None)
 
 
 def local_schema() -> dict:
@@ -182,6 +205,7 @@ def main() -> None:
             doc = json.load(resp)
 
     rewritten = normalize(doc)
+    open_enums(doc)
 
     if args.check:
         paths = used_paths()

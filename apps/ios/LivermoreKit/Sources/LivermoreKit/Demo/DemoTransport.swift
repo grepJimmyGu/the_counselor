@@ -650,7 +650,7 @@ struct DemoTransport: ClientTransport {
                 if state == "network" { throw URLError(.notConnectedToInternet) }
                 return Self.json(DemoClassicRules.answer(state, symbol: symbol))
             }
-            if let data = DemoClassicRules.fixture(symbol) {
+            if let data = DemoClassicRules.fixture(symbol, period: sent["period"] as? String) {
                 try await Task.sleep(for: .milliseconds(900))
                 return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
             }

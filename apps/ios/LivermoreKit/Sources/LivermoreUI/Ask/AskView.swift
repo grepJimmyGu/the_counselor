@@ -26,6 +26,8 @@ struct AskView: View {
     @State private var filings: [String: FilingsState] = [:]
     @State private var scans: [String: SignalScanState] = [:]
     @State private var tables: [String: ClassicRulesState] = [:]
+    /// M2b: the rules table's period per stock; nil is the server's default.
+    @State private var tablePeriods: [String: String] = [:]
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -68,6 +70,10 @@ struct AskView: View {
                             rules: tables[symbol] ?? .loading,
                             signIn: { sheet = .signIn },
                             retryRules: { Task { await load(.rule, symbol) } },
+                            choosePeriod: { id in
+                                tablePeriods[symbol] = id
+                                Task { await load(.rule, symbol, force: true) }
+                            },
                             samples: session.unusualToday.samples,
                             choose: { choose($0, for: symbol) },
                             openSample: { question, stock in
@@ -187,7 +193,7 @@ struct AskView: View {
 
     /// Reads a computed answer once per visit; its card shows a skeleton
     /// meanwhile and never blocks the screen.
-    private func load(_ question: PreparedQuestion, _ symbol: String) async {
+    private func load(_ question: PreparedQuestion, _ symbol: String, force: Bool = false) async {
         switch question {
         case .filing:
             if case .loaded = filings[symbol] { return }
@@ -198,10 +204,10 @@ struct AskView: View {
             scans[symbol] = .loading
             scans[symbol] = await FindingsLoader.signalScan(session, symbol)
         case .rule:
-            if case .loaded(let view) = tables[symbol], view.status == .ready { return }
+            if !force, case .loaded(let view) = tables[symbol], view.status == .ready { return }
             tables[symbol] = .loading
             do throws(APIFailure) {
-                tables[symbol] = .loaded(try await session.classicRules.table(symbol))
+                tables[symbol] = .loaded(try await session.classicRules.table(symbol, period: tablePeriods[symbol]))
             } catch {
                 tables[symbol] = .failed(error)
             }
@@ -308,6 +314,7 @@ private struct PreparedQuestionsView: View {
     let rules: ClassicRulesState
     let signIn: () -> Void
     let retryRules: () -> Void
+    let choosePeriod: (String) -> Void
     /// One real, dated sample per computed question, from the nightly rows.
     let samples: [PreparedQuestion: UnusualTodayRow]
     let choose: (PreparedQuestion) -> Void
@@ -381,7 +388,7 @@ private struct PreparedQuestionsView: View {
                 SignalScanCard(state: scan, symbol: symbol, historyStart: nil)
             }
         case .rule:
-            ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules)
+            ClassicRulesCard(state: rules, symbol: symbol, signIn: signIn, retry: retryRules, choosePeriod: choosePeriod)
         case .move:
             EmptyView()
         }
