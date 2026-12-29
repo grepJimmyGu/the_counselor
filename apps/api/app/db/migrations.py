@@ -219,6 +219,8 @@ def _run_stage1_isolated_ddl(engine: Engine, is_sqlite: bool) -> None:
     except Exception:
         pass  # column already exists, or the table does not yet (create_all adds it)
 
+    _migrate_classic_rule_tables_period(engine, is_sqlite)
+
     # ── 4. Indexes that depend on columns added above ─────────────────────────
     # These live here (not in main conn) because IF NOT EXISTS still aborts a Postgres
     # transaction if the referenced COLUMN is missing — even though the INDEX might not exist.
@@ -302,6 +304,51 @@ def _run_stage1_isolated_ddl(engine: Engine, is_sqlite: bool) -> None:
                     c.execute(text(f"ALTER TABLE {tbl} ALTER COLUMN user_id TYPE TEXT USING user_id::text"))
             except Exception:
                 pass  # Already TEXT or table doesn't exist
+
+
+def _migrate_classic_rule_tables_period(engine: Engine, is_sqlite: bool) -> None:
+    """Slice M2a: a classic-rules table per (symbol, session, period).
+
+    Rows stored before periods existed are ten-year tables, so the new column
+    defaults to '10y'. The old UNIQUE (symbol, session_date) would let only
+    one period a session, so it goes and (symbol, session_date, period)
+    replaces it. Every step in its own transaction (trap #3), each a no-op
+    when already done; on a fresh database create_all has built the new shape
+    and nothing here changes it.
+
+    SQLite cannot drop a constraint. There (local runs and tests only) a table
+    still in the old shape is dropped and created again: it is a one-session
+    cache that is recomputed on the next request.
+    """
+    from sqlalchemy import inspect
+
+    try:
+        with engine.connect() as c:
+            columns = {col["name"] for col in inspect(c).get_columns("classic_rule_tables")}
+    except Exception:
+        return  # the table does not exist yet (create_all makes it)
+    if is_sqlite:
+        if "period" not in columns:
+            from app.models.classic_rule_table import ClassicRuleTable
+
+            with engine.begin() as c:
+                c.execute(text("DROP TABLE classic_rule_tables"))
+                ClassicRuleTable.__table__.create(c)
+        return
+    for stmt in (
+        "ALTER TABLE classic_rule_tables ADD COLUMN IF NOT EXISTS period VARCHAR(8) NOT NULL DEFAULT '10y'",
+        "ALTER TABLE classic_rule_tables DROP CONSTRAINT IF EXISTS uq_classic_rule_table",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_classic_rule_table_period "
+        "ON classic_rule_tables (symbol, session_date, period)",
+    ):
+        try:
+            with engine.begin() as c:
+                c.execute(text(stmt))
+        except Exception as exc:  # each step is idempotent, so a failure is real: say so
+            import logging
+
+            logging.getLogger("livermore.migrations").warning(
+                "classic_rule_tables period step failed (%s): %s", type(exc).__name__, stmt[:80])
 
 
 def run_startup_migrations(engine: Engine) -> None:

@@ -4,17 +4,24 @@ Synthetic bars (tests/engine_golden_cases.seed_bars) under real tickers;
 provider requests are counted and answered with nothing. The clock is
 Thursday 2026-12-24 after the close (an early close), so the session is
 Dec 24.
+
+Slice M2a: the default period is 18 months (it was ten years), so the first
+test's start date changed from Dec 2016 to Jun 24, 2025, openly.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
+import os
 import time
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -76,9 +83,9 @@ def world(monkeypatch):
 
     real = svc.compute_sync
 
-    def counted(symbol, session):
-        w.computed.append(symbol)
-        return real(symbol, session)
+    def counted(symbol, session, period="18m"):
+        w.computed.append(symbol if period == "18m" else f"{symbol} {period}")
+        return real(symbol, session, period)
 
     monkeypatch.setattr(svc, "compute_sync", counted)
     app.dependency_overrides[get_db] = lambda: maker()
@@ -90,8 +97,11 @@ def world(monkeypatch):
     engine.dispose()
 
 
-def ask(w, symbol):
-    return w.client.post("/api/classic-rules", json={"symbol": symbol})
+def ask(w, symbol, period=None):
+    body = {"symbol": symbol}
+    if period is not None:
+        body["period"] = period
+    return w.client.post("/api/classic-rules", json=body)
 
 
 def signed_out():
@@ -110,7 +120,8 @@ def test_every_rule_in_a_fixed_order_with_the_count(world):
     below = sum(r["against_holding"] == "below" for r in body["rows"])
     assert body["count_line"] == (f"5 published rules on NVDA, {svc.when(date.fromisoformat(body['first_date']))} "
                                   f"to Dec 24, 2026: {above} ended above holding, {below} below.")
-    assert body["first_date"].startswith("2016-12") and (body["transaction_cost_bps"], body["slippage_bps"]) == (5, 5)
+    # 18 months by default (was ten years, Dec 2016, before Slice M2a).
+    assert body["first_date"] == "2025-06-24" and (body["transaction_cost_bps"], body["slippage_bps"]) == (5, 5)
     # No ranking: the same order whatever the results.
     endings = [r["ending_value"] for r in body["rows"]]
     assert endings != sorted(endings) or endings != sorted(endings, reverse=True) or len(set(endings)) == 1
@@ -118,11 +129,12 @@ def test_every_rule_in_a_fixed_order_with_the_count(world):
         assert word not in str(body).lower()
 
 
-@pytest.mark.parametrize("symbol", ["NVDA", "AAPL", "MSFT"])
-def test_each_row_is_a_hand_run_of_the_engine(world, symbol):
+@pytest.mark.parametrize("symbol,period", [("NVDA", None), ("AAPL", None), ("MSFT", None), ("NVDA", "10y"),
+                                           ("AAPL", "6m")])
+def test_each_row_is_a_hand_run_of_the_engine(world, symbol, period):
     """Done when: every rule's figures match a run of the engine on the same
-    rule, period, money and costs, for three stocks."""
-    body = ask(world, symbol).json()
+    rule, period, money and costs, for three stocks and three periods."""
+    body = ask(world, symbol, period).json()
     start, end = date.fromisoformat(body["first_date"]), SESSION
     engine = BacktestEngine()
     with world.maker() as db:
@@ -350,3 +362,183 @@ def test_the_golden_cross_by_hand(world):
     held, close = _held_and_closes(world, rule)
     above = close.rolling(50).mean() > close.rolling(200).mean()
     assert held.tolist() == above.reindex(held.index).tolist()
+
+
+# ── periods (Slice M2a) ──────────────────────────────────────────────────────
+
+
+def test_months_back_on_the_calendar():
+    assert svc.months_before(date(2026, 12, 24), 18) == date(2025, 6, 24)
+    assert svc.months_before(date(2026, 8, 31), 6) == date(2026, 2, 28)
+    assert svc.months_before(date(2024, 3, 31), 1) == date(2024, 2, 29)
+    assert svc.months_before(date(2026, 1, 15), 120) == date(2016, 1, 15)
+
+
+def test_the_default_is_18_months_and_every_period_is_offered(world):
+    body = ask(world, "NVDA").json()
+    assert body["period"] == "18m" and body["note"] is None
+    assert [(p["id"], p["label"]) for p in body["periods"]] == [
+        ("6m", "6 months"), ("1y", "1 year"), ("18m", "18 months"), ("3y", "3 years"), ("5y", "5 years"),
+        ("10y", "10 years")]
+    assert body["count_line"].startswith("5 published rules on NVDA, Jun 24, 2025 to Dec 24, 2026: ")
+    # Every answer carries them, a refused one too.
+    refused = ask(world, "ZZZZZ", "3y").json()
+    assert refused["period"] == "3y" and len(refused["periods"]) == 6
+
+
+@pytest.mark.parametrize("period,first", [("6m", "2026-06-24"), ("1y", "2025-12-24"), ("18m", "2025-06-24"),
+                                          ("3y", "2023-12-25"), ("5y", "2021-12-24"), ("10y", "2016-12-26")])
+def test_each_period_starts_that_many_months_back(world, period, first):
+    """Calendar months back from the session, then the first session on or
+    after (Dec 24, 2023 and Dec 24, 2016 were weekends)."""
+    body = ask(world, "NVDA", period).json()
+    assert (body["status"], body["period"], body["first_date"], body["last_date"]) == (
+        "ready", period, first, "2026-12-24")
+    assert all(r["status"] == "ran" for r in body["rows"])
+
+
+def test_a_period_not_offered_is_refused(world):
+    assert ask(world, "NVDA", "2y").status_code == 422
+    assert world.computed == []
+
+
+def test_each_period_is_its_own_stored_table(world):
+    ask(world, "NVDA")
+    ask(world, "NVDA", "10y")
+    ask(world, "NVDA")
+    ask(world, "NVDA", "10y")
+    assert world.computed == ["NVDA", "NVDA 10y"]
+    with world.maker() as db:
+        assert sorted(r.period for r in db.query(ClassicRuleTable).all()) == ["10y", "18m"]
+    # Signed out: the stored table of the period asked for, and no other.
+    signed_out()
+    assert ask(world, "NVDA", "10y").json()["first_date"] == "2016-12-26"
+    assert ask(world, "NVDA", "3y").json()["status"] == "not_run"
+
+
+def test_the_next_close_drops_every_period_of_the_old_session(world):
+    ask(world, "NVDA")
+    ask(world, "NVDA", "6m")
+    with world.maker() as db:
+        db.query(ClassicRuleTable).update({"session_date": date(2026, 12, 23)})
+        db.commit()
+    ask(world, "NVDA", "6m")
+    with world.maker() as db:
+        assert [(r.session_date, r.period) for r in db.query(ClassicRuleTable).all()] == [(SESSION, "6m")]
+
+
+@pytest.mark.parametrize("period", [p for p, _, _ in svc.PERIODS])
+def test_every_rule_has_its_200_day_average_on_the_first_day(world, period):
+    """The engine loads at least 200 sessions before the table's first day for
+    every rule, the pullback (custom_build) included: the classic-rules
+    service asks it for CUSTOM_BUILD_LOOKBACK_DAYS. Before this, custom_build
+    got the engine's default 252 calendar days (about 180 sessions), so the
+    pullback's 200-day average first existed some 14 sessions in: 11% of a
+    6-month table, and the row did not say so."""
+    start = svc.period_start(SESSION, period)
+    engine = svc._engine()
+    with world.maker() as db:
+        for rule in CLASSIC_RULES:
+            body = svc.strategy_body(rule, "NVDA", start, SESSION)
+            universe, _ = asyncio.run(engine._load_prices(db, StrategyJSON(**body)))
+            closes = universe["NVDA"]["adjusted_close"]
+            first = closes.index[closes.index >= pd.Timestamp(start)][0]
+            assert int((closes.index < first).sum()) >= 200, (rule.id, period)
+            # The 200-day average of the closes has a value on the first day.
+            assert not pd.isna(closes.rolling(200).mean().loc[first]), (rule.id, period)
+
+
+def test_every_other_caller_keeps_the_engines_default_load_window():
+    """Opt-in: a plain BacktestEngine still loads 252 calendar days for
+    custom_build (the 23-strategy golden fixture runs with it), and the
+    window is read for custom_build only."""
+    from app.services.backtester import engine as engine_module
+
+    plain, longer = BacktestEngine(), BacktestEngine(custom_build_lookback_days=305)
+    custom = StrategyJSON(**svc.strategy_body(next(r for r in CLASSIC_RULES if r.id == "connors-rsi2-pullback"),
+                                              "NVDA", date(2025, 6, 24), SESSION))
+    other = StrategyJSON(**svc.strategy_body(CLASSIC_RULES[0], "NVDA", date(2025, 6, 24), SESSION))
+    assert engine_module.CUSTOM_BUILD_LOOKBACK_DAYS == 252
+    assert (plain._compute_lookback(custom), longer._compute_lookback(custom)) == (252, 305)
+    assert plain._compute_lookback(other) == longer._compute_lookback(other) == 305   # 200-day filter: its own
+
+
+def test_the_start_moves_forward_when_the_stored_history_is_short(world):
+    with world.maker() as db:
+        db.query(PriceBar).filter(PriceBar.symbol == "MSFT", PriceBar.trading_date < date(2025, 1, 2)).delete()
+        db.commit()
+    body = ask(world, "MSFT").json()
+    assert body["status"] == "ready" and body["period"] == "18m"
+    assert body["first_date"] == "2026-02-06"      # Jan 2, 2025 + 400 days
+    assert body["note"] == ("Livermore's stored prices for MSFT begin on Jan 2, 2025, so the test starts on "
+                            "Feb 6, 2026, not Jun 24, 2025: the rules need their averages worked out first.")
+    assert body["count_line"].startswith("5 published rules on MSFT, Feb 6, 2026 to Dec 24, 2026: ")
+
+
+def _summary(finished, open_trade, ending, held_ending):
+    return SimpleNamespace(
+        rule=SimpleNamespace(ending_value=ending, largest_fall=0.0),
+        held=SimpleNamespace(ending_value=held_ending, largest_fall=-0.2),
+        trades=SimpleNamespace(finished=finished), open_trade=open_trade,
+        share_of_days_holding=0.0 if (finished == 0 and open_trade is None) else 0.4,
+        in_stock_at_end=open_trade is not None)
+
+
+def test_a_rule_with_no_trade_says_so_and_counts_as_neither():
+    rule = CLASSIC_RULES[0]
+    idle = svc._row(rule, "NVDA", _summary(0, None, 10000.0, 9000.0))
+    assert (idle.no_trade, idle.note, idle.against_holding) == (True, "No trade in this period.", None)
+    # Still in a trade opened in the period: that is a trade.
+    holding = svc._row(rule, "NVDA", _summary(0, SimpleNamespace(), 10400.0, 9000.0))
+    assert (holding.no_trade, holding.note, holding.against_holding) == (False, None, "above")
+    below = svc._row(rule, "NVDA", _summary(3, None, 8000.0, 9000.0))
+    line = svc.count_line("NVDA", [idle, holding, below], date(2025, 6, 24), SESSION)
+    assert line == ("3 published rules on NVDA, Jun 24, 2025 to Dec 24, 2026: 1 ended above holding, 1 below, "
+                    "1 had no trade in this period.")
+
+
+def test_an_old_sqlite_table_is_rebuilt_with_periods():
+    """Locally (SQLite cannot drop a constraint) a table still in the
+    pre-M2a shape is created again; it is a one-session cache."""
+    engine = create_engine("sqlite://", future=True)
+    Base.metadata.create_all(engine)
+    with engine.begin() as c:
+        c.execute(text("DROP TABLE classic_rule_tables"))
+        c.execute(text("CREATE TABLE classic_rule_tables (id INTEGER PRIMARY KEY, symbol VARCHAR(16) NOT NULL, "
+                       "session_date DATE NOT NULL, rules_version VARCHAR(255) NOT NULL, \"table\" JSON NOT NULL, "
+                       "computed_at DATETIME NOT NULL, CONSTRAINT uq_classic_rule_table UNIQUE (symbol, session_date))"))
+    run_startup_migrations(engine)
+    run_startup_migrations(engine)
+    with engine.connect() as c:
+        assert "period" in {col["name"] for col in inspect(c).get_columns("classic_rule_tables")}
+    engine.dispose()
+
+
+# ── the 18-month table, pinned ───────────────────────────────────────────────
+
+GOLDEN_18M = os.path.join(os.path.dirname(__file__), "fixtures", "classic_rules_18m.json")
+
+
+def test_the_18_month_table_is_pinned(world):
+    """`fixtures/classic_rules_18m.json` holds NVDA's 18-month table on the
+    synthetic bars as this PR computed it. Compared to 1 part in 10^9 on any
+    machine, and bit for bit on the machine that wrote it (see
+    test_engine_golden). Rewrite only on purpose:
+    CLASSIC_RULES_GOLDEN_WRITE=1 pytest tests/test_classic_rules.py -k pinned"""
+    from tests.engine_golden_cases import environment
+    from tests.test_engine_golden import _differences
+
+    body = ask(world, "NVDA").json()
+    body.pop("computed_at")
+    exact = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    if os.environ.get("CLASSIC_RULES_GOLDEN_WRITE"):
+        with open(GOLDEN_18M, "w") as f:
+            json.dump({"env": environment(), "exact": exact, "view": body}, f, indent=1, sort_keys=True)
+            f.write("\n")
+    with open(GOLDEN_18M) as f:
+        want = json.load(f)
+    out = []
+    _differences(body, want["view"], "view", out)
+    assert not out, out[:10]
+    if environment() == want["env"]:
+        assert exact == want["exact"]
