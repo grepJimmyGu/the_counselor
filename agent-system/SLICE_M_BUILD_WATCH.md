@@ -62,6 +62,26 @@ and build at the exact head when the hosted job has not started in 15 minutes).
   succeeded; the install failed because the phone was not reachable, to be
   retried.
 
+- 16:17. **#476 MERGED** at head `d53b4cf` → main `b859b93`. The warm-up fix
+  is an opt-in engine parameter (`custom_build_lookback_days`, default 252
+  unchanged; the classic-rules table passes 305), so the 23-strategy fixture is
+  untouched. Planner's run at `d53b4cf`: backend 3,962 passed; `swift test`
+  587 passed; simulator build succeeded. GitHub: API agreement and the Postgres
+  migration job passed; iOS package tests cancelled in the queue and the iOS
+  build still queued after 15 minutes (D1 applied).
+- 16:19. **#476 on production.** Deployed within two minutes. Signed out:
+  NVDA with no period returns `not_run`, `period` 18m and six periods; `10y`
+  likewise; an unknown period (`2y`) is refused by validation. Signed in (the
+  simulator, build of #477's first head, which sends no period): the third
+  question's table reads "5 published rules on NVDA, Jun 30, 2025 to Dec 28,
+  2026: 3 ended above holding, 2 below." Jun 28, 2025 is a Saturday, so the
+  first session is Jun 30: correct. Holding ends below its start over these 18
+  months, and the rules split 3 to 2, where the ten-year table had 2 to 3 with
+  holding far ahead: the period changes the picture, which is why Jimmy asked.
+  The pullback row traded 7 times. Not checked against an independent
+  calculation. `/health` read "degraded" (market-pulse warm-up not yet run)
+  seconds after the restart.
+
 ## Slips
 
 - The plan's first commit carried two times written without running `date`;
