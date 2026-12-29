@@ -4,7 +4,7 @@
   "pandas": "2.2.3",
   "platform": "Darwin-arm64"
  },
- "exact": "4e7360e7112f174f3c73c74f131b3da2ece6cbe94d5988e7d60d2fa75f951e90",
+ "exact": "d73a6fc0ed49da028ae382486a98b38ae9dd86dba39e5344bd42b489787e9294",
  "view": {
   "count_line": "5 published rules on NVDA, Jun 24, 2025 to Dec 24, 2026: 1 ended above holding, 4 below.",
   "first_date": "2025-06-24",
@@ -186,7 +186,7 @@
    {
     "against_holding": "below",
     "checked": "Read 2026-12-28: StockCharts ChartSchool, \"RSI(2)\", an account of Connors' rule (200-day simple average as the trend filter; buy on RSI(2) under 5, which tested better than under 10; exit on a close above the 5-day simple average; no stop). The book itself was not read.",
-    "differs_from_source": "Connors tested stocks and the S&P 500 from 1995 to 2007 and entered just before the close; here the signal is taken at the close. The engine loads 252 calendar days (about 186 sessions) before the test for this rule type, so its 200-day average, and with it the rule, can first enter about three weeks (some 14 sessions) into the test.",
+    "differs_from_source": "Connors tested stocks and the S&P 500 from 1995 to 2007 and entered just before the close; here the signal is taken at the close.",
     "ending_value": 9613.368587704957,
     "held_ending_value": 9846.959578653345,
     "held_largest_fall": -0.29359787112564595,

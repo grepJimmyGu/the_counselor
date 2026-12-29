@@ -8,10 +8,10 @@ mostly a rise, so the default looks at the recent past. It starts later for a
 stock with less stored history (and `note` says so): at its first stored bar
 plus WARM_UP_DAYS, so the stored history covers what the engine loads before the
 test (the data check asks for 315 calendar days for a 200-day rule). What the
-engine then loads is its own choice per rule type: for `custom_build` it is
-252 calendar days, about 186 sessions, so a custom_build rule's 200-day
-average first exists some 14 sessions into the test (the pullback row says
-so).
+engine then loads is its own choice per rule type, except that this table
+asks it for CUSTOM_BUILD_LOOKBACK_DAYS for `custom_build` rules (the default
+252 days is about 180 sessions), so every rule's 200-day average exists on
+the table's first day, whatever the period.
 
 **Each rule:** `BacktestEngine.run(persist=False)`, so no `backtests` row is
 written. The K2 summary's figures come from `result.summary`. A rule that
@@ -55,6 +55,11 @@ BENCHMARK = "SPY"
 # Calendar days of stored history a test needs before its first day: the
 # 200-day rules' data check asks for 1.5 x 200 + 5 + 10 = 315; with margin.
 WARM_UP_DAYS = 400
+# What the engine loads before a custom_build rule's first day here: the
+# moving-average rule types' own rule for a 200-day window (1.5 x 200 + 5),
+# so the pullback row's 200-day average exists on day one like theirs. The
+# engine's default for everyone else stays 252 (about 180 sessions).
+CUSTOM_BUILD_LOOKBACK_DAYS = int(200 * 1.5) + 5
 MIN_DAYS = 90
 LEVEL = 0.005          # ending values within half a cent of each other are level
 RULES_VERSION = ",".join(r.id for r in CLASSIC_RULES)
@@ -72,7 +77,7 @@ def _price_data():
 
 def _engine():
     from app.services.backtester.engine import BacktestEngine
-    return BacktestEngine()
+    return BacktestEngine(custom_build_lookback_days=CUSTOM_BUILD_LOOKBACK_DAYS)
 
 
 def when(day: date) -> str:

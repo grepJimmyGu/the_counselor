@@ -427,23 +427,40 @@ def test_the_next_close_drops_every_period_of_the_old_session(world):
         assert [(r.session_date, r.period) for r in db.query(ClassicRuleTable).all()] == [(SESSION, "6m")]
 
 
-def test_the_indicators_are_warmed_up_before_the_start(world):
-    """The engine loads bars before the first day (as before M2a): 200-plus
-    sessions for the two moving-average rule types, so their 200-day average
-    exists on the first day of an 18-month table. For `custom_build` it loads
-    252 calendar days, about 180 sessions, so the pullback row's 200-day
-    average first exists some 14 sessions in (its note says so)."""
-    engine = BacktestEngine()
-    start = date(2025, 6, 24)
-    by_id = {r.id: r for r in CLASSIC_RULES}
+@pytest.mark.parametrize("period", [p for p, _, _ in svc.PERIODS])
+def test_every_rule_has_its_200_day_average_on_the_first_day(world, period):
+    """The engine loads at least 200 sessions before the table's first day for
+    every rule, the pullback (custom_build) included: the classic-rules
+    service asks it for CUSTOM_BUILD_LOOKBACK_DAYS. Before this, custom_build
+    got the engine's default 252 calendar days (about 180 sessions), so the
+    pullback's 200-day average first existed some 14 sessions in: 11% of a
+    6-month table, and the row did not say so."""
+    start = svc.period_start(SESSION, period)
+    engine = svc._engine()
     with world.maker() as db:
-        def before(rule_id):
-            body = svc.strategy_body(by_id[rule_id], "NVDA", start, SESSION)
+        for rule in CLASSIC_RULES:
+            body = svc.strategy_body(rule, "NVDA", start, SESSION)
             universe, _ = asyncio.run(engine._load_prices(db, StrategyJSON(**body)))
-            return int((universe["NVDA"].index < pd.Timestamp(start)).sum())
+            closes = universe["NVDA"]["adjusted_close"]
+            first = closes.index[closes.index >= pd.Timestamp(start)][0]
+            assert int((closes.index < first).sum()) >= 200, (rule.id, period)
+            # The 200-day average of the closes has a value on the first day.
+            assert not pd.isna(closes.rolling(200).mean().loc[first]), (rule.id, period)
 
-        assert before("bll-1-200") >= 200 and before("golden-cross-50-200") >= 200
-        assert 170 <= before("connors-rsi2-pullback") < 200
+
+def test_every_other_caller_keeps_the_engines_default_load_window():
+    """Opt-in: a plain BacktestEngine still loads 252 calendar days for
+    custom_build (the 23-strategy golden fixture runs with it), and the
+    window is read for custom_build only."""
+    from app.services.backtester import engine as engine_module
+
+    plain, longer = BacktestEngine(), BacktestEngine(custom_build_lookback_days=305)
+    custom = StrategyJSON(**svc.strategy_body(next(r for r in CLASSIC_RULES if r.id == "connors-rsi2-pullback"),
+                                              "NVDA", date(2025, 6, 24), SESSION))
+    other = StrategyJSON(**svc.strategy_body(CLASSIC_RULES[0], "NVDA", date(2025, 6, 24), SESSION))
+    assert engine_module.CUSTOM_BUILD_LOOKBACK_DAYS == 252
+    assert (plain._compute_lookback(custom), longer._compute_lookback(custom)) == (252, 305)
+    assert plain._compute_lookback(other) == longer._compute_lookback(other) == 305   # 200-day filter: its own
 
 
 def test_the_start_moves_forward_when_the_stored_history_is_short(world):
