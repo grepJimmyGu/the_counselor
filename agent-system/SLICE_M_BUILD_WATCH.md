@@ -82,6 +82,34 @@ and build at the exact head when the hosted job has not started in 15 minutes).
   calculation. `/health` read "degraded" (market-pulse warm-up not yet run)
   seconds after the restart.
 
+- 16:39. **#478 (M2b, period choice on the phone) MERGED** at head `c62147a`
+  → main `e5a8cb6`. Planner's run at that head: `swift test` 595 passed;
+  simulator build succeeded. The local `refresh_openapi.py --local --check`
+  fails on this machine for an unrelated reason (the local pydantic names the
+  backtest schemas `-Input`/`-Output`); GitHub's API-agreement job passed, as
+  did Postgres. iOS package tests cancelled in the queue; the iOS build was in
+  progress at the 15-minute mark (D1). On the real account against production:
+  the table shows "· 18 MONTHS" with the period row; "1 year" re-asked the
+  server and read "5 published rules on NVDA, Dec 29, 2025 to Dec 28, 2026: 5
+  ended above holding, 0 below."; "Change the numbers" from that table's first
+  row opened on "Period: 1 year", the same days, and its run gave exactly the
+  row's figures. A `no_trade` row has not been seen on real data (unit-tested
+  only). The period ids are open enums on the phone, so a new server period
+  does not break an older build.
+- 16:44. **#479 (M1, figures and indicators) MERGED** at head `cda0903` → main
+  `1d14074`. Planner's run: backend 3,977 passed at the head; merged with main
+  `e5a8cb6` locally, `swift test` 595 passed, build succeeded, and the Ask and
+  classic-rules backend tests (145) passed. GitHub: API agreement and Postgres
+  passed; both Mac jobs cancelled in the queue (D1). Code read: `figures.py`
+  computes everything from the filings route's own values, never compares
+  quarters of different lengths, and sends amounts in named units. Deployed by
+  16:45. Not yet asked on production: the phone build on the simulator cannot
+  decode the new item kinds, so the one question (D11) waits for #477's build.
+  Reference for that check, from `/api/company/MSFT/filings` at 16:45: latest
+  quarter Q1 FY2027 (Sep 30, 2026, filed Oct 28, 2026); free cash flow $18.63
+  billion, down 27.4% from a year earlier; below a year earlier four quarters
+  in a row; four-quarter total $59.96 billion against $78.02 billion.
+
 ## Slips
 
 - The plan's first commit carried two times written without running `date`;
