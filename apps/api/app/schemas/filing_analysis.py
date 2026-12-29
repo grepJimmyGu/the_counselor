@@ -15,6 +15,9 @@ class FilingQuarter(BaseModel):
     form: Optional[str] = None              # 10-Q | 10-K
     filed: Optional[str] = None             # ISO date the filing reached the SEC
     filing_url: Optional[str] = None
+    # Days the quarter ran (a 13- or 14-week quarter): flow figures are not
+    # compared across quarters of different lengths (Slice M1 reads it).
+    days: Optional[int] = None
     # Reported and derived figures by key (see `FilingMetric.key`, plus the
     # raw statement lines). A key is absent when the company does not report it.
     values: dict[str, float] = Field(default_factory=dict)

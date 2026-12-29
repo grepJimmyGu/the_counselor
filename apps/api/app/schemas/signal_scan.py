@@ -55,6 +55,18 @@ class SignalScanReading(BaseModel):
     also: list[str] = []
 
 
+class SignalScanValue(BaseModel):
+    """One candidate as read today, unusual or not (Slice M1)."""
+    key: str
+    label: str
+    value: float
+    side: str                                 # high | low, against its own median
+    share_of_days: float                      # of days at least this extreme, on that side
+    days: int
+    ignored: Optional[str] = None
+    sentence: str
+
+
 class SignalScanResponse(BaseModel):
     symbol: str
     status: str                               # "ok" | "too_little_history" | "no_data"
@@ -66,3 +78,5 @@ class SignalScanResponse(BaseModel):
     last_unusual: Optional[date] = None       # within the past 30 sessions
     message: Optional[str] = None
     thresholds: dict[str, float]
+    # Every candidate read today, in the scan's order (Slice M1).
+    every: list[SignalScanValue] = []

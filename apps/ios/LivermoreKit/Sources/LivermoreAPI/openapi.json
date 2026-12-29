@@ -430,6 +430,10 @@
       "title": "As Of",
       "type": "string"
      },
+     "headline": {
+      "title": "Headline",
+      "type": "string"
+     },
      "looked_at": {
       "default": [],
       "items": {
@@ -4057,6 +4061,10 @@
    "FilingQuarter": {
     "description": "One fiscal quarter, and the filing it was reported in.",
     "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
      "filed": {
       "title": "Filed",
       "type": "string"
@@ -11424,6 +11432,14 @@
       "title": "As Of",
       "type": "string"
      },
+     "every": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SignalScanValue"
+      },
+      "title": "Every",
+      "type": "array"
+     },
      "first_bar": {
       "format": "date",
       "title": "First Bar",
@@ -11500,6 +11516,54 @@
      "close"
     ],
     "title": "SignalScanRun",
+    "type": "object"
+   },
+   "SignalScanValue": {
+    "description": "One candidate as read today, unusual or not (Slice M1).",
+    "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "ignored": {
+      "title": "Ignored",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "share_of_days": {
+      "title": "Share Of Days",
+      "type": "number"
+     },
+     "side": {
+      "title": "Side",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "value",
+     "side",
+     "share_of_days",
+     "days",
+     "sentence"
+    ],
+    "title": "SignalScanValue",
     "type": "object"
    },
    "SignalScore": {
@@ -15113,7 +15177,9 @@
        "closes",
        "sector",
        "finding",
-       "scan"
+       "scan",
+       "figures",
+       "indicators"
       ],
       "title": "Kind",
       "type": "string"

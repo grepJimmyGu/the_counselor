@@ -1,8 +1,8 @@
 """What a question is about, and the items gathered for it.
 
 Every item has an id the model must cite (n1… news, m1 the move, c1 the
-closes, s1… sector funds, f1 the filings finding, x1 the indicator scan), a
-date, and the exact fields the model is shown. Nothing here calls the model.
+closes, s1… sector funds, f1 the filings finding, x1 the indicator scan, q1
+the reported figures, t1 the price and every indicator), a date, and the exact fields the model is shown. Nothing here calls the model.
 Which sources are fetched comes from `understand.sources_for` (Slice L0): a
 fixed menu, never a fetch the model describes.
 
@@ -11,8 +11,9 @@ Database reads happen first; the session is closed before any network wait
 short session, because a cache miss writes `news_articles`. The scan reads
 stored bars in a worker thread with its own session.
 
-A stock's sources are fetched at once. The filings finding and the scan each
-have SOURCE_TIMEOUT_SECONDS; one that is missing, fails or is late is left
+A stock's sources are fetched at once. One filings fetch serves f1 and q1,
+and one read of the stored prices serves x1 and t1 (Slice M1). Each has
+SOURCE_TIMEOUT_SECONDS; one that is missing, fails or is late is left
 out and `looked_at` says so: it never fails the answer (Slice L1).
 """
 from __future__ import annotations
@@ -31,6 +32,8 @@ from app.data.russell3000_sectors import RUSSELL3000_SECTORS
 from app.data.sp500_tickers import SP500_TICKERS, is_sp500
 from app.models.symbol import SymbolCache
 from app.services import today_service as today
+from app.services.ask.figures import figures_shown
+from app.services.ask.indicators import indicators_shown
 
 _log = logging.getLogger("livermore.ask")
 
@@ -152,7 +155,7 @@ def find_subject(question: str, hint: Optional[str], names: Dict[str, str]) -> S
 @dataclass
 class Item:
     id: str
-    kind: str                     # news | move | closes | sector | finding | scan
+    kind: str                     # news | move | closes | sector | finding | scan | figures | indicators
     label: str
     date: Optional[str]           # ISO date or time
     shown: Dict[str, Any]         # exactly what the model is given
@@ -326,7 +329,10 @@ def scan_item(scan: Any) -> Optional[Item]:
         return None
     as_of = scan.as_of.isoformat()
     shown: Dict[str, Any] = {"id": "x1", "kind": "scan", "symbol": scan.symbol, "as_of": as_of,
-                             "history_start": scan.first_bar.isoformat() if scan.first_bar else ""}
+                             "history_start": scan.first_bar.isoformat() if scan.first_bar else "",
+                             # The windows "what followed" is measured over, as values: the
+                             # number check reads values, not key names (Slice M1).
+                             "followed_over_sessions": [20, 60]}
     readings = []
     for r in scan.items:
         readings.append({
@@ -346,6 +352,28 @@ def scan_item(scan: Any) -> Optional[Item]:
         shown["nothing_unusual"] = scan.nothing_unusual or "Nothing about the trend or indicators is unusual."
     return Item(id="x1", kind="scan", label=f"{scan.symbol} trend and indicators against its own history, {_when(as_of)}",
                 date=as_of, shown=shown)
+
+
+def figures_item(analysis: Any, keys: Sequence[str]) -> Item:
+    """`q1`: the reported figures asked about, worked out from the filings
+    route's values (services/ask/figures.py)."""
+    shown = figures_shown(analysis, keys)
+    latest = analysis.latest
+    label = (f"{analysis.symbol}'s reported figures, {len(analysis.quarters)} quarters to "
+             f"{_when(latest.period_end)}")
+    return Item(id="q1", kind="figures", label=label, date=latest.filed or latest.period_end, source="SEC",
+                shown=shown)
+
+
+def indicators_item(symbol: str, closes: Sequence[Tuple[date, float]], scan: Any) -> Optional[Item]:
+    """`t1`: the close, the 52-week range, returns, the averages and every
+    indicator the scan reads (services/ask/indicators.py). None with too few
+    stored closes."""
+    shown = indicators_shown(symbol, closes, scan)
+    if shown is None:
+        return None
+    label = f"{symbol}'s price, averages and indicators at the close on {_when(shown['as_of'])}"
+    return Item(id="t1", kind="indicators", label=label, date=shown["as_of"], shown=shown)
 
 
 # ── seams (tests replace these) ──────────────────────────────────────────────
@@ -410,6 +438,28 @@ async def _scan(symbol: str):
     return await asyncio.to_thread(_scan_sync, symbol)
 
 
+def _prices_sync(symbol: str) -> Tuple[Any, List[Tuple[date, float]]]:
+    """The scan (through the route's cache) and the adjusted closes it reads,
+    from one session: (scan, [(date, close)])."""
+    from app.api.routes.signal_scan import cached_scan
+    from app.db.session import SessionLocal
+    from app.services import signal_scan
+    from app.services.backtester import technical_signal_providers as tsp
+
+    with SessionLocal() as db:
+        scan = cached_scan(db, symbol)
+        raw = signal_scan.stored_frame(db, symbol.upper())
+    if raw.empty:
+        return scan, []
+    frame = tsp.adjusted_ohlcv(raw)
+    return scan, [(ts.date(), float(c)) for ts, c in zip(frame.index, frame["close"])]
+
+
+async def _prices(symbol: str):
+    """For t1 (and x1 when both are wanted): one worker thread, one scan."""
+    return await asyncio.to_thread(_prices_sync, symbol)
+
+
 async def _in_time(name: str, symbol: str, coro) -> Tuple[str, Any]:
     """("ok", value) | ("late", None) | ("failed", None). A late fetch keeps
     running (shielded) so its cache is warm for the next question."""
@@ -450,15 +500,19 @@ def read_stored(db: Session, subject: Subject, now: datetime) -> Stored:
     return stored
 
 
+ALL_STOCK_SOURCES = ("news", "move", "closes", "sector", "finding", "scan", "figures", "indicators")
+
+
 async def gather(subject: Subject, stored: Stored, news_allowed: bool,
-                 sources: Optional[Sequence[str]] = None) -> Gathered:
+                 sources: Optional[Sequence[str]] = None, metrics: Sequence[str] = ()) -> Gathered:
     """The items for the chosen sources (all that apply when `sources` is
-    None), fetched at once."""
+    None), fetched at once. `metrics`: the figures asked about (q1)."""
     out = Gathered()
     by_etf = {row.etf: row for row in stored.sectors}
     if subject.symbol:
         sym = subject.symbol
-        want = set(sources) if sources else {"news", "move", "closes", "sector", "finding", "scan"}
+        want = set(sources) if sources else set(ALL_STOCK_SOURCES)
+        filings_on = bool(want & {"finding", "figures"})
         news_on = "news" in want and news_allowed
 
         async def quotes():
@@ -467,12 +521,16 @@ async def gather(subject: Subject, stored: Stored, news_allowed: bool,
             except Exception:
                 return {}
 
-        news, quoted, filed, scanned = await asyncio.gather(
+        news, quoted, filed, scanned, priced = await asyncio.gather(
             _symbol_news(sym) if news_on else _nothing(),
             quotes() if "move" in want else _nothing(),
-            _in_time("finding", sym, _filings(sym)) if "finding" in want else _nothing(),
-            _in_time("scan", sym, _scan(sym)) if "scan" in want else _nothing(),
+            _in_time("filings", sym, _filings(sym)) if filings_on else _nothing(),
+            _in_time("scan", sym, _scan(sym)) if "scan" in want and "indicators" not in want else _nothing(),
+            _in_time("indicators", sym, _prices(sym)) if "indicators" in want else _nothing(),
         )
+        if "indicators" in want:
+            state, pair = priced
+            scanned = (state, pair[0] if pair else None)
         if news_on:
             articles = news_items(news or [])
             out.items.extend(articles)
@@ -523,6 +581,27 @@ async def gather(subject: Subject, stored: Stored, news_allowed: bool,
                 out.looked_at.append(f"{sym}'s indicator scan: not ready in time")
             else:
                 out.looked_at.append(f"{sym}'s indicator scan: too little stored price history")
+        if "figures" in want:
+            state, analysis = filed
+            if analysis is not None:
+                q = figures_item(analysis, metrics)
+                out.items.append(q)
+                out.looked_at.append(q.label)
+            elif state == "late":
+                out.looked_at.append(f"{sym}'s reported figures: the SEC didn't answer in time")
+            else:
+                out.looked_at.append(f"{sym}'s reported figures: no SEC filing data (funds and some "
+                                     f"companies file none)")
+        if "indicators" in want:
+            state, pair = priced
+            t = indicators_item(sym, pair[1], pair[0]) if pair else None
+            if t is not None:
+                out.items.append(t)
+                out.looked_at.append(t.label)
+            elif state == "late":
+                out.looked_at.append(f"{sym}'s price and indicators: not ready in time")
+            else:
+                out.looked_at.append(f"{sym}'s price and indicators: too few stored prices")
         return out
     want = set(sources) if sources else {"news", "sector"}
     if "news" in want:

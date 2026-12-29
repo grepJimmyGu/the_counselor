@@ -20,7 +20,7 @@ class AskRequest(BaseModel):
 class UsedItem(BaseModel):
     """One thing the answer was given and used, dated."""
     id: str
-    kind: Literal["news", "move", "closes", "sector", "finding", "scan"]
+    kind: Literal["news", "move", "closes", "sector", "finding", "scan", "figures", "indicators"]
     label: str
     source: Optional[str] = None
     date: Optional[str] = None
@@ -57,6 +57,10 @@ class AskAnswer(BaseModel):
     status: AskStatus
     # A plain sentence for every status but "answered".
     message: Optional[str] = None
+    # One sentence of at most 20 words that answers the question (Slice M1),
+    # under the same number check as the paragraph. Shown first; the
+    # paragraph (at most 70 words) is the detail.
+    headline: Optional[str] = None
     paragraph: Optional[str] = None
     symbol: Optional[str] = None
     other_symbols: List[str] = []

@@ -22,6 +22,7 @@ from app.schemas.signal_scan import (
     SignalScanReading,
     SignalScanResponse,
     SignalScanRun,
+    SignalScanValue,
 )
 from app.services import signal_scan as svc
 
@@ -60,6 +61,9 @@ def to_response(s: svc.Scan) -> SignalScanResponse:
         thresholds={"unusual_share": svc.UNUSUAL_SHARE, "unusual_runs": svc.UNUSUAL_RUNS,
                     "run_gap_sessions": svc.RUN_GAP, "at_limit_share": svc.AT_LIMIT_SHARE,
                     "too_few_runs": svc.TOO_FEW_RUNS, "min_years": svc.MIN_YEARS},
+        every=[SignalScanValue(key=r.key, label=r.label, value=r.value, side=r.side, share_of_days=r.share,
+                               days=r.days, ignored=r.ignored, sentence=r.sentence)
+               for r in getattr(s, "readings", [])],
     )
 
 
