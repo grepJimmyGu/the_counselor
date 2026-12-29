@@ -110,6 +110,56 @@ and build at the exact head when the hosted job has not started in 15 minutes).
   billion, down 27.4% from a year earlier; below a year earlier four quarters
   in a row; four-quarter total $59.96 billion against $78.02 billion.
 
+- 16:53. **M1 on production: one question (D11).** On the signed-in simulator
+  with #477's build at `aadebdb`: "is MSFT free cash flow declining". Headline:
+  "Yes—MSFT free cash flow declined year over year for four consecutive
+  quarters." Details: "In Q1 FY2027, free cash flow was $18.63 billion, down
+  27.4% from a year earlier." Looked at one source: "MSFT's reported figures, 9
+  quarters to Sep 30, 2026", SEC, Oct 28. Every figure equals the reference
+  taken from `/api/company/MSFT/filings` at 16:45. The answer shows collapsed
+  with "Show the details", "What Livermore looked at (1)" and two prepared
+  questions for MSFT. One of the account's daily questions was used.
+- 17:05. **#477 (M3, Ask shows the hook first) MERGED** at head `aadebdb` →
+  main `6b93922`. Planner's run at that head: `swift test` 604 passed;
+  simulator build succeeded. GitHub: API agreement and Postgres passed; both
+  Mac jobs still queued after 15 minutes (D1). Seen on the real account:
+  opening state, filing hook, price hook, earlier answers folded to one line,
+  the model answer's hook, and the rules hook with "See all five", "Try another
+  period" and "Change the numbers".
+- 17:06. Main `6b93922` built and installed on Jimmy's iPhone. `/health` ok.
+- 17:10. First paint of Today on the real account with the final build, seven
+  cold launches: 6,277 / 2,335 / 3,748 ms while the iPhone build was still
+  running on this machine, then 2,996 / 2,148 / 3,262 / 2,157 ms with it idle
+  (median of the four 2,577 ms). In line with main before Slice M
+  (2,186 to 3,012 ms).
+
+## Slice M is complete (2026-12-28 17:10 PST)
+
+#475, #476, #478, #479, #477 merged; main `6b93922`. The merge appointment is
+treated as ended. Both builders told.
+
+## Not verified
+
+- A "No trade in this period" row on real data (unit tests only).
+- The 18-month table's rows against an independent calculation (the rule test
+  opened from a row reproduces the row, which checks agreement, not truth).
+- An indicator question (`t1`) on production; only the figures question was
+  asked.
+- The largest accessibility text size, VoiceOver, signed-out and new-user
+  screens on a device.
+- Both hosted Mac jobs for #476, #478, #479 and #477 (cancelled or queued; the
+  planner's own runs stood in, D1).
+
+## Found, not assigned
+
+- The number check still lets many integers pass when an answer cites the
+  indicators item (38 of 0 to 100). Tagging each field with its unit would
+  tighten it.
+- Follow-ups such as "Where is NVDA against its averages?" cost one of the
+  daily questions although the server could answer them from its own figures.
+- `refresh_openapi.py --local --check` fails on this machine because the local
+  pydantic names three schemas differently from CI.
+
 ## Slips
 
 - The plan's first commit carried two times written without running `date`;
