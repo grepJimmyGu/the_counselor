@@ -65,8 +65,35 @@ struct AnswerHookTests {
     func rules() throws {
         let v = try demo("classic-rules-nvda", as: ClassicRulesView.self)
         #expect(AnswerHooks.rules(v)?.headline == v.countLine)
-        #expect(AnswerHooks.rulesFollowUps(v) == [.seeAllRules(5), .changeNumbers])
+        // The stored 18-month table offers periods: "Try another period" (M2b).
+        #expect(AnswerHooks.rulesFollowUps(v) == [.seeAllRules(5), .anotherPeriod, .changeNumbers])
+        // The older ten-year table names no periods: no period follow-up.
+        let old = try demo("classic-rules-nvda-10y", as: ClassicRulesView.self)
+        #expect(AnswerHooks.rulesFollowUps(old) == [.seeAllRules(5), .changeNumbers])
         #expect(FollowUp.seeAllRules(5).title == "See all five")
+    }
+
+    @Test("a model answer's headline is the server's (M1); without one, its first sentence")
+    func modelHeadline() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        func answer(_ extra: String) throws -> AskAnswer {
+            try decoder.decode(AskAnswer.self, from: Data(#"{"status":"answered","as_of":"2026-12-28T21:31:00Z","paragraph":"MSFT's free cash flow fell 12% from a year earlier. Revenue rose."\#(extra)}"#.utf8))
+        }
+        #expect(AnswerHooks.headline(try answer(#","headline":"Free cash flow fell for three quarters in a row.""#))
+                == "Free cash flow fell for three quarters in a row.")
+        #expect(AnswerHooks.headline(try answer("")) == "MSFT's free cash flow fell 12% from a year earlier.")
+        #expect(AnswerHooks.answeredLine(try answer("")).hasPrefix("Answered Dec 28, 2026"))
+    }
+
+    @Test("under a model answer: two prepared questions not asked yet; today's move only while Ask can take it")
+    func modelFollowUps() {
+        #expect(AnswerHooks.modelFollowUps(symbol: "MSFT", notYetAsked: [.price, .rule, .move], canAsk: true)
+                == [.prepared(.price, "MSFT"), .prepared(.rule, "MSFT")])
+        #expect(AnswerHooks.modelFollowUps(symbol: "MSFT", notYetAsked: [.rule, .move], canAsk: false)
+                == [.prepared(.rule, "MSFT")])
+        #expect(FollowUp.prepared(.move, "MSFT").usesQuestion && !FollowUp.prepared(.filing, "MSFT").usesQuestion)
+        #expect(FollowUp.anotherPeriod.title == "Try another period")
     }
 
     @Test("an earlier answer folds to its first sentence, not cut inside a number")

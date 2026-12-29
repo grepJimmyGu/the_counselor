@@ -32,6 +32,10 @@ public enum FollowUp: Equatable, Hashable, Sendable {
     case seeAllRules(Int)
     /// Opens the rule test.
     case changeNumbers
+    /// Opens the table with its row of periods (M2b).
+    case anotherPeriod
+    /// One of the four prepared questions, under a model answer.
+    case prepared(PreparedQuestion, String)
 
     public var title: String {
         switch self {
@@ -40,13 +44,18 @@ public enum FollowUp: Equatable, Hashable, Sendable {
         case .howRare: "How rare is this?"
         case .seeAllRules(let n): n == 1 ? "See the rule" : "See all \(Self.word(n))"
         case .changeNumbers: "Change the numbers"
+        case .anotherPeriod: "Try another period"
+        case .prepared(let q, let symbol): q.question(symbol)
         }
     }
 
     /// Uses one of the user's daily questions.
     public var usesQuestion: Bool {
-        if case .ask = self { return true }
-        return false
+        switch self {
+        case .ask: true
+        case .prepared(let q, _): !q.isComputed
+        default: false
+        }
     }
 
     static func word(_ n: Int) -> String {
@@ -105,8 +114,28 @@ public enum AnswerHooks {
 
     public static func rulesFollowUps(_ v: ClassicRulesView) -> [FollowUp] {
         var out: [FollowUp] = [.seeAllRules(v.rows?.count ?? 0)]
+        if ClassicRulesText.offered(v).count > 1 { out.append(.anotherPeriod) }
         if (v.rows ?? []).contains(where: { ClassicRulesText.ruleTest($0) != nil }) { out.append(.changeNumbers) }
         return out
+    }
+
+    /// A model answer's headline: the server's (M1), or its paragraph's first
+    /// sentence from a server without one. Nil when nothing is shown.
+    public static func headline(_ answer: AskAnswer) -> String? {
+        if let h = answer.headline, !h.isEmpty, answer.status == .answered { return h }
+        return answer.shownParagraph.map(firstSentence)
+    }
+
+    /// "Answered Dec 28, 2026 at 4:31 PM": when the answer was written.
+    public static func answeredLine(_ answer: AskAnswer) -> String {
+        "Answered " + answer.asOf.formatted(.dateTime.month(.abbreviated).day().year().hour().minute()
+            .locale(Locale(identifier: "en_US")))
+    }
+
+    /// Under a model answer: up to two of the stock's prepared questions not
+    /// asked yet, in their usual order; today's move only while Ask can take it.
+    public static func modelFollowUps(symbol: String, notYetAsked: [PreparedQuestion], canAsk: Bool) -> [FollowUp] {
+        notYetAsked.filter { $0.isComputed || canAsk }.prefix(2).map { .prepared($0, symbol) }
     }
 
     /// An earlier answer folded to one line: its headline, or the paragraph's

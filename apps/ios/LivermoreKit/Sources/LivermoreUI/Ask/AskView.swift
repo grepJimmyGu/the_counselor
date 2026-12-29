@@ -112,6 +112,7 @@ struct AskView: View {
                                 .id(exchange.id)
                         } else {
                         ExchangeView(exchange: exchange, sheet: $sheet, retry: { Task { await ask.retry(exchange) } },
+                                     canAsk: canType, notYetAsked: notYetAsked,
                                      prepared: { question, stock in
                                          chosen = stock
                                          choose(question, for: stock)
@@ -163,11 +164,20 @@ struct AskView: View {
         }
     }
 
+    /// A stock's prepared questions not asked yet in this visit, in order.
+    private func notYetAsked(_ stock: String) -> [PreparedQuestion] {
+        PreparedQuestion.allCases.filter { q in
+            q.isComputed
+                ? !open.contains(OpenAnswer(symbol: stock, question: q))
+                : !ask.exchanges.contains { $0.question == q.question(stock) }
+        }
+    }
+
     /// An earlier exchange as one line: the question and its answer's first
     /// sentence. Nil while it is waiting or failed (it stays as it is).
     static func oneLine(_ exchange: AskExchange) -> String? {
         guard let answer = exchange.answer else { return nil }
-        let head = answer.shownParagraph.map(AnswerHooks.firstSentence) ?? answer.message
+        let head = AnswerHooks.headline(answer) ?? answer.message
         return head.map { "\(exchange.question) — \($0)" }
     }
 
@@ -509,6 +519,13 @@ private struct PreparedQuestionsView: View {
             Button { toggleDetails(question) } label: { FollowUpLabel(followUp: followUp) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("ask-follow-up-all-rules")
+        case .anotherPeriod:
+            // The whole table opens, with its row of periods at the top.
+            Button { if !detailsOpen(question) { toggleDetails(question) } } label: { FollowUpLabel(followUp: followUp) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ask-follow-up-period")
+        case .prepared:
+            EmptyView()
         case .changeNumbers:
             if case .loaded(let view) = rules,
                let row = (view.rows ?? []).first(where: { ClassicRulesText.ruleTest($0) != nil }),
@@ -618,6 +635,8 @@ private struct ExchangeView: View {
     let exchange: AskExchange
     @Binding var sheet: TodaySheet?
     let retry: () -> Void
+    let canAsk: Bool
+    let notYetAsked: (String) -> [PreparedQuestion]
     /// Opens a prepared question about a stock, from a reply that found nothing.
     let prepared: (PreparedQuestion, String) -> Void
 
@@ -630,7 +649,8 @@ private struct ExchangeView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Group {
                 if let answer = exchange.answer {
-                    AnswerView(answer: answer, hint: exchange.symbol, sheet: $sheet, retry: retry, prepared: prepared)
+                    AnswerView(answer: answer, hint: exchange.symbol, sheet: $sheet, retry: retry, prepared: prepared,
+                               canAsk: canAsk, notYetAsked: notYetAsked)
                 } else if let failure = exchange.failure {
                     AskNotice(text: failure.message, retry: failure.isRetryable ? retry : nil)
                 } else {
@@ -673,6 +693,10 @@ private struct AnswerView: View {
     @Binding var sheet: TodaySheet?
     let retry: () -> Void
     let prepared: (PreparedQuestion, String) -> Void
+    let canAsk: Bool
+    let notYetAsked: (String) -> [PreparedQuestion]
+    /// M3: the paragraph, picture and sources, under the headline on a tap.
+    @State private var detailsOpen = false
 
     var body: some View {
         switch answer.status {
@@ -694,7 +718,52 @@ private struct AnswerView: View {
         }
     }
 
+    /// M3: the hook first. The headline (M1's, or the first sentence), when
+    /// it was answered, "Show the details" for everything shown before, what
+    /// was looked at folded, and two prepared questions not asked yet.
     @ViewBuilder private var answered: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let headline = AnswerHooks.headline(answer) {
+                WordFlowText(headline).font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("ask-model-headline")
+            }
+            Text(AnswerHooks.answeredLine(answer)).font(.footnote).foregroundStyle(.inkSecondary)
+            Divider()
+            Button { withAnimation { detailsOpen.toggle() } } label: {
+                Label(detailsOpen ? "Hide the details" : "Show the details",
+                      systemImage: detailsOpen ? "chevron.up" : "chevron.down")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.brand)
+            .accessibilityIdentifier("ask-model-details")
+            if detailsOpen { details }
+            if let lines = answer.lookedAt, !lines.isEmpty {
+                DisclosureGroup {
+                    lookedAt
+                } label: {
+                    Text("What Livermore looked at (\(lines.count))").font(.subheadline.weight(.semibold))
+                }
+                .accessibilityIdentifier("ask-looked-at-group")
+            }
+            if let stock = answer.symbol ?? hint {
+                ForEach(AnswerHooks.modelFollowUps(symbol: stock, notYetAsked: notYetAsked(stock), canAsk: canAsk),
+                        id: \.self) { followUp in
+                    if case .prepared(let q, let s) = followUp {
+                        Button { prepared(q, s) } label: { FollowUpLabel(followUp: followUp) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("ask-model-follow-up-\(q.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Everything a model answer showed before M3, unchanged.
+    @ViewBuilder private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let paragraph = answer.shownParagraph {
                 Text(paragraph).font(.body).textSelection(.enabled)
@@ -708,7 +777,6 @@ private struct AnswerView: View {
                 }
                 .accessibilityIdentifier("ask-used")
             }
-            lookedAt
             opens
             if let message = answer.message {
                 Text(message).font(.caption).foregroundStyle(.inkSecondary)
