@@ -125,6 +125,22 @@ struct ClassicRulesTests {
         #expect(r.note == "No trade in this period.")
     }
 
+    @Test("REGRESSION: a period this build does not know still decodes, and can be asked for")
+    func unknownPeriod() async throws {
+        // `period` and `periods[].id` were closed enums: a period added on the
+        // server later would have failed the whole table on older builds.
+        let json = viewJSON(rows: [row("a")])
+            .replacingOccurrences(of: #""status":"ready","#, with: #""status":"ready","period":"2y","periods":[{"id":"18m","label":"18 months"},{"id":"2y","label":"2 years"}],"#)
+        let view = try decode(json)
+        #expect(ClassicRulesText.periodID(view) == "2y" && ClassicRulesText.offered(view).map(\.id) == ["18m", "2y"])
+        let transport = MockTransport()
+        transport.stub(op, .json(status: 200, json))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
+        _ = try await session.classicRules.table("NVDA", period: "2y")
+        let body = try #require(transport.requests.last.flatMap { try? JSONSerialization.jsonObject(with: Data($0.body.utf8)) as? [String: Any] })
+        #expect(body["period"] as? String == "2y")
+    }
+
     @Test("the rule test's periods mirror the server's, 18 months first by default; months back from the market's date")
     func ruleTestPeriods() {
         #expect(RulePeriod.all.map(\.id) == ["6m", "1y", "18m", "3y", "5y", "10y"])

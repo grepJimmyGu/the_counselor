@@ -1834,14 +1834,6 @@
     "description": "One period the server offers, in the order to show them.",
     "properties": {
      "id": {
-      "enum": [
-       "6m",
-       "1y",
-       "18m",
-       "3y",
-       "5y",
-       "10y"
-      ],
       "title": "Id",
       "type": "string"
      },
@@ -2000,14 +1992,6 @@
    "ClassicRulesRequest": {
     "properties": {
      "period": {
-      "enum": [
-       "6m",
-       "1y",
-       "18m",
-       "3y",
-       "5y",
-       "10y"
-      ],
       "title": "Period",
       "type": "string"
      },
@@ -2055,14 +2039,6 @@
      },
      "period": {
       "default": "18m",
-      "enum": [
-       "6m",
-       "1y",
-       "18m",
-       "3y",
-       "5y",
-       "10y"
-      ],
       "title": "Period",
       "type": "string"
      },
