@@ -64,9 +64,7 @@ CONNORS_CHECKED = (f"Read {READ}: StockCharts ChartSchool, \"RSI(2)\", an accoun
                    "average as the trend filter; buy on RSI(2) under 5, which tested better than under 10; exit on "
                    "a close above the 5-day simple average; no stop). The book itself was not read.")
 CONNORS_DIFFERS = ("Connors tested stocks and the S&P 500 from 1995 to 2007 and entered just before the close; "
-                   "here the signal is taken at the close. The engine loads 252 calendar days (about 186 sessions) "
-                   "before the test for this rule type, so its 200-day average, and with it the rule, can first "
-                   "enter about three weeks (some 14 sessions) into the test.")
+                   "here the signal is taken at the close.")
 
 
 @dataclass(frozen=True)

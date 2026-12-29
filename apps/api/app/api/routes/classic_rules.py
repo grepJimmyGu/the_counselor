@@ -1,10 +1,11 @@
 """Slice L5: `POST /api/classic-rules`, every published rule on one stock.
 
-POST because it may compute and store. Signed in: the table for the last
+Optional `period` (Slice M2a): 6m, 1y, 18m, 3y, 5y or 10y, default 18m; each
+period is its own stored table. POST because it may compute and store. Signed in: the table for the last
 completed session is returned from storage, or computed now (about a second)
 and kept until the next close. Signed out: the stored table only, otherwise
-`not_run`; nobody outside can make the server compute. Not used by the phone
-yet (the planner checks it against production first).
+`not_run`; nobody outside can make the server compute. The phone's third Ask
+question reads it (Slice L5).
 
 All rows come back in the fixed order of `data/classic_rules.CLASSIC_RULES`,
 losers included, with a count line. There is no ranking and no "best". No
@@ -45,17 +46,20 @@ async def classic_rules(
     signed_in = user.id != _LEGACY_USER_ID   # a plain value before the session closes
     db.close()
     session = last_completed_session(_now())
+    period = body.period or svc.DEFAULT_PERIOD
+    offered = dict(period=period, periods=svc.periods_offered())
     symbol = us_symbol(body.symbol)
     if symbol is None or symbol not in (set(SP500_TICKERS) | set(RUSSELL3000_SECTORS)):
         return ClassicRulesView(symbol=(symbol or body.symbol.strip().upper())[:16], session_date=session,
-                                status="not_covered", message="Livermore doesn't run the rules on this stock.")
-    kept = svc.stored(symbol, session)
+                                status="not_covered", message="Livermore doesn't run the rules on this stock.",
+                                **offered)
+    kept = svc.stored(symbol, session, period)
     if kept is not None:
         return kept
     if not signed_in:
         return ClassicRulesView(symbol=symbol, session_date=session, status="not_run",
-                                message=f"Sign in to run the rules on {symbol}.")
-    view = await asyncio.to_thread(svc.compute_sync, symbol, session)
+                                message=f"Sign in to run the rules on {symbol}.", **offered)
+    view = await asyncio.to_thread(svc.compute_sync, symbol, session, period)
     if view.status == "ready":
         svc.store(view)
     return view
