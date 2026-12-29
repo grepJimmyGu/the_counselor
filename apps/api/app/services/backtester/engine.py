@@ -106,9 +106,20 @@ _TOP_UP_AT_MOST = 30
 _REBALANCE_REACH_DAYS = {"weekly": 10, "monthly": 35, "quarterly": 95}
 
 
+# Calendar days loaded before a custom_build test's first day unless the
+# caller asks for more (Slice M2a).
+CUSTOM_BUILD_LOOKBACK_DAYS = 252
+
+
 class BacktestEngine:
-    def __init__(self) -> None:
+    def __init__(self, custom_build_lookback_days: int = CUSTOM_BUILD_LOOKBACK_DAYS) -> None:
+        """`custom_build_lookback_days`: calendar days of history loaded before
+        a custom_build test's first day. The default (252, about 180 sessions)
+        is what every caller has always had; the classic-rules table asks for
+        more so a 200-day average exists on its first day (Slice M2a). No
+        other strategy type reads it."""
         self.market_data = MarketDataService()
+        self.custom_build_lookback_days = custom_build_lookback_days
 
     def _compute_lookback(self, strategy: StrategyJSON) -> int:
         """Calendar days of pre-start history needed for indicator warmup."""
@@ -203,6 +214,8 @@ class BacktestEngine:
         # Signal-provider-backed strategies: no price-based lookback needed
         if stype in _FUNDAMENTAL_STRATEGY_TYPES:
             return 5
+        if stype == "custom_build":
+            return self.custom_build_lookback_days
         return 252
 
     async def _load_prices(self, db: Session, strategy: StrategyJSON) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:

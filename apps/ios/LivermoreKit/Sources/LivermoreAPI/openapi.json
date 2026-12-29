@@ -430,6 +430,10 @@
       "title": "As Of",
       "type": "string"
      },
+     "headline": {
+      "title": "Headline",
+      "type": "string"
+     },
      "looked_at": {
       "default": [],
       "items": {
@@ -1830,6 +1834,25 @@
     "title": "ClarificationState",
     "type": "string"
    },
+   "ClassicRulePeriod": {
+    "description": "One period the server offers, in the order to show them.",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "ClassicRulePeriod",
+    "type": "object"
+   },
    "ClassicRuleRow": {
     "properties": {
      "against_holding": {
@@ -1875,6 +1898,15 @@
      },
      "name": {
       "title": "Name",
+      "type": "string"
+     },
+     "no_trade": {
+      "default": false,
+      "title": "No Trade",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
       "type": "string"
      },
      "paper_bot": {
@@ -1963,6 +1995,10 @@
    },
    "ClassicRulesRequest": {
     "properties": {
+     "period": {
+      "title": "Period",
+      "type": "string"
+     },
      "symbol": {
       "maxLength": 16,
       "minLength": 1,
@@ -2000,6 +2036,23 @@
      "message": {
       "title": "Message",
       "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "period": {
+      "default": "18m",
+      "title": "Period",
+      "type": "string"
+     },
+     "periods": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ClassicRulePeriod"
+      },
+      "title": "Periods",
+      "type": "array"
      },
      "rows": {
       "default": [],
@@ -3984,6 +4037,10 @@
    "FilingQuarter": {
     "description": "One fiscal quarter, and the filing it was reported in.",
     "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
      "filed": {
       "title": "Filed",
       "type": "string"
@@ -11351,6 +11408,14 @@
       "title": "As Of",
       "type": "string"
      },
+     "every": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SignalScanValue"
+      },
+      "title": "Every",
+      "type": "array"
+     },
      "first_bar": {
       "format": "date",
       "title": "First Bar",
@@ -11427,6 +11492,54 @@
      "close"
     ],
     "title": "SignalScanRun",
+    "type": "object"
+   },
+   "SignalScanValue": {
+    "description": "One candidate as read today, unusual or not (Slice M1).",
+    "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "ignored": {
+      "title": "Ignored",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "share_of_days": {
+      "title": "Share Of Days",
+      "type": "number"
+     },
+     "side": {
+      "title": "Side",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "value",
+     "side",
+     "share_of_days",
+     "days",
+     "sentence"
+    ],
+    "title": "SignalScanValue",
     "type": "object"
    },
    "SignalScore": {

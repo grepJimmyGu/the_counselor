@@ -73,6 +73,9 @@ NEWS = [
 ]
 
 
+HEADLINE = "Here is what the items say."
+
+
 class FakeModel:
     """Stands in for LLMGateway: records each request, returns a scripted reply.
 
@@ -81,7 +84,11 @@ class FakeModel:
     `understand_calls` and answered with `understood` — by default no ticker
     and no sources, so the question falls back to `find_subject` and every
     source, which is how every test written before L0 still reads. `calls`
-    holds the answer calls only, as before."""
+    holds the answer calls only, as before.
+
+    Slice M1: the reply must carry a headline. A scripted reply written
+    before M1 (no "headline" key) is given HEADLINE, which has no number, so
+    those tests read as they did; the M1 tests script their own."""
 
     def __init__(self, reply=None, error: Optional[Exception] = None, enabled: bool = True):
         self.reply, self.error, self.is_enabled = reply, error, enabled
@@ -99,7 +106,10 @@ class FakeModel:
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return JSONCompletion(data=self.reply, tokens_in=1600, tokens_out=220)
+        data = self.reply
+        if isinstance(data, dict) and "paragraph" in data and "headline" not in data:
+            data = {"headline": HEADLINE, **data}
+        return JSONCompletion(data=data, tokens_in=1600, tokens_out=220)
 
 
 class Quotes:
@@ -173,7 +183,7 @@ def world(db: Session, make_user, monkeypatch):
     monkeypatch.setattr(retrieve, "_market_news", market_news)
     # Slice L1 sources: none by default (no SEC call, too little history for a
     # scan), so the items are as before; the tests below set them.
-    sources = SimpleNamespace(filings={}, scans={}, calls=[])
+    sources = SimpleNamespace(filings={}, scans={}, closes={}, calls=[])
 
     async def filings(symbol):
         sources.calls.append(("finding", symbol))
@@ -183,8 +193,15 @@ def world(db: Session, make_user, monkeypatch):
         sources.calls.append(("scan", symbol))
         return sources.scans.get(symbol)
 
+    # Slice M1: with the indicators source on (every source, by default),
+    # the scan comes with the closes through `_prices`, one read for x1 and t1.
+    async def prices(symbol):
+        sources.calls.append(("indicators", symbol))
+        return sources.scans.get(symbol), sources.closes.get(symbol, [])
+
     monkeypatch.setattr(retrieve, "_filings", filings)
     monkeypatch.setattr(retrieve, "_scan", scan)
+    monkeypatch.setattr(retrieve, "_prices", prices)
 
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_current_user] = lambda: user
@@ -669,12 +686,15 @@ def test_the_understood_ticker_finds_the_stock(world, question, tickers, symbol)
     body = ask(world, question).json()
     assert body["symbol"] == symbol
     assert world.news_calls == [symbol]
-    assert ("finding", symbol) in world.sources.calls and ("scan", symbol) in world.sources.calls
+    # Slice M1: every source now includes indicators, so the scan comes with
+    # the closes in one read (`_prices`), not through `_scan` (changed openly).
+    assert ("finding", symbol) in world.sources.calls and ("indicators", symbol) in world.sources.calls
     # The understand call is given the question and nothing else.
     [call] = world.model.understand_calls
     assert call["messages"] == [{"role": "system", "content": understand.SYSTEM},
                                 {"role": "user", "content": f"QUESTION: {question}"}]
-    assert call["max_completion_tokens"] == 100 and "tools" not in call
+    # 150 since Slice M1 (the reply may list metrics); 100 before.
+    assert call["max_completion_tokens"] == 150 and "tools" not in call
 
 
 def test_google_was_missed_before_l0():
@@ -836,7 +856,8 @@ def test_the_finding_and_the_scan_are_items_with_the_routes_figures(world):
     body = ask(world, "Is anything unusual about AAPL?").json()
     assert body["status"] == "answered", body
     by_id = given(world)
-    assert list(by_id)[-2:] == ["f1", "x1"]
+    # Slice M1: the same filing also gives q1, the reported figures (after x1).
+    assert list(by_id)[-3:] == ["f1", "x1", "q1"]
     f1, x1 = by_id["f1"], by_id["x1"]
     lead = filing().lead
     assert (f1["lead"]["latest"], f1["lead"]["a_year_earlier"], f1["lead"]["sentence"]) == (
@@ -952,4 +973,6 @@ def test_a_general_question_is_not_narrowed_to_news():
     assert "returns \"sources\": []" in understand.SYSTEM
     got = understand.parse({"tickers": ["GOOGL"], "sources": []}, {"GOOGL"})
     subject = understand.subject_for(got, "anything new about Google", None, {})
-    assert understand.sources_for(got, subject) == ["news", "move", "closes", "sector", "finding", "scan"]
+    # Slice M1: all eight sources (figures and indicators added; changed openly).
+    assert understand.sources_for(got, subject) == ["news", "move", "closes", "sector", "finding", "scan",
+                                                    "figures", "indicators"]

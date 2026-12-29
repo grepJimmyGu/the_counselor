@@ -21,9 +21,13 @@ public struct ClassicRulesService: Sendable {
     /// The table for `symbol`. Signed in the server computes it when it has
     /// none for the last close (about a second); signed out it serves a
     /// stored one or says `not_run`.
-    public func table(_ symbol: String) async throws(APIFailure) -> ClassicRulesView {
+    /// `period`: one of the ids the server offers ("18m"); nil asks for the
+    /// server's default (18 months).
+    public func table(_ symbol: String, period: String? = nil) async throws(APIFailure) -> ClassicRulesView {
+        // A plain string (an open enum, see refresh_openapi.py): any period
+        // the server offers can be asked for, even one this build has not seen.
         let output = try await APIFailure.perform {
-            try await client.classicRulesApiClassicRulesPost(body: .json(.init(symbol: symbol)))
+            try await client.classicRulesApiClassicRulesPost(body: .json(.init(period: period, symbol: symbol)))
         }
         switch output {
         case .ok(let ok):
@@ -49,10 +53,12 @@ public final class ClassicRulesStore {
         self.service = service
     }
 
-    public func table(_ symbol: String) async throws(APIFailure) -> ClassicRulesView {
-        let key = symbol.uppercased()
+    /// The table for `symbol` over `period` (nil: the server's default). A
+    /// ready table is kept per stock and period.
+    public func table(_ symbol: String, period: String? = nil) async throws(APIFailure) -> ClassicRulesView {
+        let key = "\(symbol.uppercased())|\(period ?? "")"
         if let view = kept[key] { return view }
-        let view = try await service.table(key)
+        let view = try await service.table(symbol.uppercased(), period: period)
         if view.status == .ready { kept[key] = view }
         return view
     }
@@ -62,6 +68,16 @@ public final class ClassicRulesStore {
 
 public enum ClassicRulesText {
     private static let us = Locale(identifier: "en_US")
+
+    /// The period's id and label as the table was run ("18m", "18 months"),
+    /// and the periods the server offers, in its order.
+    /// A table from a server before M2a carries no period: those tables ran
+    /// ten years, so it is "10y", and the rule test it opens says so.
+    public static func periodID(_ view: ClassicRulesView) -> String? { view.period ?? "10y" }
+
+    public static func offered(_ view: ClassicRulesView) -> [(id: String, label: String)] {
+        (view.periods ?? []).map { ($0.id, $0.label) }
+    }
 
     /// "Starting with $10,000 in each." The period itself is in the server's
     /// count line, so it is not said twice.
@@ -90,9 +106,10 @@ public enum ClassicRulesText {
         return line + ". Taxes are not counted. A past result says nothing about what happens next."
     }
 
-    /// "$23,410 · holding: $41,200"
+    /// "$23,410 · holding: $41,200". Nil for a rule with no trade in the
+    /// period: its value is the cash, and the row says "No trade in this period."
     public static func ending(_ row: ClassicRuleRow) -> String? {
-        guard let value = row.endingValue, let held = row.heldEndingValue else { return nil }
+        guard row.noTrade != true, let value = row.endingValue, let held = row.heldEndingValue else { return nil }
         return "\(OptionText.dollars(value)) · holding: \(OptionText.dollars(held))"
     }
 

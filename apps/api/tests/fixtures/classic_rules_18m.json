@@ -1,0 +1,246 @@
+{
+ "env": {
+  "numpy": "2.0.2",
+  "pandas": "2.2.3",
+  "platform": "Darwin-arm64"
+ },
+ "exact": "d73a6fc0ed49da028ae382486a98b38ae9dd86dba39e5344bd42b489787e9294",
+ "view": {
+  "count_line": "5 published rules on NVDA, Jun 24, 2025 to Dec 24, 2026: 1 ended above holding, 4 below.",
+  "first_date": "2025-06-24",
+  "last_date": "2026-12-24",
+  "message": null,
+  "note": null,
+  "period": "18m",
+  "periods": [
+   {
+    "id": "6m",
+    "label": "6 months"
+   },
+   {
+    "id": "1y",
+    "label": "1 year"
+   },
+   {
+    "id": "18m",
+    "label": "18 months"
+   },
+   {
+    "id": "3y",
+    "label": "3 years"
+   },
+   {
+    "id": "5y",
+    "label": "5 years"
+   },
+   {
+    "id": "10y",
+    "label": "10 years"
+   }
+  ],
+  "rows": [
+   {
+    "against_holding": "below",
+    "checked": "Read 2026-12-28: Sullivan, Timmermann & White (1999), Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Journal of Finance 54(5), section B and Appendix A.2, which list BLL's moving-average rules (fast 1, 2 or 5 days against slow 50, 150 or 200, no band or 1%). BLL's paper itself was not read.",
+    "differs_from_source": "Tested on the Dow Jones Industrial Average's daily closes, 1897-1986. A sell signal can be read as a short sale or as being out of the market; here it is cash, the reading Sullivan, Timmermann & White attribute to BLL (p. 1741).",
+    "ending_value": 9661.809729936445,
+    "held_ending_value": 9846.959578653345,
+    "held_largest_fall": -0.29359787112564595,
+    "id": "bll-1-200",
+    "in_stock_at_end": true,
+    "largest_fall": -0.21533176231057327,
+    "name": "Above its 200-day average",
+    "no_trade": false,
+    "note": null,
+    "paper_bot": true,
+    "reason": null,
+    "rule_test": {
+     "exit_rules": null,
+     "rules": [
+      {
+       "lookback_days": 200
+      }
+     ],
+     "strategy_type": "moving_average_filter",
+     "template": "k2-above-average"
+    },
+    "sentence": "Hold NVDA while its close is above its 200-day average; otherwise hold cash.",
+    "share_of_days_in_stock": 0.4580152671755725,
+    "source": "Brock, W., Lakonishok, J. & LeBaron, B. (1992). Simple Technical Trading Rules and the Stochastic Properties of Stock Returns. Journal of Finance 47(5), 1731-1764. Variable-length moving average rule (1, 200, 0): the price against its 200-day average, no band.",
+    "status": "ran",
+    "trades": 7
+   },
+   {
+    "against_holding": "below",
+    "checked": "Read 2026-12-28: Wikipedia, \"Moving average crossover\" (last edited Nov 19, 2025), which defines the golden cross as the 50-day simple moving average crossing the 200-day from below and the death cross as the reverse (citing NASDAQ's glossary, not read), and says a crossover is used to enter or exit the market. Also read: StockCharts ChartSchool, \"Moving Averages\", which calls the bullish crossover a golden cross and gives 50 and 200 days as a medium- to long-term pair.",
+    "differs_from_source": "Neither page states a full trading rule; holding from the golden cross to the death cross is the crossover read as entry and exit, as the Wikipedia article describes crossovers being used.",
+    "ending_value": 9310.42155011803,
+    "held_ending_value": 9846.959578653345,
+    "held_largest_fall": -0.29359787112564595,
+    "id": "golden-cross-50-200",
+    "in_stock_at_end": true,
+    "largest_fall": -0.27828631597564424,
+    "name": "Golden cross",
+    "no_trade": false,
+    "note": null,
+    "paper_bot": true,
+    "reason": null,
+    "rule_test": {
+     "exit_rules": null,
+     "rules": [
+      {
+       "fast_window": 50,
+       "slow_window": 200
+      }
+     ],
+     "strategy_type": "moving_average_crossover",
+     "template": "k2-average-cross"
+    },
+    "sentence": "Hold NVDA from the close its 50-day average crosses above its 200-day average until the close it crosses below; otherwise hold cash.",
+    "share_of_days_in_stock": 0.48346055979643765,
+    "source": "Golden cross and death cross, as defined in Wikipedia's article \"Moving average crossover\".",
+    "status": "ran",
+    "trades": 1
+   },
+   {
+    "against_holding": "below",
+    "checked": "Read 2026-12-28: the paper itself, section C and Appendix A.3: buy when the close exceeds the maximum over the previous n days, sell when it falls below the minimum over the previous n days; n is tested at 5, 10, 15, 20, 25, 50, 100, 150, 200 and 250, with and without a fixed holding period.",
+    "differs_from_source": "Tested on the Dow's daily closes, 1897-1996, so the maximum and minimum are of closes, as here. The paper names no single preferred window; 50 is one of the ten it tests. Its sell signal can mean a short sale; here it is cash. No holding period, band or delay is applied.",
+    "ending_value": 8902.279422442487,
+    "held_ending_value": 9846.959578653345,
+    "held_largest_fall": -0.29359787112564595,
+    "id": "stw-support-resistance-50",
+    "in_stock_at_end": true,
+    "largest_fall": -0.23830033548737017,
+    "name": "50-day breakout",
+    "no_trade": false,
+    "note": null,
+    "paper_bot": false,
+    "reason": null,
+    "rule_test": {
+     "exit_rules": [
+      {
+       "operator": "fires",
+       "primitive_id": "price_52w_low_breakdown",
+       "primitive_params": {
+        "lookback": 50
+       }
+      }
+     ],
+     "rules": [
+      {
+       "operator": "is_true",
+       "primitive_id": "donchian_breakout",
+       "primitive_params": {
+        "period": 50
+       }
+      }
+     ],
+     "strategy_type": "custom_build",
+     "template": null
+    },
+    "sentence": "Buy NVDA at a close above its highest close of the previous 50 sessions; sell at a close below its lowest close of the previous 50.",
+    "share_of_days_in_stock": 0.5292620865139949,
+    "source": "Sullivan, R., Timmermann, A. & White, H. (1999). Data-Snooping, Technical Trading Rule Performance, and the Bootstrap. Journal of Finance 54(5), 1647-1691. Support and resistance rule (the trading range break of Brock, Lakonishok & LeBaron), n = 50.",
+    "status": "ran",
+    "trades": 4
+   },
+   {
+    "against_holding": "above",
+    "checked": "Read 2026-12-28: Wikipedia, \"MACD\" (last edited Nov 16, 2026), which gives 12, 26 and 9 as the most commonly used values, the histogram as MACD minus the signal line, and as the standard interpretation a buy when MACD crosses up through the signal line and a sell when it crosses down. Also read: StockCharts ChartSchool, \"MACD\", which attributes it to Appel and calls signal-line crossovers the most common MACD signals.",
+    "differs_from_source": "Both pages describe the crossover as how the indicator is commonly read, not as a tested trading system, and both warn of false signals; Appel's own writing was not read.",
+    "ending_value": 10901.635177891687,
+    "held_ending_value": 9846.959578653345,
+    "held_largest_fall": -0.29359787112564595,
+    "id": "macd-signal-12-26-9",
+    "in_stock_at_end": true,
+    "largest_fall": -0.1883115136657042,
+    "name": "MACD above its signal line",
+    "no_trade": false,
+    "note": null,
+    "paper_bot": false,
+    "reason": null,
+    "rule_test": {
+     "exit_rules": null,
+     "rules": [
+      {
+       "operator": "gt",
+       "primitive_id": "macd",
+       "primitive_params": {
+        "fast_period": 12,
+        "signal_period": 9,
+        "slow_period": 26
+       },
+       "threshold": 0
+      }
+     ],
+     "strategy_type": "custom_build",
+     "template": null
+    },
+    "sentence": "Hold NVDA while its MACD (12- and 26-day exponential averages) is above its 9-day signal line; otherwise hold cash.",
+    "share_of_days_in_stock": 0.549618320610687,
+    "source": "MACD (Gerald Appel), 12- and 26-day exponential averages with a 9-day signal line: held while the MACD line is above its signal line.",
+    "status": "ran",
+    "trades": 14
+   },
+   {
+    "against_holding": "below",
+    "checked": "Read 2026-12-28: StockCharts ChartSchool, \"RSI(2)\", an account of Connors' rule (200-day simple average as the trend filter; buy on RSI(2) under 5, which tested better than under 10; exit on a close above the 5-day simple average; no stop). The book itself was not read.",
+    "differs_from_source": "Connors tested stocks and the S&P 500 from 1995 to 2007 and entered just before the close; here the signal is taken at the close.",
+    "ending_value": 9613.368587704957,
+    "held_ending_value": 9846.959578653345,
+    "held_largest_fall": -0.29359787112564595,
+    "id": "connors-rsi2-pullback",
+    "in_stock_at_end": false,
+    "largest_fall": -0.08542551450790281,
+    "name": "Pullback in an uptrend",
+    "no_trade": false,
+    "note": null,
+    "paper_bot": false,
+    "reason": null,
+    "rule_test": {
+     "exit_rules": [
+      {
+       "operator": "is_true",
+       "primitive_id": "price_above_ma",
+       "primitive_params": {
+        "period": 5
+       }
+      }
+     ],
+     "rules": [
+      {
+       "operator": "is_true",
+       "primitive_id": "price_above_ma",
+       "primitive_params": {
+        "period": 200
+       }
+      },
+      {
+       "logic_with_prior": "AND",
+       "operator": "lt",
+       "primitive_id": "rsi",
+       "primitive_params": {
+        "period": 2
+       },
+       "threshold": 5
+      }
+     ],
+     "strategy_type": "custom_build",
+     "template": null
+    },
+    "sentence": "Buy NVDA at a close above its 200-day average with its 2-day RSI under 5; sell at the first close above its 5-day average.",
+    "share_of_days_in_stock": 0.05597964376590331,
+    "source": "Connors, L. & Alvarez, C. (2008). Short Term Trading Strategies That Work. TradingMarkets Publishing. The 2-period RSI strategy.",
+    "status": "ran",
+    "trades": 5
+   }
+  ],
+  "session_date": "2026-12-24",
+  "slippage_bps": 5.0,
+  "starting_value": 10000.0,
+  "status": "ready",
+  "symbol": "NVDA",
+  "transaction_cost_bps": 5.0
+ }
+}

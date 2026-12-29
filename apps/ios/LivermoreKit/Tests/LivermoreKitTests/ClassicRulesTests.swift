@@ -93,6 +93,65 @@ struct ClassicRulesTests {
         #expect(signedOut.requests.filter { $0.operationID == op }.count == 2)
     }
 
+    // MARK: Periods (Slice M2b)
+
+    @Test("the request carries the chosen period; nil leaves the server's default; tables are kept per period")
+    func periodRequest() async throws {
+        let transport = MockTransport()
+        transport.stub(op, .json(status: 200, viewJSON(rows: [row("a")])))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
+        _ = try? await session.classicRules.table("NVDA")
+        _ = try? await session.classicRules.table("NVDA", period: "3y")
+        _ = try? await session.classicRules.table("NVDA", period: "3y")
+        let bodies = transport.requests.filter { $0.operationID == op }
+            .compactMap { try? JSONSerialization.jsonObject(with: Data($0.body.utf8)) as? [String: Any] }
+        #expect(bodies.count == 2)
+        #expect(bodies[0]["period"] == nil && bodies[1]["period"] as? String == "3y")
+    }
+
+    @Test("the offered periods in the server's order, the table's own, and a row with no trade")
+    func periodsAndNoTrade() throws {
+        let noTrade = #"{"id":"cross","name":"Golden cross","sentence":"…","source":"s","checked":"c","status":"ran","ending_value":10000,"held_ending_value":12000,"no_trade":true,"note":"No trade in this period.","paper_bot":true,"rule_test":{"strategy_type":"x","rules":[]}}"#
+        let json = viewJSON(rows: [row("a"), noTrade])
+            .replacingOccurrences(of: #""status":"ready","#, with: #""status":"ready","period":"18m","periods":[{"id":"6m","label":"6 months"},{"id":"1y","label":"1 year"},{"id":"18m","label":"18 months"},{"id":"10y","label":"10 years"}],"note":"Stored prices start later, so the table starts on Mar 2, 2026.","#)
+        let view = try decode(json)
+        #expect(ClassicRulesText.offered(view).map(\.id) == ["6m", "1y", "18m", "10y"])
+        #expect(ClassicRulesText.periodID(view) == "18m")
+        // A table from before M2a has no period: it ran ten years.
+        #expect(ClassicRulesText.periodID(try decode(viewJSON(rows: [row("a")]))) == "10y")
+        #expect(view.note?.hasPrefix("Stored prices start later") == true)
+        let r = try #require(view.rows?.last)
+        #expect(r.noTrade == true && ClassicRulesText.ending(r) == nil && ClassicRulesText.against(r) == nil)
+        #expect(r.note == "No trade in this period.")
+    }
+
+    @Test("REGRESSION: a period this build does not know still decodes, and can be asked for")
+    func unknownPeriod() async throws {
+        // `period` and `periods[].id` were closed enums: a period added on the
+        // server later would have failed the whole table on older builds.
+        let json = viewJSON(rows: [row("a")])
+            .replacingOccurrences(of: #""status":"ready","#, with: #""status":"ready","period":"2y","periods":[{"id":"18m","label":"18 months"},{"id":"2y","label":"2 years"}],"#)
+        let view = try decode(json)
+        #expect(ClassicRulesText.periodID(view) == "2y" && ClassicRulesText.offered(view).map(\.id) == ["18m", "2y"])
+        let transport = MockTransport()
+        transport.stub(op, .json(status: 200, json))
+        let session = AppSession(serverURL: server, store: InMemorySessionStore(), transport: transport)
+        _ = try await session.classicRules.table("NVDA", period: "2y")
+        let body = try #require(transport.requests.last.flatMap { try? JSONSerialization.jsonObject(with: Data($0.body.utf8)) as? [String: Any] })
+        #expect(body["period"] as? String == "2y")
+    }
+
+    @Test("the rule test's periods mirror the server's, 18 months first by default; months back from the market's date")
+    func ruleTestPeriods() {
+        #expect(RulePeriod.all.map(\.id) == ["6m", "1y", "18m", "3y", "5y", "10y"])
+        #expect(RulePeriod.standard.months == 18)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let noon = utc.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 17))!
+        let range = RuleTest.period(rule: .standard(.rsi), firstStored: nil, today: noon, months: 18)
+        #expect(range.map { utc.dateComponents([.year, .month, .day], from: $0.lowerBound) } == DateComponents(year: 2025, month: 6, day: 24))
+    }
+
     @Test("no word in the table's own lines ranks or recommends")
     func noRankingWords() throws {
         let view = try decode(viewJSON(rows: [row("a", against: "above")]))

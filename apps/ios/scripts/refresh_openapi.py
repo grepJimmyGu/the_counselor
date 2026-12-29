@@ -40,8 +40,9 @@ Open enums: a few string fields grow new values on the server while older
 phone builds are still installed. swift-openapi-generator turns an `enum` into
 a closed Swift enum, and one unknown value then fails the *whole* response.
 The fields in `OPEN_ENUMS` lose their `enum` list here, so they arrive as
-plain strings and the app treats an unknown value as a plain case (Slice M3:
-`UsedItem.kind` gains `figures` and `indicators` with M1).
+plain strings and the app treats an unknown value as a plain case (Slice M2b:
+the periods the classic-rules table offers; Slice M3: `UsedItem.kind`, which
+M1 grew by `figures` and `indicators`).
 """
 import argparse
 import json
@@ -59,7 +60,12 @@ API_ROOT = IOS.parent / "api"
 SCHEMA_REF = "#/components/schemas/"
 # (schema, property): sent as a plain string, so a value this build does not
 # know still decodes. See "Open enums" above.
-OPEN_ENUMS = {("UsedItem", "kind")}
+OPEN_ENUMS = {
+    ("ClassicRulesRequest", "period"),
+    ("ClassicRulesView", "period"),
+    ("ClassicRulePeriod", "id"),
+    ("UsedItem", "kind"),
+}
 
 
 def _is_null(schema) -> bool:

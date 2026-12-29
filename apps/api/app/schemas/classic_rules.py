@@ -7,8 +7,19 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
+PeriodId = Literal["6m", "1y", "18m", "3y", "5y", "10y"]
+
+
 class ClassicRulesRequest(BaseModel):
     symbol: str = Field(..., min_length=1, max_length=16)
+    # How far back the table starts (Slice M2a). Omitted: 18 months.
+    period: Optional[PeriodId] = None
+
+
+class ClassicRulePeriod(BaseModel):
+    """One period the server offers, in the order to show them."""
+    id: PeriodId
+    label: str                              # "18 months"
 
 
 class ClassicRuleTest(BaseModel):
@@ -39,6 +50,11 @@ class ClassicRuleRow(BaseModel):
     in_stock_at_end: Optional[bool] = None
     # Against holding the stock over the same period: above | below | level.
     against_holding: Optional[Literal["above", "below", "level"]] = None
+    # True when the rule never held the stock in the period: `note` says "No
+    # trade in this period.", `against_holding` is null and the count line
+    # counts it as neither above nor below. The ending value is the cash.
+    no_trade: bool = False
+    note: Optional[str] = None
     paper_bot: bool
     rule_test: ClassicRuleTest
 
@@ -53,7 +69,14 @@ class ClassicRulesView(BaseModel):
     # stock on Livermore's list.
     status: Literal["ready", "not_run", "stale", "too_little_history", "not_covered"]
     message: Optional[str] = None
-    # "6 published rules on NVDA, Dec 23, 2016 to Dec 24, 2026: 2 ended above holding, 4 below."
+    # The period asked for (Slice M2a) and every period offered.
+    period: PeriodId = "18m"
+    periods: List[ClassicRulePeriod] = []
+    # When the stored history is too short for the period's start: says the
+    # start moved and why. The dates below are the ones tested.
+    note: Optional[str] = None
+    # "5 published rules on NVDA, Jun 24, 2025 to Dec 24, 2026: 2 ended above holding, 2 below,
+    # 1 had no trade in this period."
     count_line: Optional[str] = None
     first_date: Optional[date] = None
     last_date: Optional[date] = None

@@ -678,3 +678,49 @@ def test_classic_rule_tables_keep_one_table_per_stock_and_session():
     finally:
         svc._session_local = original
         engine.dispose()
+
+
+def test_classic_rule_tables_gain_a_period_and_keep_their_rows():
+    """Slice M2a: production's `classic_rule_tables` was made by #471 with
+    UNIQUE (symbol, session_date) and no `period`. The migration adds
+    `period` (existing rows are ten-year tables: '10y'), drops the old
+    constraint and makes (symbol, session_date, period) unique, so a second
+    period of the same session can be stored. Runs twice without error."""
+    from datetime import date
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models.classic_rule_table import ClassicRuleTable
+    from app.schemas.classic_rules import ClassicRulesView
+    from app.services import classic_rules as svc
+
+    engine = _fresh_engine()
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as c:   # the shape #471 deployed
+        c.execute(text("DROP TABLE classic_rule_tables"))
+        c.execute(text(
+            "CREATE TABLE classic_rule_tables (id SERIAL PRIMARY KEY, symbol VARCHAR(16) NOT NULL, "
+            "session_date DATE NOT NULL, rules_version VARCHAR(255) NOT NULL, \"table\" JSON NOT NULL, "
+            "computed_at TIMESTAMP NOT NULL, CONSTRAINT uq_classic_rule_table UNIQUE (symbol, session_date))"))
+        c.execute(text(
+            "INSERT INTO classic_rule_tables (symbol, session_date, rules_version, \"table\", computed_at) "
+            "VALUES ('ZZZ', '2026-12-24', :v, :t, '2026-12-24 22:00:00')"),
+            {"v": svc.RULES_VERSION,
+             "t": '{"symbol": "ZZZ", "session_date": "2026-12-24", "status": "ready"}'})
+    run_startup_migrations(engine)
+    run_startup_migrations(engine)
+    maker = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    original = svc._session_local
+    svc._session_local = lambda: maker
+    try:
+        old = svc.stored("ZZZ", date(2026, 12, 24), "10y")
+        assert old is not None and old.period == "10y" and len(old.periods) == 6
+        assert svc.stored("ZZZ", date(2026, 12, 24)) is None          # 18m not stored yet
+        view = ClassicRulesView(symbol="ZZZ", session_date=date(2026, 12, 24), status="ready", period="18m")
+        assert svc.store(view) is True
+        assert svc.store(view) is False
+        with maker() as db:
+            assert sorted(r.period for r in db.query(ClassicRuleTable).all()) == ["10y", "18m"]
+    finally:
+        svc._session_local = original
+        engine.dispose()
